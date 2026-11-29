@@ -5758,6 +5758,7 @@ const CHANNEL_LINKS = {
   li: { channel: 'linkedin', code: 'SBLINORG' },
   tk: { channel: 'tiktok', code: 'SBTIKORG' },
   em: { channel: 'email', code: 'SBEMAILORG' },
+  rc: { channel: 'rc', code: 'SBRCORG' },
 }
 
 /** channel name -> the slug used in the published short link. */
@@ -5770,6 +5771,7 @@ const CHANNEL_SLUGS = {
   linkedin: 'li',
   tiktok: 'tk',
   email: 'em',
+  rc: 'rc',
 }
 
 function channelSlug(channel) {
