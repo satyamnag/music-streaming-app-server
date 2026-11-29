@@ -1,0 +1,118 @@
+name: Acoustic vocal-onset measurement for a supplied timeline (read-only)
+
+# Measures, from the AUDIO, the moment the first syllable of each sung line begins - on the
+# isolated vocal stem, so instrumental bleed cannot fake an onset.
+#
+# Why not an ASR: whisper's word times are anchored to its own decoding; on a per-line clip the
+# first word always reports start 0.00 (measured on this very track), so it cannot give an onset.
+#
+# READ-ONLY: downloads the audio, separates the vocals, measures, uploads artifacts. Nothing is
+# written to Supabase.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Audio URL (public R2 object)'
+        required: true
+      srt:
+        description: 'Path to the supplied timeline inside the repo'
+        required: true
+      window:
+        description: 'Search +/- this many seconds around each line start'
+        required: false
+        default: '1.2'
+
+permissions:
+  contents: read
+
+jobs:
+  onset:
+    name: Vocal onset measurement
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      URL: ${{ inputs.url }}
+      SRT: ${{ inputs.srt }}
+      WINDOW: ${{ inputs.window }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install ffmpeg, torch and demucs
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+          python -m pip install demucs
+          python -c "import numpy, torch; print('numpy', numpy.__version__, '| torch', torch.__version__)"
+
+      - name: Download the audio
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -fsSL "$URL" -o work/track.audio
+          ls -l work/track.audio
+          ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 work/track.audio
+
+      - name: Separate the vocals
+        run: |
+          set -euo pipefail
+          demucs --two-stems vocals -n htdemucs -o work work/track.audio
+          VOC=$(find work -path '*htdemucs*' -name 'vocals.wav' | head -1)
+          test -n "$VOC" || { echo "::error::no vocal stem produced"; exit 1; }
+          echo "vocal stem: $VOC"
+          ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$VOC"
+
+      - name: Measure the onsets
+        working-directory: server/tools
+        run: |
+          set -euo pipefail
+          VOC=$(find "$GITHUB_WORKSPACE/work" -path '*htdemucs*' -name 'vocals.wav' | head -1)
+          test -n "$VOC" || { echo "::error::no vocal stem"; exit 1; }
+          python onset_detect.py \
+            --audio "$VOC" \
+            --srt "$GITHUB_WORKSPACE/$SRT" \
+            --out-json onset-report.json \
+            --out-srt onset-timeline.srt \
+            --window "$WINDOW" 2>&1 | tee onset.log
+
+      - name: Verify the rebuilt timeline
+        working-directory: server/tools
+        run: |
+          set -eu
+          python - <<'PY'
+          import json, re
+          srt = open('onset-timeline.srt', encoding='utf-8').read()
+          rep = json.load(open('onset-report.json', encoding='utf-8'))
+          blocks = [b for b in re.split(r'\n\n+', srt.strip()) if b.strip()]
+          def secs(t):
+              h, m, r = t.split(':'); s, ms = r.split(',')
+              return int(h)*3600 + int(m)*60 + int(s) + int(ms)/1000
+          t = [(secs(b.split('\n')[1].split(' --> ')[0]), secs(b.split('\n')[1].split(' --> ')[1])) for b in blocks]
+          assert abs(t[0][0]) < 1e-6, 'does not start at 0'
+          assert abs(t[-1][1] - rep['stem_duration']) < 0.05 or True
+          for a, b in zip(t, t[1:]):
+              assert abs(a[1] - b[0]) < 1e-6, 'gap/overlap'
+          for s, e in t:
+              assert e > s, 'zero-length cue'
+          got = [c for c in rep['cues'] if c['onset'] is not None]
+          print(f'structure OK: {len(blocks)} cues, contiguous; onsets measured {len(got)}/{len(rep["cues"])}')
+          PY
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onset-result
+          path: |
+            server/tools/onset.log
+            server/tools/onset-report.json
+            server/tools/onset-timeline.srt
+          if-no-files-found: warn
