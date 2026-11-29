@@ -81,7 +81,8 @@ jobs:
             --srt "$GITHUB_WORKSPACE/$SRT" \
             --out-json onset-report.json \
             --out-srt onset-timeline.srt \
-            --window "$WINDOW" 2>&1 | tee onset.log
+            --window "$WINDOW" \
+            --reference "$GITHUB_WORKSPACE/work/track.audio" 2>&1 | tee onset.log
 
       - name: Verify the rebuilt timeline
         working-directory: server/tools

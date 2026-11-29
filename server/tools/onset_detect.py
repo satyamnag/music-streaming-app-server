@@ -98,6 +98,9 @@ def main():
     ap.add_argument("--out-json", required=True)
     ap.add_argument("--out-srt", required=True)
     ap.add_argument("--window", type=float, default=1.2)
+    ap.add_argument("--reference", default=None,
+                    help="the original (unseparated) audio, to check the stem is time-aligned")
+    ap.add_argument("--max-lag", type=float, default=1.0)
     args = ap.parse_args()
 
     x, sr = load_mono(args.audio)
@@ -123,6 +126,37 @@ def main():
         d = [r["delta"] for r in got]
         print(f"\nmeasured {len(got)}/{len(report)}   mean delta {np.mean(d):+.3f}s   "
               f"median {np.median(d):+.3f}s   max |delta| {max(abs(v) for v in d):.3f}s")
+
+    # ---- is the stem time-aligned with the file the app actually plays? -------------------
+    # Every onset above was measured on the Demucs stem. If the separation step shifted it, all
+    # of them are shifted by the same amount and the timeline would be uniformly wrong no matter
+    # how carefully each onset was found. Cross-correlating the stem against the original file
+    # answers that directly: lag 0 means the measurement chain is aligned.
+    lag = None
+    if args.reference:
+        ref, _ = load_mono(args.reference, sr)
+        n = min(len(x), len(ref))
+        a = x[:n].astype(np.float64)
+        b = ref[:n].astype(np.float64)
+        a -= a.mean()
+        b -= b.mean()
+        maxs = int(args.max_lag * sr)
+        nfft = 1 << int(np.ceil(np.log2(2 * n)))
+        cc = np.fft.irfft(np.fft.rfft(a, nfft) * np.conj(np.fft.rfft(b, nfft)), nfft)
+        cc = np.concatenate((cc[-maxs:], cc[:maxs + 1]))
+        lags = np.arange(-maxs, maxs + 1)
+        k = int(np.argmax(cc))
+        lag = float(lags[k] / sr)
+        peak = cc[k] / (np.std(cc) + 1e-12)
+        print(f"stem vs original lag: {lag:+.4f}s   (correlation peak {peak:.1f} sigma)")
+        if abs(lag) > 0.05:
+            print(f"  -> the stem is offset by {lag:+.3f}s; onsets are corrected by {-lag:+.3f}s")
+            for r in report:
+                if r["onset"] is not None:
+                    r["onset"] = round(r["onset"] - lag, 3)
+                    r["delta"] = round(r["onset"] - r["old_start"], 3)
+        else:
+            print("  -> no meaningful offset; the onsets need no correction")
 
     # apply the onsets, keep the structure, rebuild a contiguous timeline
     out = [dict(c) for c in cues]
