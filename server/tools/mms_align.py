@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 
 import numpy as np
@@ -111,6 +112,26 @@ def fmt(x: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
+def load_audio(path: str, sample_rate: int):
+    """Decode to mono float32 with ffmpeg.
+
+    torchaudio 2.8 no longer ships a file-loading backend (it wants torchcodec), and pulling in
+    another decoder just to read a wav is not worth the extra surface. ffmpeg is already required
+    by the Demucs step.
+    """
+    proc = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(sample_rate),
+         "-f", "f32le", "-"],
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.decode()[:400])
+    data = np.frombuffer(proc.stdout, dtype="<f4").copy()
+    if data.size == 0:
+        raise RuntimeError(f"no samples decoded from {path}")
+    return torch.from_numpy(data).unsqueeze(0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--audio", required=True)
@@ -136,12 +157,8 @@ def main():
             owner.append(ci)
     print(f"alignment tokens: {len(tokens)} over {len(set(owner))} sung cues")
 
-    wav, sr = torchaudio.load(args.audio)
-    if wav.dim() > 1:
-        wav = wav.mean(dim=0, keepdim=True)
     bundle = torchaudio.pipelines.MMS_FA
-    if sr != bundle.sample_rate:
-        wav = torchaudio.functional.resample(wav, sr, bundle.sample_rate)
+    wav = load_audio(args.audio, bundle.sample_rate)
     print(f"audio: {wav.size(1)/bundle.sample_rate:.2f}s at {bundle.sample_rate} Hz")
 
     model = bundle.get_model().eval()
