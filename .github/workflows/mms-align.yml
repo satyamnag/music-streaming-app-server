@@ -1,0 +1,129 @@
+name: MMS_FA re-alignment of a supplied Telugu timeline (read-only)
+
+# Re-measures a supplied timeline with Meta's MMS forced aligner on the ISOLATED VOCAL stem, so
+# the word boundaries come from the vocals instead of from Whisper's word timestamps.
+#
+# READ-ONLY with respect to the database: it downloads the audio, separates the vocals, aligns,
+# and uploads the result as an artifact. Nothing is written to Supabase. The whole point is to
+# compare the two timelines before deciding anything.
+#
+# Why the vocal stem: MMS_FA aligns the text you give it, which is exactly what is wanted for
+# boundaries - but on a full mix the instrumental masks the vocal onsets.
+#
+# Why the text is unchanged: forced alignment cannot discover a missing line. The supplied
+# timeline must already list every sung occurrence, in order. It is given unchanged, so any
+# difference in the report is a timing correction, never a content change.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Audio URL (public R2 object)'
+        required: true
+      srt:
+        description: 'Path to the supplied timeline inside the repo'
+        required: true
+      duration:
+        description: 'Track duration in seconds'
+        required: true
+      music_gap:
+        description: 'Gaps at least this long become a {{Music}} cue'
+        required: false
+        default: '3.0'
+
+permissions:
+  contents: read
+
+jobs:
+  align:
+    name: MMS_FA alignment on the vocal stem
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      URL: ${{ inputs.url }}
+      SRT: ${{ inputs.srt }}
+      DURATION: ${{ inputs.duration }}
+      MUSIC_GAP: ${{ inputs.music_gap }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install ffmpeg, torch, torchaudio, demucs
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
+          python -m pip install --upgrade pip
+          # torch, torchaudio and torchvision must all come from the CPU index together, or
+          # torchaudio's MMS_FA pipeline fails to import.
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu \
+            torch==2.8.0 torchaudio==2.8.0 torchvision==0.23.0
+          python -m pip install demucs
+          python -c "import torch, torchaudio; print('torch', torch.__version__, '| torchaudio', torchaudio.__version__); b=torchaudio.pipelines.MMS_FA; print('MMS_FA available, sample_rate', b.sample_rate)"
+
+      - name: Download the audio
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -fsSL "$URL" -o work/track.audio
+          ls -l work/track.audio
+          ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 work/track.audio
+
+      - name: Separate the vocals
+        run: |
+          set -euo pipefail
+          demucs --two-stems vocals -n htdemucs -o work work/track.audio
+          find work -name 'vocals.wav' -o -name 'vocals.*' | head
+          VOC=$(find work -path '*htdemucs*' -name 'vocals.wav' | head -1)
+          test -n "$VOC" || { echo "::error::no vocal stem produced"; exit 1; }
+          echo "vocal stem: $VOC"
+          ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$VOC"
+
+      - name: Align the supplied timeline to the vocal stem
+        working-directory: server/tools
+        run: |
+          set -euo pipefail
+          VOC=$(find "$GITHUB_WORKSPACE/work" -path '*htdemucs*' -name 'vocals.wav' | head -1)
+          test -n "$VOC" || { echo "::error::no vocal stem"; exit 1; }
+          python mms_align.py \
+            --audio "$VOC" \
+            --srt "$GITHUB_WORKSPACE/$SRT" \
+            --out-dir mms-out \
+            --music-gap "$MUSIC_GAP" 2>&1 | tee mms-align.log
+
+      - name: Verify the output structure
+        working-directory: server/tools
+        run: |
+          set -eu
+          python - <<'PY'
+          import json, re
+          srt = open('mms-out/mms-aligned.srt', encoding='utf-8').read()
+          rep = json.load(open('mms-out/mms-report.json', encoding='utf-8'))
+          blocks = [b for b in re.split(r'\n\n+', srt.strip()) if b.strip()]
+          def secs(t):
+              h, m, r = t.split(':'); s, ms = r.split(',')
+              return int(h)*3600 + int(m)*60 + int(s) + int(ms)/1000
+          times = [(secs(b.split('\n')[1].split(' --> ')[0]), secs(b.split('\n')[1].split(' --> ')[1])) for b in blocks]
+          assert abs(times[0][0]) < 1e-6, 'does not start at 0'
+          assert abs(times[-1][1] - rep['duration']) < 1e-3, 'does not end at duration'
+          for a, b in zip(times, times[1:]):
+              assert abs(a[1] - b[0]) < 1e-6, 'gap/overlap'
+          for s, e in times:
+              assert e > s, 'zero-length cue'
+          sung = sum(1 for b in blocks if '{{' not in b)
+          print(f'structure OK: {len(blocks)} cues ({sung} sung), contiguous 0 -> {rep["duration"]}')
+          PY
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms-aligned
+          path: |
+            server/tools/mms-align.log
+            server/tools/mms-out/
+          if-no-files-found: warn
