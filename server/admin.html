@@ -1072,7 +1072,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <h2 style="margin-bottom:12px;">Channel links</h2>
   <p style="font-size:13px;color:#666;margin-bottom:12px;">
     One brand-owned invite link per traffic source &mdash; Facebook, Instagram, YouTube,
-    WhatsApp, Pinterest, LinkedIn, TikTok, Email Marketing and RC. They are <b>not</b> affiliate links:
+    WhatsApp, Pinterest, LinkedIn, TikTok, Email Marketing, RC and Threads. They are <b>not</b> affiliate links:
     nobody earns ₹51 from them. What they give is the meaningful number instead —
     <b>clicks, sign-ups and paying accounts per channel</b>. Post the short link; it counts the click
     and forwards to the Play Store with the channel tag attached.
@@ -5141,6 +5141,7 @@ function renderChannels(rows) {
     tiktok: 'TikTok',
     email: 'Email Marketing',
     rc: 'RC',
+    threads: 'Threads',
   };
   const body = rows.map(function (c, i) {
     const rev = c.play_revenue == null ? '—' : referralMoney(c.play_revenue);

@@ -18,15 +18,15 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.referral_codes where is_channel;
-  if n < 9 then raise exception 'FAIL 1a: expected at least 9 channel codes, found %', n; end if;
+  if n < 10 then raise exception 'FAIL 1a: expected at least 10 channel codes, found %', n; end if;
 
   select count(*) into n
   from public.referral_codes
   where is_channel and channel in (
     'facebook', 'instagram', 'youtube',
-    'whatsapp', 'pinterest', 'linkedin', 'tiktok', 'email', 'rc'
+    'whatsapp', 'pinterest', 'linkedin', 'tiktok', 'email', 'rc', 'threads'
   );
-  if n < 9 then raise exception 'FAIL 1b: expected one code per channel, found %', n; end if;
+  if n < 10 then raise exception 'FAIL 1b: expected one code per channel, found %', n; end if;
 
   select count(*) into n
   from public.referral_codes rc
@@ -35,7 +35,7 @@ begin
   );
   if n <> 0 then raise exception 'FAIL 1c: a channel identity is an active subscriber (% rows)', n; end if;
 
-  raise notice 'PASS 1: nine channel codes, none of them a paying identity';
+  raise notice 'PASS 1: ten channel codes, none of them a paying identity';
 end $$;
 
 -- ------------------------------------------------------------------
