@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Soulful Bhakti — Subscription Payment Journeys</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 14mm 15mm; }
+  @media screen { body { padding: 14mm 15mm; } }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", -apple-system, Helvetica, Arial, sans-serif;
+    color: #1f1b16; font-size: 10.4pt; line-height: 1.52; margin: 0;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  h1 { font-size: 21pt; margin: 0 0 2mm; letter-spacing: -0.3pt; color: #3b2a1e; }
+  .lede { color: #6b5a4b; font-size: 10pt; margin: 0 0 4mm; }
+  .rule { height: 2.6pt; width: 34mm; background: #c2410c; margin: 0 0 5mm; border-radius: 2pt; }
+
+  table.summary { width: 100%; border-collapse: collapse; margin: 0 0 6mm; font-size: 9.2pt; }
+  table.summary th {
+    text-align: left; font-weight: 600; color: #6b5a4b; font-size: 8.2pt;
+    text-transform: uppercase; letter-spacing: .06em;
+    border-bottom: 1pt solid #e3d8cd; padding: 0 0 2mm;
+  }
+  table.summary td { padding: 2.6mm 0; border-bottom: .5pt solid #efe6dd; vertical-align: top; }
+  table.summary td:first-child { font-weight: 600; color: #3b2a1e; width: 27%; }
+
+  section { margin: 0 0 6mm; break-inside: avoid; }
+  /* journey 3 starts page 2, so page 1 holds journeys 1 and 2 complete */
+  section:last-of-type { break-before: page; }
+  h2 { font-size: 13pt; margin: 0 0 1.5mm; color: #3b2a1e; break-after: avoid; }
+  .badge {
+    display: inline-block; font-size: 7.8pt; font-weight: 700; letter-spacing: .05em;
+    text-transform: uppercase; padding: 1pt 2.4mm; border-radius: 10pt; margin-left: 2mm;
+    vertical-align: 2pt;
+  }
+  .live { background: #e7f4ea; color: #1f6b34; }
+  .plan { background: #fdf0e5; color: #a3400c; }
+  .approval { background: #eaf0fb; color: #244a8f; }
+  .sub { color: #6b5a4b; font-size: 9.4pt; margin: 0 0 3mm; }
+
+  ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  ol.steps li {
+    counter-increment: step; position: relative; padding: 0 0 2.4mm 11mm;
+    break-inside: avoid;
+  }
+  ol.steps li::before {
+    content: counter(step); position: absolute; left: 0; top: 0.3mm;
+    width: 6.2mm; height: 6.2mm; border-radius: 50%;
+    background: #f6efe8; color: #8b5e3c; border: .6pt solid #e3d3c3;
+    font-size: 8.2pt; font-weight: 700; text-align: center; line-height: 5.9mm;
+  }
+  ol.steps li b { color: #3b2a1e; }
+
+  .note {
+    background: #fbf7f2; border-left: 2.2pt solid #c2410c;
+    padding: 3mm 4mm; font-size: 9.2pt; color: #4a3c30; border-radius: 0 3pt 3pt 0;
+    margin: 3.5mm 0 0; break-inside: avoid;
+  }
+  .note strong { color: #3b2a1e; }
+  .note ul { margin: 1.6mm 0 0; padding-left: 4.5mm; }
+  .note li { margin-bottom: 0.8mm; }
+  .grid { display: table; width: 100%; }
+  .cell { display: table-cell; vertical-align: top; }
+
+  .footer {
+    margin-top: 8mm; padding-top: 3mm; border-top: .5pt solid #e3d8cd;
+    color: #8a7767; font-size: 8.2pt;
+  }
+</style>
+</head>
+<body>
+
+  <h1>Becoming a paid subscriber</h1>
+  <p class="lede">Soulful Bhakti Android app &nbsp;·&nbsp; the three payment journeys, and which of them exist today</p>
+  <div class="rule"></div>
+
+  <table class="summary">
+    <tr>
+      <th>Journey</th><th>Where payment happens</th><th>Status</th><th>Google approval</th>
+    </tr>
+    <tr>
+      <td>1. Google Play</td><td>Inside the app</td><td>Live code path</td><td>None needed</td>
+    </tr>
+    <tr>
+      <td>2. Razorpay in-app</td><td>Inside the app</td><td>Not implemented</td><td>Required (India programme)</td>
+    </tr>
+    <tr>
+      <td>3. Razorpay outside</td><td>On the web</td><td>Live</td><td>None needed</td>
+    </tr>
+  </table>
+
+  <section>
+    <h2>1 &nbsp;In-app purchase — Google Play <span class="badge live">Exists today</span></h2>
+    <p class="sub">The only journey a user can complete without leaving the app.</p>
+    <ol class="steps">
+      <li>Free user opens the app → <b>signs in with Google</b> (required for all playback).</li>
+      <li>Browses; free tracks play, paid tracks show a lock.</li>
+      <li>Taps a paid track → <b>paywall appears</b> (₹120/month, ₹1,200/year).</li>
+      <li>Taps a plan → <b>Google Play’s payment sheet</b> opens (not Razorpay).</li>
+      <li>Pays with card, UPI or net banking.</li>
+      <li>Sheet closes → <b>track unlocks immediately in the same session</b>.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>2 &nbsp;Razorpay inside the app <span class="badge plan">Not implemented</span></h2>
+    <p class="sub">Legal only after enrolling in Google’s India alternative-billing programme.</p>
+    <ol class="steps">
+      <li>Free user taps a paid track → paywall.</li>
+      <li>Taps a plan → <b>Google’s choice screen</b> appears: <i>Google Play</i> or <i>Soulful Bhakti (UPI/cards)</i>.</li>
+      <li>Chooses Soulful Bhakti → app opens <b>Razorpay Checkout</b>.</li>
+      <li>Authorises the mandate, pays.</li>
+      <li>App calls the server → verifies → track unlocks.</li>
+      <li>Every Razorpay transaction must be <b>reported to Google within 24 hours</b>.</li>
+    </ol>
+    <div class="note">
+      <strong>What this requires</strong> — not built, because the cost is weeks of work plus a fee that is not a saving:
+      <ul>
+        <li>Play Console enrolment in the India alternative-billing programme</li>
+        <li>PCI DSS attestation and a fraud-reporting channel</li>
+        <li>A native <i>BillingClient</i> with <i>enableUserChoiceBilling</i></li>
+        <li>The Google transaction-reporting job (24-hour deadline)</li>
+        <li>Superwall’s purchase path swapped to a <i>PurchaseController</i></li>
+        <li>Fee: 11% to Google <b>plus</b> Razorpay’s MDR — versus 15% for Play Billing</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 &nbsp;Razorpay — starts outside the app <span class="badge live">Live</span></h2>
+    <p class="sub">Selling outside the app is allowed; the app only notices the payment afterwards.</p>
+    <ol class="steps">
+      <li>User pays on <b>Razorpay’s hosted page</b> (a link you send, or the website later).</li>
+      <li>The subscription is <b>bound to their Clerk account</b>.</li>
+      <li>They reopen or resume the app.</li>
+      <li>The app asks the server <b>“is this user paid?”</b> → yes.</li>
+      <li><b>Paid tracks unlock.</b></li>
+    </ol>
+    <div class="note">
+      <strong>Why this is the compliant pattern.</strong> Google requires Play Billing for a digital
+      subscription sold <i>inside</i> a Play-distributed app, and forbids leading users to an external
+      payment method from within the app. Selling on the web is not an in-app purchase, so no approval
+      is required — and the Play build carries no link, button or wording that points at Razorpay.
+    </div>
+  </section>
+
+  <div class="footer">
+    Soulful Bhakti · subscription payment journeys · prepared 9 November 2026
+  </div>
+
+</body>
+</html>

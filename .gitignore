@@ -108,3 +108,36 @@ _pgtest/
 # Local temp secret scratch files (OneSignal key etc.) - never commit
 _onesignal_key.tmp
 *.onesignal.tmp
+
+# --- Lyrics/timing tooling artifacts (analytics scratch, not app source) ---
+# server/tools holds ad-hoc analysis scripts. Their CODE is tracked; the reports,
+# dumps and input/output folders they generate are local by-products and must not
+# be committed (they change on every run and would bury real diffs).
+/server/payload.json
+/server/*-synced_*.srt
+/server/tools/*.json
+/server/tools/*.txt
+/server/tools/*.srt
+/server/tools/inputs/
+/server/tools/failrun/
+/server/tools/out_local/
+/server/tools/pat2/
+/server/tools/sync-new/
+/server/tools/sync-out/
+/server/tools/whisper-out/
+/server/tools/wx3/
+
+# --- Throwaway experiment folders at the repo root (prefix _) ---
+# Local variant/one-off folders used while tuning artwork and lyrics. Kept on
+# disk, deliberately not versioned.
+/_darshan_fix/
+/_darshan_try/
+/_darshan_variants/
+/_rama2_try/
+/_rama_variants/
+/_ramudu_run/
+/_ramudu_variants2/
+/_ramudu_write/
+/_ramuniki_variants/
+/_ramuniki_variants2/
+/_ramuniki_variants3/
