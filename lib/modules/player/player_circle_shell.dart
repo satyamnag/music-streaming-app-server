@@ -7,7 +7,7 @@
 /// semantics.
 library;
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 class PlayerCircleShell extends StatelessWidget {
   /// Padding added around the button so the disc reads as a ring, not a crop.
