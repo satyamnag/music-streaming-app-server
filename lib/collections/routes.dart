@@ -169,13 +169,6 @@ class AppRouter extends RootStackRouter {
           transitionsBuilder: TransitionsBuilders.slideBottom,
           durationInMilliseconds: 200,
           reverseDurationInMilliseconds: 200,
-          path: "/player/sources",
-          page: PlayerTrackSourcesRoute.page,
-        ),
-        CustomRoute(
-          transitionsBuilder: TransitionsBuilders.slideBottom,
-          durationInMilliseconds: 200,
-          reverseDurationInMilliseconds: 200,
           path: "/player/lyrics",
           page: PlayerLyricsRoute.page,
         ),

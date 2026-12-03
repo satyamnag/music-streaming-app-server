@@ -3,15 +3,13 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:shadcn_flutter/shadcn_flutter_extension.dart';
-import 'package:sangeet/collections/routes.gr.dart';
 
 import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/dialogs/playlist_add_track_dialog.dart';
-import 'package:sangeet/extensions/constrains.dart';
+import 'package:sangeet/components/downloads/track_download_button.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/player/player_queue.dart';
 import 'package:sangeet/modules/player/ringtone_action_button.dart';
-import 'package:sangeet/modules/player/sibling_tracks_sheet.dart';
 import 'package:sangeet/components/adaptive/adaptive_pop_sheet_list.dart';
 import 'package:sangeet/components/heart_button/local_heart_button.dart';
 import 'package:sangeet/extensions/context.dart';
@@ -92,38 +90,15 @@ class PlayerActions extends HookConsumerWidget {
               },
             ),
           ),
-        if (!isLocalTrack)
-          Tooltip(
-            tooltip: TooltipContainer(
-              child: Text(context.l10n.alternative_track_sources),
-            ).call,
-            child: IconButton.ghost(
-              enabled: playlist.activeTrack != null,
-              icon: const Icon(SangeetIcons.alternativeRoute),
-              onPressed: () {
-                final screenSize = MediaQuery.sizeOf(context);
-                if (screenSize.mdAndUp) {
-                  showPopover(
-                    alignment: Alignment.bottomCenter,
-                    context: context,
-                    builder: (context) {
-                      return SurfaceCard(
-                        padding: EdgeInsets.zero,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxHeight: 600,
-                            maxWidth: 500,
-                          ),
-                          child: SiblingTracksSheet(floating: floatingQueue),
-                        ),
-                      );
-                    },
-                  );
-                } else {
-                  context.pushRoute(const PlayerTrackSourcesRoute());
-                }
-              },
-            ),
+        // Offline listening, in the slot the "alternative track sources" control
+        // used to occupy. Downloading replaces that feature outright: instead of
+        // hunting for another copy of the song on a different source, the listener
+        // keeps this one on the device and plays it with no network at all.
+        if (playlist.activeTrack != null)
+          TrackDownloadButton(
+            track: playlist.activeTrack!,
+            size: 34,
+            onArtwork: false,
           ),
         if (playlist.activeTrack != null && !isLocalTrack)
           LocalTrackHeartButton(

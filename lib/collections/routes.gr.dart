@@ -27,7 +27,6 @@ import 'package:sangeet/pages/lyrics/lyrics.dart' as _i13;
 import 'package:sangeet/pages/lyrics/mini_lyrics.dart' as _i14;
 import 'package:sangeet/pages/player/lyrics.dart' as _i15;
 import 'package:sangeet/pages/player/queue.dart' as _i16;
-import 'package:sangeet/pages/player/sources.dart' as _i17;
 import 'package:sangeet/pages/playlist/liked_playlist.dart' as _i11;
 import 'package:sangeet/pages/playlist/playlist.dart' as _i18;
 import 'package:sangeet/pages/profile/profile.dart' as _i19;
@@ -485,22 +484,6 @@ class PlayerQueueRoute extends _i35.PageRouteInfo<void> {
     name,
     builder: (data) {
       return const _i16.PlayerQueuePage();
-    },
-  );
-}
-
-/// generated route for
-/// [_i17.PlayerTrackSourcesPage]
-class PlayerTrackSourcesRoute extends _i35.PageRouteInfo<void> {
-  const PlayerTrackSourcesRoute({List<_i35.PageRouteInfo>? children})
-    : super(PlayerTrackSourcesRoute.name, initialChildren: children);
-
-  static const String name = 'PlayerTrackSourcesRoute';
-
-  static _i35.PageInfo page = _i35.PageInfo(
-    name,
-    builder: (data) {
-      return const _i17.PlayerTrackSourcesPage();
     },
   );
 }
