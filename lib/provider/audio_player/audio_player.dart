@@ -22,6 +22,9 @@ void _log(String msg) {
 }
 
 class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
+  /// Last track id recorded as a play, so resuming or seeking never counts again.
+  String? _lastRecordedPlayTrack;
+
   /// Whether playback may start at all.
   ///
   /// Listening to ANY track — free or paid — requires a signed-in user, so every
@@ -156,6 +159,21 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       audioPlayer.playingStream.listen((playing) async {
         try {
           state = state.copyWith(playing: playing);
+
+            // Listening data: a play is a track that BEGINS playing. This is the
+            // definitive signal, so it also covers the mini-player and full-player
+            // play buttons, which the load()/jumpToTrack() hooks cannot see. The
+            // de-dupe keeps a resume or a seek from counting twice.
+            if (playing) {
+              final startedTrack = state.activeTrack;
+              final startedId = startedTrack?.id;
+              if (startedId != null &&
+                  startedId.isNotEmpty &&
+                  startedId != _lastRecordedPlayTrack) {
+                _lastRecordedPlayTrack = startedId;
+                _recordPlayStart(startedTrack);
+              }
+            }
 
           await _updatePlayerState(
             AudioPlayerStateTableCompanion(
