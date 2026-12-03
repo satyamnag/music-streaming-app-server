@@ -12,6 +12,7 @@ import { rateLimit } from 'express-rate-limit'
 import { createClerkClient, verifyToken } from '@clerk/backend'
 import { readWebpSize, matchesAspectRatio, matchesAspectRatioRange } from './webp_size.js'
 import { registerPartnerRoutes } from './partner_routes.mjs'
+import { registerUserDataRoutes } from './user_data_routes.mjs'
 import { shouldCountClick } from './libs/click_filter.mjs'
 import {
   createRazorpayClient,
@@ -3522,6 +3523,11 @@ registerPartnerRoutes(app, {
   publicBaseUrl: secrets.partner_public_base_url,
   log: console,
 })
+
+// Customer listening data (likes, plays, playlists, preferences, stats). Every
+// route is Clerk-authenticated and consent-gated inside the module, so nothing
+// here can write without the listener having accepted the gate.
+registerUserDataRoutes(app, { supabase, requireClerkUser })
 
 // Root path: this server exists to serve the admin panel and the API, so a
 // bare visit to the domain (e.g. https://admin.soulfulbhakti.com) renders the
