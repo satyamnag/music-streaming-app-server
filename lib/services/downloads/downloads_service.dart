@@ -26,7 +26,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../../models/metadata/track.dart';
+import '../../models/metadata/metadata.dart';
 import '../audio_player/audio_player.dart';
 import 'downloaded_track.dart';
 import 'downloads_store.dart';
@@ -159,7 +159,7 @@ class DownloadsService {
           trackId: trackId,
           audioPath: audioPath,
           coverPath: coverPath,
-          title: track.title,
+          title: track.name,
           durationMs: track.durationMs,
           bytes: size,
           downloadedAt: DateTime.now(),

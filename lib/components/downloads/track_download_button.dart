@@ -169,7 +169,7 @@ class _TrackDownloadButtonState extends State<TrackDownloadButton> {
       builder: (context) => AlertDialog(
         title: const Text('Remove download?'),
         content: Text(
-          '\u201c${widget.track.title}\u201d will be deleted from this device. '
+          '\u201c${widget.track.name}\u201d will be deleted from this device. '
           'It stays available to stream.',
         ),
         actions: [

@@ -19,6 +19,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/monetization/premium_access.dart';
 import 'package:sangeet/provider/audio_player/audio_player.dart';
+import 'package:sangeet/components/downloads/track_download_button.dart';
+import 'package:sangeet/services/downloads/downloaded_track.dart';
 import 'package:sangeet/services/downloads/downloads_service.dart';
 import 'package:sangeet/services/downloads/downloads_store.dart';
 
@@ -109,13 +111,13 @@ class DownloadsPage extends ConsumerWidget {
   Future<void> _play(
     BuildContext context,
     WidgetRef ref,
-    dynamic row,
+    DownloadedTrack row,
   ) async {
     // Same gate as every other play control: a signed-in listener is required.
     if (!await PremiumAccess.requireSignInToPlay(context, ref)) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
-      final json = row.trackJson as Map<String, dynamic>;
+      final json = row.trackJson;
       final track = SangeetFullTrackObject.fromJson(json);
       await ref.read(audioPlayerProvider.notifier).jumpToTrack(track);
     } catch (error) {
@@ -129,7 +131,7 @@ class DownloadsPage extends ConsumerWidget {
     }
   }
 
-  Future<void> _remove(BuildContext context, dynamic row) async {
+  Future<void> _remove(BuildContext context, DownloadedTrack row) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -151,7 +153,7 @@ class DownloadsPage extends ConsumerWidget {
       ),
     );
     if (confirmed != true) return;
-    await DownloadsService.instance.remove(row.trackId as String);
+    await DownloadsService.instance.remove(row.trackId);
   }
 }
 
