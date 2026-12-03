@@ -149,25 +149,25 @@ class PlayerControls extends HookConsumerWidget {
                               : context.l10n.shuffle_playlist,
                         ),
                       ).call,
-                      child: IconButton(
-                        size: buttonSize,
-                        icon: Icon(
-                          SangeetIcons.shuffle,
-                          color: shuffled ? theme.colorScheme.primary : null,
-                          size: kPlayerIconSize,
-                        ),
-                        variance: shuffled
-                            ? ButtonVariance.secondary
-                            : ButtonVariance.ghost,
+                      child: PlayerCircleShell(
+                        child: IconButton(
+                          size: buttonSize,
+                          icon: Icon(
+                            SangeetIcons.shuffle,
+                            color: shuffled ? theme.colorScheme.primary : null,
+                            size: kPlayerIconSize,
+                          ),
+                          variance: ButtonVariance.ghost,
                         onPressed: isFetchingActiveTrack
                             ? null
                             : () {
                                 if (shuffled) {
                                   audioPlayer.setShuffle(false);
-                                } else {
-                                  audioPlayer.setShuffle(true);
-                                }
-                              },
+                                  } else {
+                                    audioPlayer.setShuffle(true);
+                                  }
+                                },
+                        ),
                       ),
                     );
                   }),
@@ -175,14 +175,16 @@ class PlayerControls extends HookConsumerWidget {
                     tooltip: TooltipContainer(
                       child: Text(context.l10n.previous_track),
                     ).call,
-                    child: IconButton.ghost(
-                      size: buttonSize,
-                      enabled: !isFetchingActiveTrack,
-                      icon: const Icon(
-                        SangeetIcons.skipBack,
-                        size: kPlayerIconSize,
+                    child: PlayerCircleShell(
+                      child: IconButton.ghost(
+                        size: buttonSize,
+                        enabled: !isFetchingActiveTrack,
+                        icon: const Icon(
+                          SangeetIcons.skipBack,
+                          size: kPlayerIconSize,
+                        ),
+                        onPressed: audioPlayer.skipToPrevious,
                       ),
-                      onPressed: audioPlayer.skipToPrevious,
                     ),
                   ),
                   Tooltip(
@@ -218,14 +220,17 @@ class PlayerControls extends HookConsumerWidget {
                     tooltip:
                         TooltipContainer(child: Text(context.l10n.next_track))
                             .call,
-                    child: IconButton.ghost(
-                      size: buttonSize,
-                      icon: const Icon(
-                        SangeetIcons.skipForward,
-                        size: kPlayerIconSize,
+                    child: PlayerCircleShell(
+                      child: IconButton.ghost(
+                        size: buttonSize,
+                        icon: const Icon(
+                          SangeetIcons.skipForward,
+                          size: kPlayerIconSize,
+                        ),
+                        onPressed: isFetchingActiveTrack
+                            ? null
+                            : audioPlayer.skipToNext,
                       ),
-                      onPressed:
-                          isFetchingActiveTrack ? null : audioPlayer.skipToNext,
                     ),
                   ),
                   Consumer(builder: (context, ref, _) {
@@ -242,32 +247,34 @@ class PlayerControls extends HookConsumerWidget {
                                   : "",
                         ),
                       ).call,
-                      child: IconButton(
-                        size: buttonSize,
-                        icon: Icon(
-                          loopMode == PlaylistMode.single
-                              ? SangeetIcons.repeatOne
-                              : SangeetIcons.repeat,
-                          size: kPlayerIconSize,
-                          color: loopMode != PlaylistMode.none
-                              ? theme.colorScheme.primary
-                              : null,
+                      child: PlayerCircleShell(
+                        child: IconButton(
+                          size: buttonSize,
+                          icon: Icon(
+                            loopMode == PlaylistMode.single
+                                ? SangeetIcons.repeatOne
+                                : SangeetIcons.repeat,
+                            size: kPlayerIconSize,
+                            color: loopMode != PlaylistMode.none
+                                ? theme.colorScheme.primary
+                                : null,
+                          ),
+                          // Always ghost: the shell is the disc now, so the
+                          // active state is carried by the glyph's colour alone
+                          // instead of a second background layer.
+                          variance: ButtonVariance.ghost,
+                          onPressed: isFetchingActiveTrack
+                              ? null
+                              : () async {
+                                  await audioPlayer.setLoopMode(
+                                    switch (loopMode) {
+                                      PlaylistMode.loop => PlaylistMode.single,
+                                      PlaylistMode.single => PlaylistMode.none,
+                                      PlaylistMode.none => PlaylistMode.loop,
+                                    },
+                                  );
+                                },
                         ),
-                        variance: loopMode == PlaylistMode.single ||
-                                loopMode == PlaylistMode.loop
-                            ? ButtonVariance.secondary
-                            : ButtonVariance.ghost,
-                        onPressed: isFetchingActiveTrack
-                            ? null
-                            : () async {
-                                await audioPlayer.setLoopMode(
-                                  switch (loopMode) {
-                                    PlaylistMode.loop => PlaylistMode.single,
-                                    PlaylistMode.single => PlaylistMode.none,
-                                    PlaylistMode.none => PlaylistMode.loop,
-                                  },
-                                );
-                              },
                       ),
                     );
                   }),

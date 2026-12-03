@@ -102,11 +102,13 @@ class PlayerActions extends HookConsumerWidget {
         // hunting for another copy of the song on a different source, the listener
         // keeps this one on the device and plays it with no network at all.
         if (playlist.activeTrack != null)
-          TrackDownloadButton(
-            track: playlist.activeTrack!,
-            size: kPlayerDownloadButtonSize,
-            iconSize: kPlayerIconSize,
-            onArtwork: false,
+          PlayerCircleShell(
+            child: TrackDownloadButton(
+              track: playlist.activeTrack!,
+              size: kPlayerDownloadButtonSize,
+              iconSize: kPlayerIconSize,
+              onArtwork: false,
+            ),
           ),
         if (playlist.activeTrack != null && !isLocalTrack)
           PlayerCircleShell(
@@ -144,13 +146,15 @@ class PlayerActions extends HookConsumerWidget {
               ),
             ),
           ),
-        AdaptivePopSheetList<Duration>(
-          tooltip: context.l10n.sleep_timer,
-          offset: Offset(0, -50 * (sleepTimerEntries.values.length + 2)),
-          headings: [
+        // Same disc as its neighbours: the sleep timer keeps its own menu
+        // behaviour, and only the paint around it is unified.
+        PlayerCircleShell(
+          child: AdaptivePopSheetList<Duration>(
+            tooltip: context.l10n.sleep_timer,
+            offset: Offset(0, -50 * (sleepTimerEntries.values.length + 2)),
+            headings: [
             Text(context.l10n.sleep_timer),
           ],
-          variance: ButtonVariance.secondary,
           icon: Icon(
             SangeetIcons.timer,
             size: kPlayerIconSize,
@@ -231,7 +235,8 @@ class PlayerActions extends HookConsumerWidget {
                 style: const TextStyle(color: Colors.green),
               ),
             ),
-          ],
+            ],
+          ),
         ),
         ...(extraActions ?? [])
       ],
