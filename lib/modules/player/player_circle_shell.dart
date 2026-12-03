@@ -1,38 +1,29 @@
-/// The soft circular shell behind the player's secondary controls.
+/// A no-op wrapper kept so the player's controls need no call-site churn.
 ///
-/// The full-screen player shows its non-primary controls as glyphs on a subtle
-/// dark disc, while the play button keeps the solid primary circle. This widget
-/// paints exactly that disc and nothing else: it has no tap handler of its own,
-/// so the button inside keeps owning its gesture, its enabled state and its
-/// semantics.
+/// HISTORY
+/// -------
+/// The player briefly drew a soft disc behind each secondary control. The discs
+/// could not be made equal: each inherited its child button's internal padding,
+/// so the like control's circle was visibly larger than the download and
+/// sleep-timer circles, and the top-bar circles were larger again.
+///
+/// The decision was to REMOVE the discs rather than chase their sizing, so this
+/// widget now simply returns the child. It performs no layout, paints nothing,
+/// and adds no gesture: the button inside keeps its own tap target, enabled
+/// state and semantics, and the screen shows the icons alone.
+///
+/// It is kept (instead of deleting the call sites) so that removing the discs
+/// stays a pure paint change: if a unified disc is ever wanted again, it is
+/// reintroduced in one place -- here -- and every control picks it up.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 class PlayerCircleShell extends StatelessWidget {
-  /// Padding added around the button so the disc reads as a ring, not a crop.
-  final double padding;
-
-  const PlayerCircleShell({
-    super.key,
-    required this.child,
-    this.padding = 6,
-  });
+  const PlayerCircleShell({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: EdgeInsets.all(padding),
-      decoration: BoxDecoration(
-        // Deliberately faint: the disc groups the controls without competing
-        // with the artwork behind them.
-        color: scheme.onSurface.withValues(alpha: 0.10),
-        shape: BoxShape.circle,
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => child;
 }
