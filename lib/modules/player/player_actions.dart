@@ -8,7 +8,9 @@ import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/dialogs/playlist_add_track_dialog.dart';
 import 'package:sangeet/components/downloads/track_download_button.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
+import 'package:sangeet/modules/player/player_circle_shell.dart';
 import 'package:sangeet/modules/player/player_queue.dart';
+import 'package:sangeet/modules/player/player_ui_metrics.dart';
 import 'package:sangeet/modules/player/ringtone_action_button.dart';
 import 'package:sangeet/components/adaptive/adaptive_pop_sheet_list.dart';
 import 'package:sangeet/components/heart_button/local_heart_button.dart';
@@ -57,37 +59,42 @@ class PlayerActions extends HookConsumerWidget {
         if (showQueue)
           Tooltip(
             tooltip: TooltipContainer(child: Text(context.l10n.queue)).call,
-            child: IconButton.ghost(
-              icon: const Icon(SangeetIcons.queue),
-              enabled: playlist.activeTrack != null,
-              onPressed: () {
-                openDrawer(
-                  context: context,
-                  position: OverlayPosition.right,
-                  transformBackdrop: false,
-                  draggable: false,
-                  surfaceBlur: context.theme.surfaceBlur,
-                  surfaceOpacity: 0.7,
-                  builder: (context) {
-                    return Container(
-                      constraints: const BoxConstraints(maxWidth: 800),
-                      child: Consumer(
-                        builder: (context, ref, _) {
-                          final playlist = ref.watch(audioPlayerProvider);
-                          final playlistNotifier =
-                              ref.read(audioPlayerProvider.notifier);
+            child: PlayerCircleShell(
+              child: IconButton.ghost(
+                icon: const Icon(
+                  SangeetIcons.queue,
+                  size: kPlayerIconSize,
+                ),
+                enabled: playlist.activeTrack != null,
+                onPressed: () {
+                  openDrawer(
+                    context: context,
+                    position: OverlayPosition.right,
+                    transformBackdrop: false,
+                    draggable: false,
+                    surfaceBlur: context.theme.surfaceBlur,
+                    surfaceOpacity: 0.7,
+                    builder: (context) {
+                      return Container(
+                        constraints: const BoxConstraints(maxWidth: 800),
+                        child: Consumer(
+                          builder: (context, ref, _) {
+                            final playlist = ref.watch(audioPlayerProvider);
+                            final playlistNotifier =
+                                ref.read(audioPlayerProvider.notifier);
 
-                          return PlayerQueue.fromAudioPlayerNotifier(
-                            floating: true,
-                            playlist: playlist,
-                            notifier: playlistNotifier,
-                          );
-                        },
-                      ),
-                    );
-                  },
-                );
-              },
+                            return PlayerQueue.fromAudioPlayerNotifier(
+                              floating: true,
+                              playlist: playlist,
+                              notifier: playlistNotifier,
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
         // Offline listening, in the slot the "alternative track sources" control
@@ -97,15 +104,18 @@ class PlayerActions extends HookConsumerWidget {
         if (playlist.activeTrack != null)
           TrackDownloadButton(
             track: playlist.activeTrack!,
-            size: 34,
+            size: kPlayerDownloadButtonSize,
+            iconSize: kPlayerIconSize,
             onArtwork: false,
           ),
         if (playlist.activeTrack != null && !isLocalTrack)
-          LocalTrackHeartButton(
-            track: playlist.activeTrack!,
-            // Match the surrounding action icons (queue / alt-route / timer),
-            // which are all ButtonSize.normal.
-            size: ButtonSize.normal,
+          PlayerCircleShell(
+            child: LocalTrackHeartButton(
+              track: playlist.activeTrack!,
+              // Same button metric as the transport row, so the like control is
+              // the same size as its neighbours instead of ButtonSize.normal.
+              size: playerButtonSize,
+            ),
           ),
         // Renders nothing unless the platform can set ringtones and the track
         // actually has a ringtone file.
@@ -115,18 +125,23 @@ class PlayerActions extends HookConsumerWidget {
             tooltip: TooltipContainer(
               child: Text(context.l10n.add_to_playlist),
             ).call,
-            child: IconButton.ghost(
-              enabled: playlist.activeTrack != null,
-              icon: const Icon(SangeetIcons.playlistAdd),
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => PlaylistAddTrackDialog(
-                    tracks: [playlist.activeTrack!],
-                    openFromPlaylist: null,
-                  ),
-                );
-              },
+            child: PlayerCircleShell(
+              child: IconButton.ghost(
+                enabled: playlist.activeTrack != null,
+                icon: const Icon(
+                  SangeetIcons.playlistAdd,
+                  size: kPlayerIconSize,
+                ),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => PlaylistAddTrackDialog(
+                      tracks: [playlist.activeTrack!],
+                      openFromPlaylist: null,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         AdaptivePopSheetList<Duration>(
@@ -135,8 +150,10 @@ class PlayerActions extends HookConsumerWidget {
           headings: [
             Text(context.l10n.sleep_timer),
           ],
+          variance: ButtonVariance.secondary,
           icon: Icon(
             SangeetIcons.timer,
+            size: kPlayerIconSize,
             color: sleepTimer != null ? Colors.red : null,
           ),
           onSelected: (value) {

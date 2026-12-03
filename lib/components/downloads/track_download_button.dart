@@ -27,6 +27,13 @@ class TrackDownloadButton extends StatefulWidget {
   /// Diameter of the tap target. Cards use a small value; the Library a larger.
   final double size;
 
+  /// Size of the glyph inside the shell.
+  ///
+  /// Supplied by the full-screen player so this control's icon matches the
+  /// transport icons beside it exactly; defaults to 60% of [size], which is the
+  /// proportion the cards were designed around.
+  final double? iconSize;
+
   /// Optional contrast shell, for use over artwork.
   final bool onArtwork;
 
@@ -34,6 +41,7 @@ class TrackDownloadButton extends StatefulWidget {
     super.key,
     required this.track,
     this.size = 28,
+    this.iconSize,
     this.onArtwork = true,
   });
 
@@ -109,7 +117,7 @@ class _TrackDownloadButtonState extends State<TrackDownloadButton> {
     DownloadButtonState state,
     DownloadProgress? progress,
   ) {
-    final iconSize = widget.size * 0.6;
+    final iconSize = widget.iconSize ?? widget.size * 0.6;
     final color = widget.onArtwork
         ? Colors.white
         : Theme.of(context).colorScheme.onSurface;

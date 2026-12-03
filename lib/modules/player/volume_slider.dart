@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
+import 'package:sangeet/modules/player/player_ui_metrics.dart';
 
 class VolumeSlider extends HookConsumerWidget {
   final bool fullWidth;
@@ -57,7 +58,7 @@ class VolumeSlider extends HookConsumerWidget {
                     : value <= 0.6
                         ? SangeetIcons.volumeMedium
                         : SangeetIcons.volumeHigh,
-            size: 16,
+            size: kPlayerIconSize,
           ),
           onPressed: () {
             if (value == 0) {

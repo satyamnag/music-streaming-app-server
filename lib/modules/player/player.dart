@@ -11,6 +11,8 @@ import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/framework/app_pop_scope.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/player/player_actions.dart';
+import 'package:sangeet/modules/player/player_circle_shell.dart';
+import 'package:sangeet/modules/player/player_ui_metrics.dart';
 import 'package:sangeet/services/share/track_share.dart';
 import 'package:sangeet/modules/player/player_controls.dart';
 import 'package:sangeet/modules/player/volume_slider.dart';
@@ -104,10 +106,15 @@ class PlayerView extends HookConsumerWidget {
                 surfaceOpacity: 0,
                 surfaceBlur: 0,
                 leading: [
-                  IconButton.ghost(
-                    size: const ButtonSize(1.2),
-                    icon: const Icon(SangeetIcons.angleDown),
-                    onPressed: panelController.close,
+                  PlayerCircleShell(
+                    child: IconButton.ghost(
+                      size: playerButtonSize,
+                      icon: const Icon(
+                        SangeetIcons.angleDown,
+                        size: kPlayerIconSize,
+                      ),
+                      onPressed: panelController.close,
+                    ),
                   )
                 ],
                 trailing: [
@@ -116,21 +123,26 @@ class PlayerView extends HookConsumerWidget {
                       tooltip: TooltipContainer(
                         child: Text(context.l10n.details),
                       ).call,
-                      child: IconButton.ghost(
-                        size: const ButtonSize(1.2),
-                        icon: const Icon(SangeetIcons.info),
-                        onPressed: currentActiveTrackSource == null
-                            ? null
-                            : () {
-                                showDialog(
-                                    context: context,
-                                    builder: (context) {
-                                      return TrackDetailsDialog(
-                                        track: currentActiveTrack
-                                            as SangeetFullTrackObject,
-                                      );
-                                    });
-                              },
+                      child: PlayerCircleShell(
+                        child: IconButton.ghost(
+                          size: playerButtonSize,
+                          icon: const Icon(
+                            SangeetIcons.info,
+                            size: kPlayerIconSize,
+                          ),
+                          onPressed: currentActiveTrackSource == null
+                              ? null
+                              : () {
+                                  showDialog(
+                                      context: context,
+                                      builder: (context) {
+                                        return TrackDetailsDialog(
+                                          track: currentActiveTrack
+                                              as SangeetFullTrackObject,
+                                        );
+                                      });
+                                },
+                        ),
                       ),
                     )
                 ],
@@ -208,7 +220,7 @@ coverPixels: CoverRendition.hero,
                     children: [
                       Expanded(
                         child: OutlineButton(
-                          leading: const Icon(SangeetIcons.queue),
+                          leading: const Icon(SangeetIcons.queue, size: kPlayerIconSize),
                           child: Text(context.l10n.queue),
                           onPressed: () {
                             if (!context.mounted) return;
@@ -219,7 +231,7 @@ coverPixels: CoverRendition.hero,
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlineButton(
-                          leading: const Icon(SangeetIcons.music),
+                          leading: const Icon(SangeetIcons.music, size: kPlayerIconSize),
                           child: Text(context.l10n.lyrics),
                           onPressed: () {
                             if (!context.mounted) return;
@@ -239,7 +251,7 @@ coverPixels: CoverRendition.hero,
                       // them nothing to tap.
                       Expanded(
                         child: OutlineButton(
-                          leading: const Icon(SangeetIcons.share),
+                          leading: const Icon(SangeetIcons.share, size: kPlayerIconSize),
                           child: Text(context.l10n.share),
                           onPressed: () {
                             final track = currentActiveTrack;

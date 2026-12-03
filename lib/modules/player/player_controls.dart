@@ -14,7 +14,6 @@ import 'package:sangeet/modules/player/use_progress.dart';
 import 'package:sangeet/provider/audio_player/audio_player.dart';
 import 'package:sangeet/provider/audio_player/querying_track_info.dart';
 import 'package:sangeet/services/audio_player/audio_player.dart';
-import 'package:sangeet/utils/platform.dart';
 
 class PlayerControls extends HookConsumerWidget {
   final PaletteGenerator? palette;
@@ -49,8 +48,7 @@ class PlayerControls extends HookConsumerWidget {
         useStream(audioPlayer.playingStream).data ?? audioPlayer.isPlaying;
     final theme = Theme.of(context);
 
-    final buttonSize =
-        kIsMobile ? const ButtonSize(1.5) : const ButtonSize(1.2);
+    final buttonSize = playerButtonSize;
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -155,7 +153,7 @@ class PlayerControls extends HookConsumerWidget {
                         icon: Icon(
                           SangeetIcons.shuffle,
                           color: shuffled ? theme.colorScheme.primary : null,
-                          size: 22,
+                          size: kPlayerIconSize,
                         ),
                         variance: shuffled
                             ? ButtonVariance.secondary
@@ -179,7 +177,10 @@ class PlayerControls extends HookConsumerWidget {
                     child: IconButton.ghost(
                       size: buttonSize,
                       enabled: !isFetchingActiveTrack,
-                      icon: const Icon(SangeetIcons.skipBack),
+                      icon: const Icon(
+                        SangeetIcons.skipBack,
+                        size: kPlayerIconSize,
+                      ),
                       onPressed: audioPlayer.skipToPrevious,
                     ),
                   ),
@@ -202,6 +203,7 @@ class PlayerControls extends HookConsumerWidget {
                             )
                           : Icon(
                               playing ? SangeetIcons.pause : SangeetIcons.play,
+                              size: kPlayerIconSize,
                             ),
                       onPressed: isFetchingActiveTrack
                           ? null
@@ -217,7 +219,10 @@ class PlayerControls extends HookConsumerWidget {
                             .call,
                     child: IconButton.ghost(
                       size: buttonSize,
-                      icon: const Icon(SangeetIcons.skipForward),
+                      icon: const Icon(
+                        SangeetIcons.skipForward,
+                        size: kPlayerIconSize,
+                      ),
                       onPressed:
                           isFetchingActiveTrack ? null : audioPlayer.skipToNext,
                     ),
@@ -242,6 +247,7 @@ class PlayerControls extends HookConsumerWidget {
                           loopMode == PlaylistMode.single
                               ? SangeetIcons.repeatOne
                               : SangeetIcons.repeat,
+                          size: kPlayerIconSize,
                           color: loopMode != PlaylistMode.none
                               ? theme.colorScheme.primary
                               : null,
