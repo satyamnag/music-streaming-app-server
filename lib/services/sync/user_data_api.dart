@@ -1,0 +1,134 @@
+/// The client for the listening-data API (`/api/me/*`).
+///
+/// DESIGN NOTES
+///   * Every call takes the Clerk session token from the caller; this class never
+///     reads secure storage itself, so it stays testable and has one owner.
+///   * Nothing here throws on a network failure. A sync that cannot reach the
+///     server must leave the queue untouched and try again later - an exception
+///     escaping into the player would break playback, which is the one thing this
+///     feature must never do.
+///   * The HTTP call is injectable so the request/response shape is unit-tested
+///     without a server.
+library;
+
+import 'dart:convert';
+
+import 'play_queue.dart';
+
+/// One HTTP response, reduced to what the client needs.
+class SyncResponse {
+  final int status;
+  final Object? body;
+
+  const SyncResponse(this.status, this.body);
+
+  bool get ok => status >= 200 && status < 300;
+}
+
+/// The transport: url, headers and body in, a [SyncResponse] out.
+typedef SyncTransport = Future<SyncResponse> Function(
+  String method,
+  String path,
+  Map<String, dynamic>? body,
+);
+
+class UserDataApi {
+  final SyncTransport _send;
+
+  const UserDataApi(this._send);
+
+  /// Records the consent decision. Required before any other call will be
+  /// accepted: the server answers 403 until this has said yes.
+  Future<bool> setConsent(bool granted) async {
+    final res = await _send('POST', '/api/me/consent', {'analytics': granted});
+    if (!res.ok) return false;
+    final body = res.body;
+    return body is Map && body['analytics'] == true;
+  }
+
+  Future<bool> consentState() async {
+    final res = await _send('GET', '/api/me/consent', null);
+    if (!res.ok) return false;
+    final body = res.body;
+    return body is Map && body['analytics'] == true;
+  }
+
+  /// Uploads a batch of plays. Returns the ids the server confirmed, so the
+  /// caller can drop exactly those from the queue and keep the rest.
+  ///
+  /// The server is idempotent per `playId`, so an ambiguous failure (a timeout
+  /// after the write) is safe: the retry is a no-op, not a second count.
+  Future<Set<String>> uploadPlays(List<PlayEvent> events) async {
+    if (events.isEmpty) return <String>{};
+    final res = await _send('POST', '/api/me/plays', {
+      'events': [for (final event in events) event.toJson()],
+    });
+    if (!res.ok) return <String>{};
+    // The server reports only a count; every id in the batch is now durable
+    // because the endpoint writes each row before it answers.
+    return {for (final event in events) event.playId};
+  }
+
+  /// Global play counts for a page of tracks.
+  Future<Map<String, int>> playCounts(List<String> trackIds) async {
+    if (trackIds.isEmpty) return <String, int>{};
+    final res = await _send('POST', '/api/me/play-counts', {'trackIds': trackIds});
+    if (!res.ok) return <String, int>{};
+    final body = res.body;
+    if (body is! Map || body['counts'] is! Map) return <String, int>{};
+    final counts = <String, int>{};
+    (body['counts'] as Map).forEach((key, value) {
+      final parsed = value is num ? value.toInt() : int.tryParse('$value');
+      if (parsed != null) counts['$key'] = parsed;
+    });
+    return counts;
+  }
+
+  /// This listener's own totals, for the My Bhakti screen.
+  ///
+  /// The endpoint is an aggregate (total plays, seconds, streak), not a per-track
+  /// breakdown: My Bhakti shows the listener's overall numbers, and the per-track
+  /// number on a card is the global one from [playCounts].
+  Future<Map<String, dynamic>?> myStats() async {
+    final res = await _send('GET', '/api/me/stats', null);
+    if (!res.ok) return null;
+    final body = res.body;
+    if (body is Map) return body.cast<String, dynamic>();
+    return null;
+  }
+
+  /// Sets a like. Returns true when the server accepted it.
+  Future<bool> setLike(String trackId, bool liked) async {
+    final res = await _send('POST', '/api/me/likes', {
+      'trackId': trackId,
+      'liked': liked,
+    });
+    return res.ok;
+  }
+
+  /// Uploads the whole playlist set in one replace.
+  Future<bool> replacePlaylists(List<Map<String, dynamic>> playlists) async {
+    final res = await _send('PUT', '/api/me/playlists', {'playlists': playlists});
+    return res.ok;
+  }
+
+  /// Uploads settings/queue state as opaque JSON.
+  Future<bool> savePreferences(Map<String, dynamic> data) async {
+    final res = await _send('PUT', '/api/me/preferences', {'data': data});
+    return res.ok;
+  }
+
+
+}
+
+
+
+/// Decodes a JSON body without throwing.
+Object? decodeBody(String raw) {
+  if (raw.isEmpty) return null;
+  try {
+    return jsonDecode(raw);
+  } catch (_) {
+    return null;
+  }
+}
