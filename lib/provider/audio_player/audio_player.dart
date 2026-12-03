@@ -9,6 +9,7 @@ import 'package:sangeet/services/audio_player/playlist_mode.dart';
 import 'package:sangeet/extensions/list.dart';
 import 'package:sangeet/models/database/database.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
+import 'package:sangeet/services/sync/play_recorder.dart';
 import 'package:sangeet/provider/audio_player/state.dart';
 import 'package:sangeet/provider/database/database.dart';
 import 'package:sangeet/provider/discord_provider.dart';
@@ -448,6 +449,11 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       _log('load(): blocked - sign-in is required to listen');
       return;
     }
+    // One play per start: only when this load actually begins playback, and only
+    // for the track that starts. Preparing a queue is not listening.
+    if (autoPlay && initialIndex >= 0 && initialIndex < tracks.length) {
+      _recordPlayStart(tracks[initialIndex]);
+    }
 
     // The resolved-stream cache is deliberately NOT cleared here any more.
     //
@@ -580,8 +586,23 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     );
   }
 
-  Future<void> jumpToTrack(SangeetTrackObject track) async {
-    // Jumping to a queued track starts it playing, so it is gated like load().
+  /// Records one play for a track that is genuinely starting.
+  ///
+  /// Called only from the two places a listener starts something: a queue load
+  /// with autoPlay, or a jump to a queued track. Adding to the queue is not a
+  /// play, and neither is preparing a queue, so neither is recorded.
+  ///
+  /// Wrapped so a recording problem can never interfere with playback.
+  void _recordPlayStart(SangeetTrackObject? track) {
+    try {
+      if (track == null) return;
+      PlayRecorder.instance.record(track.id);
+    } catch (_) {
+      // Losing one count is cosmetic; breaking the play button is not.
+    }
+  }
+
+  Future<void> jumpToTrack(SangeetTrackObject track) async {    // Jumping to a queued track starts it playing, so it is gated like load().
     if (!_playbackAllowed) {
       _log('jumpToTrack(): blocked - sign-in is required to listen');
       return;
@@ -589,6 +610,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     final index =
         state.tracks.toList().indexWhere((element) => element.id == track.id);
     if (index == -1) return;
+    _recordPlayStart(track);
     await audioPlayer.jumpTo(index);
   }
 

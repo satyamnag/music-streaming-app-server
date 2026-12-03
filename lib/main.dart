@@ -23,6 +23,7 @@ import 'package:sangeet/modules/notifications/app_notification.dart';
 import 'package:sangeet/modules/notifications/notifications_store.dart';
 import 'package:sangeet/services/app_deep_link_router.dart';
 import 'package:sangeet/services/downloads/downloads_store.dart';
+import 'package:sangeet/services/sync/play_recorder.dart';
 import 'package:sangeet/services/onesignal_service.dart';
 import 'package:sangeet/services/superwall_service.dart';
 import 'package:sangeet/services/clerk/clerk_session_token.dart';
@@ -237,6 +238,8 @@ Future<void> main(List<String> rawArgs) async {
     // (SangeetMedia.uriFor reads this store synchronously). The store swallows its
     // own failures, so a damaged index can never stop startup.
     await DownloadsStore.instance.initialize();
+    // Durable play queue, before any playback can start.
+    await PlayRecorder.instance.initialize();
 
     if (kIsDesktop) {
       await windowManager.setPreventClose(true);
