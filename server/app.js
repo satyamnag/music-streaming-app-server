@@ -12,6 +12,7 @@ import { rateLimit } from 'express-rate-limit'
 import { createClerkClient, verifyToken } from '@clerk/backend'
 import { readWebpSize, matchesAspectRatio, matchesAspectRatioRange } from './webp_size.js'
 import { registerPartnerRoutes } from './partner_routes.mjs'
+import { shouldCountClick } from './libs/click_filter.mjs'
 import {
   createRazorpayClient,
   createWebhookHandler,
@@ -5834,18 +5835,35 @@ app.get('/r/:code', async (req, res) => {
   }
 })
 
+// ---------------------------------------------------------------------------
+// Human-or-machine for short-link hits
+//
+// The rules live in libs/click_filter.mjs so they can be exercised without a
+// database (test/channel-click-filter.test.mjs). They exist because every fetch
+// of /go/<slug> used to be stored as a "click": link previews and scrapers
+// inflated the dashboard to 1,121 clicks against one real sign-up, with a flat
+// 24-hour spread and twin bursts at exactly 03:00 on consecutive days.
+//
+// NOTHING in that filter can block the redirect below. The handler always sends
+// the visitor on and only asks whether to record; a false negative would
+// silently stop counting people, an exception would break every short link.
+// ---------------------------------------------------------------------------
+
 /** Public short link: counts the click, then sends the visitor to the store. */
 app.get('/go/:slug', async (req, res) => {
   const cfg = CHANNEL_LINKS[String(req.params.slug || '').toLowerCase()]
   if (!cfg) return res.status(404).type('text/plain').send('Unknown link')
-  // Best-effort click log. A logging failure must never block the visitor.
+  // Best-effort click log. A logging failure, or a request that is not a person,
+  // must never block the visitor: the redirect below always runs.
   try {
-    const { error } = await supabase.from('referral_channel_clicks').insert({
-      channel: cfg.channel,
-      code: cfg.code,
-      source_path: `/go/${String(req.params.slug || '').toLowerCase()}`,
-    })
-    if (error) console.warn('[channels] click not recorded:', error.message)
+    if (shouldCountClick(req, cfg.channel)) {
+      const { error } = await supabase.from('referral_channel_clicks').insert({
+        channel: cfg.channel,
+        code: cfg.code,
+        source_path: `/go/${String(req.params.slug || '').toLowerCase()}`,
+      })
+      if (error) console.warn('[channels] click not recorded:', error.message)
+    }
   } catch (err) {
     console.warn('[channels] click not recorded:', err.message)
   }
