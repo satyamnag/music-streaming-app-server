@@ -24,7 +24,6 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path/path.dart' as p;
 
 import '../../models/metadata/metadata.dart';
 import '../audio_player/audio_player.dart';
@@ -208,7 +207,7 @@ class DownloadsService {
     String safeId,
     SangeetTrackObject track,
   ) async {
-    final url = (track.thumbnail ?? '').trim();
+    final url = _coverUrlOf(track);
     if (url.isEmpty) return null;
     final path = '${dir.path}${Platform.pathSeparator}$safeId.cover';
     try {
@@ -225,6 +224,27 @@ class DownloadsService {
       } catch (_) {}
       return null;
     }
+  }
+
+  /// The cover URL for [track], read from its serialised form.
+  ///
+  /// Read from JSON on purpose: the cover lives on the concrete track variants,
+  /// not on the shared base type, and a download must not fail to compile (or
+  /// fail at runtime) for a cosmetic field. When no candidate key carries a URL
+  /// the cover is simply skipped - the audio download still succeeds.
+  String _coverUrlOf(SangeetTrackObject track) {
+    Object? json;
+    try {
+      json = track.toJson();
+    } catch (_) {
+      return '';
+    }
+    if (json is! Map) return '';
+    for (final key in const ['thumbnail', 'image', 'cover', 'coverUrl']) {
+      final value = json[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+    return '';
   }
 
   DownloadFailure _classify(DioException error, CancelToken token) {
@@ -278,5 +298,3 @@ class DownloadsService {
   }
 }
 
-/// `p` is used only for display paths; keep the import honest.
-String downloadDisplayName(String audioPath) => p.basename(audioPath);
