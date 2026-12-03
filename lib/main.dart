@@ -22,6 +22,7 @@ import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:sangeet/modules/notifications/app_notification.dart';
 import 'package:sangeet/modules/notifications/notifications_store.dart';
 import 'package:sangeet/services/app_deep_link_router.dart';
+import 'package:sangeet/services/downloads/downloads_store.dart';
 import 'package:sangeet/services/onesignal_service.dart';
 import 'package:sangeet/services/superwall_service.dart';
 import 'package:sangeet/services/clerk/clerk_session_token.dart';
@@ -231,6 +232,11 @@ Future<void> main(List<String> rawArgs) async {
     // the build was compiled with --dart-define=IMAGE_CACHE_DIAGNOSTICS=true;
     // see lib/services/image_cache/image_cache_diagnostics.dart.
     imageCacheDiagnosticsStart();
+    // The offline index is loaded before the first frame, because the first audio
+    // source built for a downloaded track must resolve to its local file
+    // (SangeetMedia.uriFor reads this store synchronously). The store swallows its
+    // own failures, so a damaged index can never stop startup.
+    await DownloadsStore.instance.initialize();
 
     if (kIsDesktop) {
       await windowManager.setPreventClose(true);

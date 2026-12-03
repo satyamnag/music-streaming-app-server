@@ -87,6 +87,12 @@ class HomeTrackCard extends HookConsumerWidget {
       cardTextColor: configuredText,
       onTap: gated(onTap)!,
       onPlay: gated(onPlay),
+      // The offline control, offered by every surface that renders this card
+      // (home rails, search results, library rows, "see all" grids). It appears
+      // on locked tracks too: the download re-uses the stream endpoint, so the
+      // existing paid-access audit decides, and a refusal surfaces as a message
+      // rather than a dead button.
+      downloadTrack: track,
     );
   }
 }

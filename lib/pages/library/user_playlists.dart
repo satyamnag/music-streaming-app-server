@@ -17,6 +17,7 @@ import 'package:sangeet/extensions/string.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/home/sections/home_section_layout.dart';
 import 'package:sangeet/modules/monetization/premium_access.dart';
+import 'package:sangeet/pages/downloads/downloads_page.dart';
 import 'package:sangeet/modules/playlist/playlist_create_dialog.dart';
 import 'package:sangeet/components/inter_scrollbar/inter_scrollbar.dart';
 import 'package:sangeet/extensions/context.dart';
@@ -220,6 +221,13 @@ class UserPlaylistsPage extends HookConsumerWidget {
                           : null,
                     ),
                   ),
+                ),
+              ),
+              const SliverGap(16),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                sliver: SliverToBoxAdapter(
+                  child: DownloadsLibraryTile(),
                 ),
               ),
               const SliverGap(16),

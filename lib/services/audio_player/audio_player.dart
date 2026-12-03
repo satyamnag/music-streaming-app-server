@@ -4,13 +4,13 @@ import 'dart:async';
 import 'package:sangeet/services/audio_player/just_audio_engine.dart';
 import 'package:sangeet/services/audio_player/playback_state.dart';
 import 'package:sangeet/services/audio_player/playlist_mode.dart';
+import 'package:sangeet/services/downloads/downloads_store.dart';
 import 'package:sangeet/utils/platform.dart';
 
 /// A [SangeetTrackObject] plus its playable stream URI, engine-agnostic.
 class SangeetMedia {
   static int serverPort = 0;
   static final Completer<int> _portReady = Completer<int>();
-
   static Future<void> ensurePortReady() async {
     if (serverPort == 0) {
       await _portReady.future;
@@ -48,6 +48,23 @@ class SangeetMedia {
   /// [karaoke] is true and the track has a karaoke file, the local stream
   /// server serves the karaoke variant via the `?variant=karaoke` query param.
   static String uriFor(SangeetTrackObject track, {bool karaoke = false}) {
+    if (track is SangeetLocalTrackObject) return track.path;
+    // Offline first: a track the listener downloaded plays from its own file, so
+    // playback keeps working with no network and never re-buffers a song that is
+    // already on the device. The karaoke variant is never stored (only the
+    // original is downloaded), so a karaoke request still streams.
+    if (!karaoke) {
+      final local = DownloadsStore.instance.audioPathFor(track.id);
+      if (local != null && local.isNotEmpty) return Uri.file(local).toString();
+    }
+    return streamUriFor(track, karaoke: karaoke);
+  }
+
+  /// The stream URL, ignoring any downloaded copy.
+  ///
+  /// Used by the downloader itself - it must always fetch from the server, never
+  /// from the file it is about to create.
+  static String streamUriFor(SangeetTrackObject track, {bool karaoke = false}) {
     if (track is SangeetLocalTrackObject) return track.path;
     final suffix = karaoke && track is SangeetFullTrackObject &&
             (track.karaokeStoragePath?.trim().isNotEmpty ?? false)

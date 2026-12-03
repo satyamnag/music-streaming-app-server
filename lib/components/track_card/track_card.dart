@@ -4,6 +4,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/image/universal_image.dart';
 import 'package:sangeet/components/premium/paid_crown_badge.dart';
+import 'package:sangeet/components/downloads/track_download_button.dart';
 import 'package:sangeet/components/track_card/card_border.dart';
 import 'package:sangeet/components/track_card/card_colors.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
@@ -187,6 +188,12 @@ class TrackCard extends StatelessWidget {
   /// default foreground/muted colors.
   final String? cardTextColor;
 
+  /// When supplied, the card shows the offline download control for this track.
+  ///
+  /// Optional so the card keeps working for callers that hold only a cover and a
+  /// title (album tiles, playlist cards): those render exactly as before.
+  final SangeetTrackObject? downloadTrack;
+
   /// Target diameter of the ALBUM/playlist card's play control at scale == 1.
   /// It is only a ceiling: [_playButtonDiameter] shrinks it to fit the text block
   /// it sits beside, which is what keeps the card exactly as tall as
@@ -220,6 +227,7 @@ class TrackCard extends StatelessWidget {
     this.width,
     this.cardBgColor,
     this.cardTextColor,
+    this.downloadTrack,
   }) : assert(
           titleLines == 1 || titleLines == 2,
           'the track card renders either one title line or the reserved '
@@ -558,6 +566,19 @@ class TrackCard extends StatelessWidget {
                         coverPixels: CoverRendition.card,
                       ),
                   PaidCrownBadge(paid: locked),
+                  // Offline control, bottom-right so it never collides with the
+                  // paid crown in the top-right. Rendered only when the caller can
+                  // supply the real track object, so every other card is
+                  // visually unchanged.
+                  if (downloadTrack != null)
+                    Positioned(
+                      right: 6 * scale,
+                      bottom: 6 * scale,
+                      child: TrackDownloadButton(
+                        track: downloadTrack!,
+                        size: 26 * scale,
+                      ),
+                    ),
                 ],
               ),
             ),
