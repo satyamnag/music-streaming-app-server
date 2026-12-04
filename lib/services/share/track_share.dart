@@ -5,43 +5,64 @@ import 'package:sangeet/models/metadata/metadata.dart';
 
 /// Builds and sends the share text for a track.
 ///
-/// ## Why a dedicated helper
-/// The existing share action sent **only the track's name** - no link, no
-/// mention of the app. A recipient got "Niluvadu Manasu" with nothing to tap, so
-/// the share could not actually lead anyone to the song or to the app. That is
-/// the behaviour this replaces.
-///
 /// ## What the message has to do
-/// Two things, in this order of importance:
+/// Two audiences, and the message must serve both without a dead end:
 ///
-///  1. **Be actionable by someone who does NOT have the app.** A custom-scheme
-///     link (`sangeet://...`) is useless to them: nothing handles it, so the tap
-///     does nothing at all. The message must therefore carry a link that works on
-///     a phone without the app, which means the Play Store listing.
-///  2. **Name the song and the app**, so the message reads as a recommendation
-///     rather than as a bare URL.
+///  1. **Someone who already has the app.** Tapping the web link opens the
+///     track's page, which hands off to the app (`sangeet://track/<id>`); the
+///     app opens the FULL-SCREEN player for that track.
+///  2. **Someone who does NOT have the app yet.** The Play Store line carries
+///     the track id in the install referrer (`referrer=utm_term%3D<id>`), so
+///     after they install and open the app for the first time it opens the
+///     full-screen player for THIS track (`ReferrerService` +
+///     `usePendingTrackOpen`).
 ///
-/// A custom-scheme link IS included as well, because it is the only way to open
-/// the track directly for a recipient who already has the app - Android gives
-/// the app that link when present and otherwise leaves the https link. Both are
-/// sent so neither audience is stranded.
+/// That second path is why the Play URL is not just the bare listing: without
+/// the referrer a fresh install lands on Home and the shared track is lost.
+///
+/// ## The referral must not be clobbered
+/// The affiliate program already uses the same referrer string with
+/// `utm_source=<code>`. A share link therefore deliberately uses **only**
+/// `utm_term`: a listener sharing a song is not an affiliate referral, and
+/// emitting a second `utm_source` here could hand someone else's commission to
+/// the sharer. When both parameters DO arrive in one referrer (an affiliate link
+/// that also names a track), `ReferrerBridge` parses them together, so the share
+/// is opened AND the referral is credited.
 class TrackShare {
   const TrackShare._();
 
   /// The app's Play Store id, matching `applicationId` in
-  /// `android/app/build.gradle`. Used for the install link, so a recipient
-  /// without the app lands on the listing rather than on a dead scheme.
+  /// `android/app/build.gradle`.
   static const String playStorePackageId = 'com.soulfulbhakti.app';
 
-  /// Play Store listing URL for this app.
+  /// Public web app, where `/t/<id>` is the track's share landing page.
+  static const String webBaseUrl = 'https://www.soulfulbhakti.com';
+
+  /// Play Store listing URL for this app (no referrer).
   static String get playStoreUrl =>
       'https://play.google.com/store/apps/details?id=$playStorePackageId';
 
+  /// Play Store listing that tells a FRESH install which track was shared.
+  ///
+  /// The referrer value is percent-encoded (`utm_term%3D<id>`), which is what
+  /// Google Play expects in the `referrer` query parameter; it comes back to the
+  /// app verbatim through the Install Referrer API and `ReferrerBridge` decodes
+  /// it before parsing.
+  static String installUrlFor(SangeetTrackObject track) {
+    final referrer = Uri.encodeComponent('utm_term=${track.id}');
+    return '$playStoreUrl&referrer=$referrer';
+  }
+
+  /// The web landing page for [track] (openable in any browser).
+  static String webUrlFor(SangeetTrackObject track) =>
+      '$webBaseUrl/t/${Uri.encodeComponent(track.id)}';
+
   /// Deep link that opens [track] directly when the app is installed.
   ///
-  /// Uses the `sangeet` scheme declared in `AndroidManifest.xml`. It carries the
-  /// track id, so the app can route to the song rather than only to the home
-  /// screen.
+  /// Uses the `sangeet` scheme declared in `AndroidManifest.xml`. Still emitted
+  /// by the app's own notification links; the share message uses the web page
+  /// instead (see [messageFor]) because a custom scheme is not tappable in most
+  /// messaging apps.
   static String deepLinkFor(SangeetTrackObject track) =>
       'sangeet://track/${Uri.encodeComponent(track.id)}';
 
@@ -76,19 +97,21 @@ class TrackShare {
     //    dash with nothing after it reads as a broken message;
     //  * only the "Unknown Artist" placeholder -> show the app's name, so the
     //    message still reads as a recommendation.
-    final artist = known.isNotEmpty
-        ? known.join(', ')
-        : (names.isEmpty ? '' : brandName);
+    final artist =
+        known.isNotEmpty ? known.join(', ') : (names.isEmpty ? '' : brandName);
 
     final buffer = StringBuffer()
       ..writeln('🎵 $title${artist.isEmpty ? '' : ' — $artist'}')
       ..writeln()
       ..writeln('Listen on Soulful Bhakti:')
-      // The https listing first: it is the link that works for everyone. The
-      // scheme is on the next line so a recipient WITH the app still gets a
-      // one-tap route to the track.
-      ..writeln(playStoreUrl)
-      ..write(deepLinkFor(track));
+      // The web page works for everyone, and hands off to the app when it is
+      // installed.
+      ..writeln(webUrlFor(track))
+      ..writeln()
+      ..writeln('Get the app:')
+      // The install link names the track, so a fresh install opens the player
+      // for it instead of landing on Home.
+      ..write(installUrlFor(track));
 
     return buffer.toString();
   }

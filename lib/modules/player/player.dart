@@ -109,10 +109,7 @@ class PlayerView extends HookConsumerWidget {
                   PlayerCircleShell(
                     child: IconButton.ghost(
                       size: playerButtonSize,
-                      icon: const Icon(
-                        SangeetIcons.angleDown,
-                        size: kPlayerIconSize,
-                      ),
+                      icon: const PlayerGlyph(SangeetIcons.angleDown),
                       onPressed: panelController.close,
                     ),
                   )
@@ -126,10 +123,7 @@ class PlayerView extends HookConsumerWidget {
                       child: PlayerCircleShell(
                         child: IconButton.ghost(
                           size: playerButtonSize,
-                          icon: const Icon(
-                            SangeetIcons.info,
-                            size: kPlayerIconSize,
-                          ),
+                          icon: const PlayerGlyph(SangeetIcons.info),
                           onPressed: currentActiveTrackSource == null
                               ? null
                               : () {
@@ -174,7 +168,7 @@ class PlayerView extends HookConsumerWidget {
                       borderRadius: BorderRadius.circular(20),
                       child: UniversalImage(
                         path: albumArt,
-coverPixels: CoverRendition.hero,
+                        coverPixels: CoverRendition.hero,
                         placeholder: Assets.images.albumPlaceholder.path,
                         fit: BoxFit.cover,
                       ),
@@ -220,7 +214,7 @@ coverPixels: CoverRendition.hero,
                     children: [
                       Expanded(
                         child: OutlineButton(
-                          leading: const Icon(SangeetIcons.queue, size: kPlayerIconSize),
+                          leading: const PlayerGlyph(SangeetIcons.queue),
                           child: Text(context.l10n.queue),
                           onPressed: () {
                             if (!context.mounted) return;
@@ -231,7 +225,7 @@ coverPixels: CoverRendition.hero,
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlineButton(
-                          leading: const Icon(SangeetIcons.music, size: kPlayerIconSize),
+                          leading: const PlayerGlyph(SangeetIcons.music),
                           child: Text(context.l10n.lyrics),
                           onPressed: () {
                             if (!context.mounted) return;
@@ -251,7 +245,7 @@ coverPixels: CoverRendition.hero,
                       // them nothing to tap.
                       Expanded(
                         child: OutlineButton(
-                          leading: const Icon(SangeetIcons.share, size: kPlayerIconSize),
+                          leading: const PlayerGlyph(SangeetIcons.share),
                           child: Text(context.l10n.share),
                           onPressed: () {
                             final track = currentActiveTrack;

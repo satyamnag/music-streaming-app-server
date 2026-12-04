@@ -8,6 +8,7 @@ import 'package:sangeet/modules/stats/analytics/analytics_activity_chart.dart';
 import 'package:sangeet/modules/stats/analytics/analytics_header.dart';
 import 'package:sangeet/modules/stats/analytics/analytics_stats.dart';
 import 'package:sangeet/modules/stats/analytics/analytics_streak_deity.dart';
+import 'package:sangeet/modules/stats/analytics/analytics_synced_totals.dart';
 import 'package:sangeet/modules/stats/analytics/analytics_top_tracks.dart';
 import 'package:sangeet/provider/history/listening_activity.dart';
 import 'package:sangeet/provider/history/top.dart';
@@ -77,6 +78,9 @@ class StatsPage extends HookConsumerWidget {
                 SliverToBoxAdapter(
                   child: AnalyticsActivityChart(activity: activity),
                 ),
+                // The account's own totals (consented sync), drawn only when the
+                // server returns them - see AnalyticsSyncedTotals.
+                const SliverToBoxAdapter(child: AnalyticsSyncedTotals()),
                 SliverToBoxAdapter(
                   child: AnalyticsStreakAndDeity(
                     activity: activity,

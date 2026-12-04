@@ -5,6 +5,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/extensions/context.dart';
 import 'package:sangeet/provider/audio_player/audio_player.dart';
+import 'package:sangeet/modules/player/player_ui_metrics.dart';
 import 'package:sangeet/services/ringtone/ringtone_service.dart';
 
 /// "Set as ringtone" action, shared by the maximised player (via
@@ -51,7 +52,12 @@ class RingtoneActionButton extends HookConsumerWidget {
       tooltip: TooltipContainer(child: Text(context.l10n.set_as_ringtone)).call,
       child: IconButton.ghost(
         size: size,
-        icon: const Icon(SangeetIcons.ringtone),
+        // Pinned to the player's own glyph size, like every other control in the
+        // action row, so it can never be the odd one out.
+        icon: const PlayerGlyph(
+          SangeetIcons.ringtone,
+          size: kPlayerIconSize,
+        ),
         onPressed: () async {
           // WRITE_SETTINGS is a special permission the user grants on a system
           // screen, so ask for it first and let the next tap do the work.

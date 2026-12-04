@@ -3627,6 +3627,65 @@ app.get('/api/admin/tracks', requireAdmin, async (req, res, next) => {
   } catch (err) { next(err) }
 })
 
+// ----- Per-track information shown by the app's (i) dialog (migration 059) -----
+//
+// Five optional, admin-authored facts about a track: when it was released, its
+// own YouTube link, the channel that published it, and the writer/composer
+// credits. Title and Duration (seconds) need no column - `title` and `duration`
+// already exist and the dialog has always shown them.
+//
+// Every field is OPTIONAL and every field is TEXT. `released_on` is deliberately
+// not a DATE: the label the owner types ("12 March 2025", "2024") is the label
+// the dialog shows, and a DATE column would force a format the app would have to
+// undo. There is no validation beyond a trimmed, length-capped string, so an
+// admin can never wedge a save with a value the database rejects.
+const TRACK_INFO_COLUMNS = [
+  'released_on',
+  'youtube_url',
+  'channel_name',
+  'writer',
+  'composer',
+]
+
+// Longest value accepted for any of the above. A YouTube URL plus its query
+// string is well under this; the cap exists so one field cannot become a blob.
+const TRACK_INFO_MAX_LENGTH = 500
+
+/** Reads the (i)-dialog fields out of a request body.
+ *
+ *  A key that is ABSENT is not returned at all, so a PUT never clears a field it
+ *  did not mention. A key that is present but blank becomes `null`, which is how
+ *  the admin clears one.
+ */
+function readTrackInfo(body) {
+  const out = {}
+  const source = body || {}
+  for (const key of TRACK_INFO_COLUMNS) {
+    if (!(key in source)) continue
+    const raw = source[key]
+    if (raw == null) {
+      out[key] = null
+      continue
+    }
+    const value = String(raw).trim()
+    out[key] = value ? value.slice(0, TRACK_INFO_MAX_LENGTH) : null
+  }
+  return out
+}
+
+/** The hint shown when a save carries these fields but migration 059 was never
+ *  applied. Naming the migration is more useful than echoing PostgREST. */
+const TRACK_INFO_COLUMN_HINT =
+  'The track-information columns do not exist yet: run server/migrations/059_track_info.sql in Supabase once. ' +
+  'Saving works without them; the values are simply not stored.'
+
+/** True when a PostgREST error says one of the migration-059 columns is absent. */
+function isMissingTrackInfoColumn(error) {
+  const message = String((error && error.message) || '')
+  if (!message) return false
+  return TRACK_INFO_COLUMNS.some((column) => message.includes(column))
+}
+
 // Create track
 app.post('/api/admin/tracks', requireAdmin, async (req, res, next) => {
   try {
@@ -3646,7 +3705,10 @@ app.post('/api/admin/tracks', requireAdmin, async (req, res, next) => {
     const albumIds = albumIdsFrom({ album_ids, album_id })
     const createColors = readCardColors(req.body || {}, TRACK_COLOR_KEYS)
     if (createColors.error) return res.status(400).json({ error: createColors.error })
-    const { data, error } = await supabase.from('tracks').insert({
+    // The (i)-dialog fields are folded in here rather than written separately so
+    // there is ONE insert. A build of the admin that predates them simply does
+    // not send them, and `readTrackInfo` returns an empty object.
+    const insertPayload = {
       title: cleanTitle,
       artist_names: cleanArtists,
       artist_names_text: cleanArtists.join(', '),
@@ -3675,7 +3737,18 @@ app.post('/api/admin/tracks', requireAdmin, async (req, res, next) => {
       language: typeof language === 'string' && language.trim() ? language.trim() : null,
       tags: cleanTags(tags),
       featured_order: cleanFeatured,
-    }).select().single()
+      ...readTrackInfo(req.body || {}),
+    }
+    let { data, error } = await supabase.from('tracks').insert(insertPayload).select().single()
+    if (error && isMissingTrackInfoColumn(error)) {
+      // Migration 059 not applied yet: create the track without the extra
+      // fields rather than refusing the save. The admin is told why.
+      for (const column of TRACK_INFO_COLUMNS) delete insertPayload[column]
+      const retry = await supabase.from('tracks').insert(insertPayload).select().single()
+      data = retry.data
+      error = retry.error
+      if (!error) res.set('X-Track-Info', 'columns-missing')
+    }
     if (error) {
       // A save that carries the mini player colour before migrations/030 has been
       // run lands here. Name the migration instead of echoing PostgREST.
@@ -3764,9 +3837,28 @@ app.put('/api/admin/tracks/:id', requireAdmin, async (req, res, next) => {
       updates.featured_order = featured_order == null ? null
         : (Number.isInteger(Number(featured_order)) && Number(featured_order) > 0 ? Math.floor(Number(featured_order)) : null)
     }
+    // The (i)-dialog fields (migration 059). Only the keys the request actually
+    // mentions are assigned, so a save that changes the title cannot blank the
+    // writer credit, while a blank value from the admin DOES clear one.
+    Object.assign(updates, readTrackInfo(req.body || {}))
     if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'no fields to update' })
     const { data, error } = await supabase.from('tracks').update(updates).eq('id', req.params.id).select().single()
     if (error) {
+      // Migration 059 not applied yet: save everything else, and name the
+      // migration so the admin knows why the extra fields vanished.
+      if (isMissingTrackInfoColumn(error)) {
+        for (const column of TRACK_INFO_COLUMNS) delete updates[column]
+        if (Object.keys(updates).length > 0) {
+          const retry = await supabase.from('tracks').update(updates).eq('id', req.params.id).select().single()
+          if (!retry.error) {
+            if (albumIds !== null) { try { await setTrackAlbums(supabase, req.params.id, albumIds) } catch (_) {} }
+            await cleanupReplacedR2Files(existing, updates)
+            res.set('X-Track-Info', 'columns-missing')
+            return res.json(retry.data)
+          }
+        }
+        return res.status(409).json({ error: TRACK_INFO_COLUMN_HINT })
+      }
       // Checked BEFORE the transliteration retry below: that retry strips columns
       // and reports success, which would silently discard the admin's colour.
       if (isMissingColumnError(error, 'miniplayer_bg_color')) {

@@ -56,8 +56,12 @@ class AnalyticsStatGrid extends StatelessWidget {
                   child: _StatCard(
                     icon: Icons.headphones_rounded,
                     accent: _minutes,
-                    value: compactNumberFormatter.format(activity.totalMinutes),
-                    unit: l10n.analytics_min_unit,
+                    // Listening time in DECIMAL HOURS (the owner's request):
+                    // 108 nominal minutes reads "1.8 h" instead of "108 min".
+                    // The total is unchanged — `decimalHours` divides the same
+                    // `activity.totalMinutes` this card has always summed.
+                    value: decimalHours(activity.totalMinutes),
+                    unit: 'h',
                     label: l10n.analytics_listening_time,
                     trendPercent: activity.minutesTrendPercent,
                     trendLabel: trendLabel,

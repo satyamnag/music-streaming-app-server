@@ -27,6 +27,9 @@ final serverRouterProvider = Provider((ref) {
   router.get("/supabase/tracks", supabaseRoutes.getTracks);
   router.get("/supabase/tracks/<id>", supabaseRoutes.getTrack);
   router.get("/supabase/lyrics/<id>", supabaseRoutes.getLyrics);
+  // The facts behind the (i) dialog (title, duration, released, YouTube,
+  // channel, writer, composer) for one track.
+  router.get("/supabase/track-info/<id>", supabaseRoutes.getTrackInfo);
   router.get("/supabase/search", supabaseRoutes.search);
   router.get("/supabase/admin-albums", supabaseRoutes.getAdminAlbums);
   router.get("/supabase/specials", supabaseRoutes.getSpecials);
@@ -41,6 +44,10 @@ final serverRouterProvider = Provider((ref) {
   router.get(
       "/supabase/playlists/<id>/tracks", supabaseRoutes.getPlaylistTracks);
   router.get("/supabase/user-playlists", supabaseRoutes.getUserPlaylists);
+  // The same device playlists in the consented-upload shape
+  // (`{playlists: [{name, trackIds}]}`) — see UserDataSync.syncPlaylists.
+  router.get(
+      "/supabase/user-playlists/export", supabaseRoutes.exportUserPlaylists);
   router.post("/supabase/api/playlists", supabaseRoutes.createUserPlaylist);
   router.post(
       "/supabase/api/playlists/<id>/songs", supabaseRoutes.addUserPlaylistSong);

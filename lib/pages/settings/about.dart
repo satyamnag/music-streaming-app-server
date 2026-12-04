@@ -99,19 +99,37 @@ class AboutSangeetPage extends HookConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Button(
-                    style: const ButtonStyle.outline(),
-                    leading: const Icon(SangeetIcons.connect),
-                    onPressed: () {
-                      launchUrlString(
-                        "https://www.soulfulbhakti.com/privacy",
-                        mode: LaunchMode.externalApplication,
-                      );
-                    },
-                    child: const Text("Privacy Policy"),
-                  ),
+                // Both policies, on the same screen: they are the two documents
+                // Play and the app stores expect a listener to be able to reach,
+                // and linking only the privacy policy left the terms reachable
+                // from nowhere inside the app.
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Button(
+                      style: const ButtonStyle.outline(),
+                      leading: const Icon(SangeetIcons.connect),
+                      onPressed: () {
+                        launchUrlString(
+                          "https://www.soulfulbhakti.com/privacy",
+                          mode: LaunchMode.externalApplication,
+                        );
+                      },
+                      child: const Text("Privacy Policy"),
+                    ),
+                    Button(
+                      style: const ButtonStyle.outline(),
+                      leading: const Icon(SangeetIcons.clipboard),
+                      onPressed: () {
+                        launchUrlString(
+                          "https://www.soulfulbhakti.com/terms",
+                          mode: LaunchMode.externalApplication,
+                        );
+                      },
+                      child: const Text("Terms & Conditions"),
+                    ),
+                  ],
                 ),
               ],
             ),

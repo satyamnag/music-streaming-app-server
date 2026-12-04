@@ -153,17 +153,16 @@ class PlayerControls extends HookConsumerWidget {
                       child: PlayerCircleShell(
                         child: IconButton(
                           size: buttonSize,
-                          icon: Icon(
+                          icon: PlayerGlyph(
                             SangeetIcons.shuffle,
                             color: shuffled ? theme.colorScheme.primary : null,
-                            size: kPlayerIconSize,
                           ),
                           variance: ButtonVariance.ghost,
-                        onPressed: isFetchingActiveTrack
-                            ? null
-                            : () {
-                                if (shuffled) {
-                                  audioPlayer.setShuffle(false);
+                          onPressed: isFetchingActiveTrack
+                              ? null
+                              : () {
+                                  if (shuffled) {
+                                    audioPlayer.setShuffle(false);
                                   } else {
                                     audioPlayer.setShuffle(true);
                                   }
@@ -180,10 +179,7 @@ class PlayerControls extends HookConsumerWidget {
                       child: IconButton.ghost(
                         size: buttonSize,
                         enabled: !isFetchingActiveTrack,
-                        icon: const Icon(
-                          SangeetIcons.skipBack,
-                          size: kPlayerIconSize,
-                        ),
+                        icon: const PlayerGlyph(SangeetIcons.skipBack),
                         onPressed: audioPlayer.skipToPrevious,
                       ),
                     ),
@@ -200,14 +196,12 @@ class PlayerControls extends HookConsumerWidget {
                       size: buttonSize,
                       shape: ButtonShape.circle,
                       icon: isFetchingActiveTrack
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
+                          ? const SizedBox.square(
+                              dimension: kPlayerIconSize,
                               child: CircularProgressIndicator(),
                             )
-                          : Icon(
+                          : PlayerGlyph(
                               playing ? SangeetIcons.pause : SangeetIcons.play,
-                              size: kPlayerIconSize,
                             ),
                       onPressed: isFetchingActiveTrack
                           ? null
@@ -224,10 +218,7 @@ class PlayerControls extends HookConsumerWidget {
                     child: PlayerCircleShell(
                       child: IconButton.ghost(
                         size: buttonSize,
-                        icon: const Icon(
-                          SangeetIcons.skipForward,
-                          size: kPlayerIconSize,
-                        ),
+                        icon: const PlayerGlyph(SangeetIcons.skipForward),
                         onPressed: isFetchingActiveTrack
                             ? null
                             : audioPlayer.skipToNext,
@@ -251,11 +242,10 @@ class PlayerControls extends HookConsumerWidget {
                       child: PlayerCircleShell(
                         child: IconButton(
                           size: buttonSize,
-                          icon: Icon(
+                          icon: PlayerGlyph(
                             loopMode == PlaylistMode.single
                                 ? SangeetIcons.repeatOne
                                 : SangeetIcons.repeat,
-                            size: kPlayerIconSize,
                             color: loopMode != PlaylistMode.none
                                 ? theme.colorScheme.primary
                                 : null,

@@ -296,6 +296,81 @@ class ServerSupabaseDataRoutes {
     }
   }
 
+  /// GET /supabase/track-info/<id>
+  ///
+  /// The facts the app's (i) dialog shows for ONE track: its title, its duration
+  /// in seconds, when it was released, its YouTube link, the channel that
+  /// published it, and the writer/composer credits.
+  ///
+  /// ## Why a per-track route instead of fields on the catalogue
+  /// The catalogue is fetched as a whole and cached; these five strings are only
+  /// ever read when a listener taps (i) on a single track. Carrying them in the
+  /// catalogue payload would add ~40 fields of mostly-empty text to every row of
+  /// every fetch for a dialog nobody has opened. Fetching one row on demand keeps
+  /// that cost where it belongs.
+  ///
+  /// ## Migration tolerance
+  /// The five informational columns come from `server/migrations/059_track_info.sql`.
+  /// If that migration has not been applied yet, selecting them fails, so this
+  /// retries with only the columns that have always existed: the dialog then
+  /// simply has no rows for the new fields instead of the (i) button breaking.
+  /// That is what lets the app ship before or after the migration in either
+  /// order.
+  Future<Response> getTrackInfo(Request request, String id) async {
+    try {
+      final sb = await _supabase;
+      Map<String, dynamic>? row;
+      var hasInfoColumns = true;
+      try {
+        final raw = await sb
+            .from('tracks')
+            .select('title,duration,created_at,released_on,youtube_url,'
+                'channel_name,writer,composer')
+            .eq('id', id)
+            .maybeSingle();
+        row = raw == null ? null : Map<String, dynamic>.from(raw);
+      } catch (_) {
+        // Migration 059 not applied: fall back to the base columns.
+        hasInfoColumns = false;
+        final raw = await sb
+            .from('tracks')
+            .select('title,duration,created_at')
+            .eq('id', id)
+            .maybeSingle();
+        row = raw == null ? null : Map<String, dynamic>.from(raw);
+      }
+      if (row == null) {
+        return Response.notFound('{"error":"Track not found"}');
+      }
+      String? text(Object? value) {
+        final s = value?.toString().trim();
+        return (s == null || s.isEmpty) ? null : s;
+      }
+
+      return Response.ok(
+        jsonEncode({
+          'id': id,
+          'title': text(row['title']),
+          // Seconds, exactly as stored: the dialog already renders a human
+          // duration from the track object, so this is the raw catalogue number
+          // the admin edits ("Duration (s)").
+          'durationSeconds': (row['duration'] as num?)?.toInt(),
+          // `created_at` is the upload date, which is what the dialog showed as
+          // "Released" before this column existed. Kept as the fallback.
+          'createdAt': text(row['created_at']),
+          'releasedOn': hasInfoColumns ? text(row['released_on']) : null,
+          'youtubeUrl': hasInfoColumns ? text(row['youtube_url']) : null,
+          'channelName': hasInfoColumns ? text(row['channel_name']) : null,
+          'writer': hasInfoColumns ? text(row['writer']) : null,
+          'composer': hasInfoColumns ? text(row['composer']) : null,
+        }),
+        headers: {'content-type': 'application/json'},
+      );
+    } catch (e) {
+      return Response.internalServerError(body: '{"error":"${e.toString()}"}');
+    }
+  }
+
   /// GET /supabase/lyrics/<id>
   ///
   /// Returns the plain lyrics and the multi-language synced (LRC) lyrics
@@ -513,7 +588,8 @@ class ServerSupabaseDataRoutes {
         // The row is cached only after a successful `.single()`, so a null here
         // means the entry was cleared and the refetch found nothing. Same status
         // the previous `.single()` failure produced, with a concrete message.
-        return Response.internalServerError(body: '{"error":"Track not found"}');
+        return Response.internalServerError(
+            body: '{"error":"Track not found"}');
       }
       // Listening requires a signed-in user for EVERY track, free or paid, so no
       // stream URL is handed out without a session — same rule the /stream/<id>
@@ -872,10 +948,8 @@ class ServerSupabaseDataRoutes {
 
       // Language albums: id `album-language-<lang>` -> all tracks of that lang.
       if (id.startsWith('album-language-')) {
-        final lang = id
-            .substring('album-language-'.length)
-            .replaceAll('-', ' ')
-            .trim();
+        final lang =
+            id.substring('album-language-'.length).replaceAll('-', ' ').trim();
         final langTracks = tracks
             .where((t) =>
                 (t['language']?.toString().trim() ?? '').toLowerCase() ==
@@ -992,10 +1066,8 @@ class ServerSupabaseDataRoutes {
 
       // Language albums: id `album-language-<lang>` -> all tracks of that lang.
       if (id.startsWith('album-language-')) {
-        final lang = id
-            .substring('album-language-'.length)
-            .replaceAll('-', ' ')
-            .trim();
+        final lang =
+            id.substring('album-language-'.length).replaceAll('-', ' ').trim();
         final items = tracks
             .where((t) =>
                 (t['language']?.toString().trim() ?? '').toLowerCase() ==
@@ -1349,6 +1421,44 @@ class ServerSupabaseDataRoutes {
     }
   }
 
+  /// GET /supabase/user-playlists/export
+  ///
+  /// The same device playlists as [getUserPlaylists], but in the shape the
+  /// consented listening-data upload needs: `{playlists: [{name, trackIds}]}`.
+  ///
+  /// It exists as a SEPARATE route rather than an extra field on
+  /// [getUserPlaylists] because the UI shape is already consumed by the library
+  /// and search screens: adding a field would be harmless, but a dedicated route
+  /// means the upload can never be affected by a change to what those screens
+  /// render, and the exported document is exactly the server's
+  /// `user_replace_playlists(playlists jsonb)` contract.
+  ///
+  /// Reads only the local drift tables. Never throws to the caller: a database
+  /// error answers 500, which the sync treats as "try again later".
+  Future<Response> exportUserPlaylists(Request request) async {
+    try {
+      final db = ref.read(databaseProvider);
+      final rows = await db.select(db.localPlaylistsTable).get();
+      final playlists = <Map<String, dynamic>>[];
+      for (final row in rows) {
+        final songs = await (db.select(db.localPlaylistSongsTable)
+              ..where((t) => t.playlistId.equals(row.id))
+              ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+            .get();
+        playlists.add({
+          'name': row.name,
+          'trackIds': [for (final song in songs) song.trackId],
+        });
+      }
+      return Response.ok(
+        jsonEncode({'playlists': playlists}),
+        headers: {'content-type': 'application/json'},
+      );
+    } catch (e) {
+      return Response.internalServerError(body: '{"error":"${e.toString()}"}');
+    }
+  }
+
   /// GET /supabase/admin-albums
   ///
   /// Returns the admin-created albums (name + cover) with their assigned
@@ -1427,7 +1537,8 @@ class ServerSupabaseDataRoutes {
         for (final t in allTracks) {
           final albumId = t['album_id']?.toString();
           if (albumId == null || albumId.isEmpty) continue;
-          if ((inAlbum[albumId]?.contains(t['id'].toString())) ?? false) continue;
+          if ((inAlbum[albumId]?.contains(t['id'].toString())) ?? false)
+            continue;
           (byAlbum[albumId] = byAlbum[albumId] ?? []).add(_trackToJson(t));
         }
       } else {
@@ -2001,9 +2112,8 @@ class ServerSupabaseDataRoutes {
           ? const <String, dynamic>{}
           : jsonDecode(body) as Map<String, dynamic>;
       final code = (data['code'] ?? '').toString().trim();
-      final userId = (data['user_id'] ?? data['userId'] ?? '')
-          .toString()
-          .trim();
+      final userId =
+          (data['user_id'] ?? data['userId'] ?? '').toString().trim();
       if (code.isEmpty || userId.isEmpty) {
         return Response.badRequest(
             body: '{"error":"code and user_id required"}');
@@ -2039,9 +2149,8 @@ class ServerSupabaseDataRoutes {
           ? const <String, dynamic>{}
           : jsonDecode(body) as Map<String, dynamic>;
       final code = (data['referrer_code'] ?? '').toString().trim();
-      final userId = (data['user_id'] ?? data['userId'] ?? '')
-          .toString()
-          .trim();
+      final userId =
+          (data['user_id'] ?? data['userId'] ?? '').toString().trim();
       if (code.isEmpty || userId.isEmpty) {
         return Response.badRequest(
             body: '{"error":"referrer_code and user_id required"}');

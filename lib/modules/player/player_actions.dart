@@ -61,10 +61,7 @@ class PlayerActions extends HookConsumerWidget {
             tooltip: TooltipContainer(child: Text(context.l10n.queue)).call,
             child: PlayerCircleShell(
               child: IconButton.ghost(
-                icon: const Icon(
-                  SangeetIcons.queue,
-                  size: kPlayerIconSize,
-                ),
+                icon: const PlayerGlyph(SangeetIcons.queue),
                 enabled: playlist.activeTrack != null,
                 onPressed: () {
                   openDrawer(
@@ -117,6 +114,11 @@ class PlayerActions extends HookConsumerWidget {
               // Same button metric as the transport row, so the like control is
               // the same size as its neighbours instead of ButtonSize.normal.
               size: playerButtonSize,
+              // And the same GLYPH size. Without this the heart took its size
+              // from the button's own IconTheme and painted about 30 logical
+              // pixels tall in a row where every other glyph is 22 - the most
+              // visible part of the "icons are not equal" report.
+              iconSize: kPlayerIconSize,
             ),
           ),
         // Renders nothing unless the platform can set ringtones and the track
@@ -130,10 +132,7 @@ class PlayerActions extends HookConsumerWidget {
             child: PlayerCircleShell(
               child: IconButton.ghost(
                 enabled: playlist.activeTrack != null,
-                icon: const Icon(
-                  SangeetIcons.playlistAdd,
-                  size: kPlayerIconSize,
-                ),
+                icon: const PlayerGlyph(SangeetIcons.playlistAdd),
                 onPressed: () {
                   showDialog(
                     context: context,
@@ -153,88 +152,87 @@ class PlayerActions extends HookConsumerWidget {
             tooltip: context.l10n.sleep_timer,
             offset: Offset(0, -50 * (sleepTimerEntries.values.length + 2)),
             headings: [
-            Text(context.l10n.sleep_timer),
-          ],
-          icon: Icon(
-            SangeetIcons.timer,
-            size: kPlayerIconSize,
-            color: sleepTimer != null ? Colors.red : null,
-          ),
-          onSelected: (value) {
-            if (value == Duration.zero) {
-              sleepTimerNotifier.cancelSleepTimer();
-            } else {
-              sleepTimerNotifier.setSleepTimer(value);
-            }
-          },
-          items: (context) => [
-            for (final entry in sleepTimerEntries.entries)
+              Text(context.l10n.sleep_timer),
+            ],
+            icon: PlayerGlyph(
+              SangeetIcons.timer,
+              color: sleepTimer != null ? Colors.red : null,
+            ),
+            onSelected: (value) {
+              if (value == Duration.zero) {
+                sleepTimerNotifier.cancelSleepTimer();
+              } else {
+                sleepTimerNotifier.setSleepTimer(value);
+              }
+            },
+            items: (context) => [
+              for (final entry in sleepTimerEntries.entries)
+                AdaptiveMenuButton(
+                  value: entry.value,
+                  enabled: sleepTimer != entry.value,
+                  child: Text(entry.key),
+                ),
               AdaptiveMenuButton(
-                value: entry.value,
-                enabled: sleepTimer != entry.value,
-                child: Text(entry.key),
-              ),
-            AdaptiveMenuButton(
-              enabled: customHoursEnabled,
-              onPressed: (context) async {
-                final currentTime = TimeOfDay.now();
-                final time = await showDialog<TimeOfDay?>(
-                  context: context,
-                  builder: (context) => HookBuilder(builder: (context) {
-                    final timeRef = useRef<TimeOfDay?>(null);
-                    return AlertDialog(
-                      trailing: IconButton.ghost(
-                        size: ButtonSize.xSmall,
-                        icon: const Icon(SangeetIcons.close),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                      title: Text(
-                        ShadcnLocalizations.of(context).placeholderTimePicker,
-                      ),
-                      content: TimePickerDialog(
-                        use24HourFormat: false,
-                        initialValue: TimeOfDay.fromDateTime(
-                          DateTime.now().add(sleepTimer ?? Duration.zero),
-                        ),
-                        onChanged: (value) => timeRef.value = value,
-                      ),
-                      actions: [
-                        Button.primary(
+                enabled: customHoursEnabled,
+                onPressed: (context) async {
+                  final currentTime = TimeOfDay.now();
+                  final time = await showDialog<TimeOfDay?>(
+                    context: context,
+                    builder: (context) => HookBuilder(builder: (context) {
+                      final timeRef = useRef<TimeOfDay?>(null);
+                      return AlertDialog(
+                        trailing: IconButton.ghost(
+                          size: ButtonSize.xSmall,
+                          icon: const Icon(SangeetIcons.close),
                           onPressed: () {
-                            Navigator.of(context).pop(timeRef.value);
+                            Navigator.of(context).pop();
                           },
-                          child: Text(context.l10n.save),
                         ),
-                      ],
-                    );
-                  }),
-                );
-
-                if (time != null) {
-                  sleepTimerNotifier.setSleepTimer(
-                    Duration(
-                      hours: (time.hour - currentTime.hour).abs(),
-                      minutes: (time.minute - currentTime.minute).abs(),
-                    ),
+                        title: Text(
+                          ShadcnLocalizations.of(context).placeholderTimePicker,
+                        ),
+                        content: TimePickerDialog(
+                          use24HourFormat: false,
+                          initialValue: TimeOfDay.fromDateTime(
+                            DateTime.now().add(sleepTimer ?? Duration.zero),
+                          ),
+                          onChanged: (value) => timeRef.value = value,
+                        ),
+                        actions: [
+                          Button.primary(
+                            onPressed: () {
+                              Navigator.of(context).pop(timeRef.value);
+                            },
+                            child: Text(context.l10n.save),
+                          ),
+                        ],
+                      );
+                    }),
                   );
-                }
-              },
-              child: Text(
-                customHoursEnabled
-                    ? context.l10n.custom_hours
-                    : sleepTimer.format(abbreviated: true),
+
+                  if (time != null) {
+                    sleepTimerNotifier.setSleepTimer(
+                      Duration(
+                        hours: (time.hour - currentTime.hour).abs(),
+                        minutes: (time.minute - currentTime.minute).abs(),
+                      ),
+                    );
+                  }
+                },
+                child: Text(
+                  customHoursEnabled
+                      ? context.l10n.custom_hours
+                      : sleepTimer.format(abbreviated: true),
+                ),
               ),
-            ),
-            AdaptiveMenuButton(
-              value: Duration.zero,
-              enabled: sleepTimer != Duration.zero && sleepTimer != null,
-              child: Text(
-                context.l10n.cancel,
-                style: const TextStyle(color: Colors.green),
+              AdaptiveMenuButton(
+                value: Duration.zero,
+                enabled: sleepTimer != Duration.zero && sleepTimer != null,
+                child: Text(
+                  context.l10n.cancel,
+                  style: const TextStyle(color: Colors.green),
+                ),
               ),
-            ),
             ],
           ),
         ),

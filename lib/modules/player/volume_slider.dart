@@ -50,7 +50,10 @@ class VolumeSlider extends HookConsumerWidget {
       children: [
         IconButton(
           variance: ButtonVariance.ghost,
-          icon: Icon(
+          // Pinned through [PlayerGlyph] like every other control on the player,
+          // so the volume glyph is exactly the transport row's size instead of
+          // whatever this (sizeless) button's IconTheme resolves to.
+          icon: PlayerGlyph(
             value == 0
                 ? SangeetIcons.volumeMute
                 : value <= 0.2
@@ -58,7 +61,6 @@ class VolumeSlider extends HookConsumerWidget {
                     : value <= 0.6
                         ? SangeetIcons.volumeMedium
                         : SangeetIcons.volumeHigh,
-            size: kPlayerIconSize,
           ),
           onPressed: () {
             if (value == 0) {

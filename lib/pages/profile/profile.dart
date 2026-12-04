@@ -1,7 +1,5 @@
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import 'package:sangeet/collections/routes.gr.dart';
@@ -12,7 +10,6 @@ import 'package:sangeet/extensions/context.dart';
 import 'package:sangeet/modules/auth/clerk_auth_view.dart';
 import 'package:sangeet/modules/auth/profile_plan_status.dart';
 import 'package:sangeet/provider/auth/clerk_auth_provider.dart';
-import 'package:sangeet/services/onesignal_service.dart';
 
 /// The Profile screen (the fourth bottom-nav tab), laid out as the reference
 /// design shows it:
@@ -23,8 +20,8 @@ import 'package:sangeet/services/onesignal_service.dart';
 ///   * an ACCOUNT ACTIONS group with Sign out and Delete account.
 ///
 /// It replaces the profile *popup* that used to hang off the home header's
-/// avatar: everything the popup did — sign in, sign out, delete the account,
-/// open Settings, opt into push, show the plan — lives here now, on a screen
+/// avatar: everything the popup did â€” sign in, sign out, delete the account,
+/// open Settings, opt into push, show the plan â€” lives here now, on a screen
 /// with room for it, and the home header no longer opens a dialog.
 ///
 /// ## Signed-out state
@@ -126,8 +123,10 @@ class ProfilePage extends HookConsumerWidget {
                       // The plan card owns its own tinted background, matching
                       // the reference's highlighted block.
                       const ProfilePlanStatus(),
-                      Gap(10 * scale),
-                      const _NotificationRow(),
+                      // The notifications switch now lives in Settings, with the
+                      // rest of the app-level preferences â€” see
+                      // lib/pages/settings/sections/notifications.dart. Profile
+                      // keeps the way in through the Settings row above.
                       if (isSignedIn) ...[
                         Gap(18 * scale),
                         const Divider(),
@@ -354,90 +353,6 @@ class _ProfileRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: row,
-    );
-  }
-}
-
-/// Notifications row with a switch that reports the REAL permission.
-///
-/// Turning it on asks for permission (the only prompt in the app is
-/// [OneSignalService.requestPermission]). Android offers no API to revoke it
-/// from inside an app, so turning it off opens this app's system notification
-/// settings instead of pretending to switch something off.
-class _NotificationRow extends HookConsumerWidget {
-  const _NotificationRow();
-
-  @override
-  Widget build(BuildContext context, ref) {
-    final enabled = useState(OneSignalService.instance.hasPushPermission);
-
-    useEffect(() {
-      void observer(bool granted) => enabled.value = granted;
-      OneSignalService.instance.addPermissionObserver(observer);
-      return () {
-        OneSignalService.instance.removePermissionObserver(observer);
-      };
-    }, []);
-
-    return _ProfileRow(
-      icon: SangeetIcons.ringtone,
-      title: 'Notifications',
-      subtitle: 'Stay updated with new bhajans and releases',
-      onTap: () async {
-        // Tapping the row does what the switch does: it asks for permission
-        // when there is none, and otherwise explains where to turn it off.
-        if (!enabled.value) {
-          final granted = await OneSignalService.instance
-              .requestPermission(fallbackToSettings: true);
-          if (!context.mounted) return;
-          enabled.value = granted;
-          return;
-        }
-        await openAppSettings();
-        if (!context.mounted) return;
-        enabled.value = OneSignalService.instance.hasPushPermission;
-        _showManagedElsewhereNotice(context);
-      },
-      trailing: Switch(
-        value: enabled.value,
-        onChanged: (value) async {
-          if (value) {
-            final granted = await OneSignalService.instance
-                .requestPermission(fallbackToSettings: true);
-            if (!context.mounted) return;
-            enabled.value = granted;
-            return;
-          }
-          // Off from inside the app is not possible on Android; send the user
-          // to the one place that can do it.
-          await openAppSettings();
-          if (!context.mounted) return;
-          enabled.value = OneSignalService.instance.hasPushPermission;
-          _showManagedElsewhereNotice(context);
-        },
-      ),
-    );
-  }
-
-  /// Explains why the switch cannot be turned off here, so the row never looks
-  /// broken.
-  void _showManagedElsewhereNotice(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Notifications are managed by Android'),
-        content: const Text(
-          'Turn Soulful Bhakti notifications off in the notification settings '
-          'this screen just opened.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -21,6 +21,7 @@ import 'package:sangeet/modules/settings/bhakti_color_scheme.dart';
 import 'package:sangeet/pages/settings/sections/privacy.dart';
 import 'package:sangeet/services/analytics/firebase_analytics_service.dart';
 import 'package:sangeet/services/analytics/posthog_service.dart';
+import 'package:sangeet/services/sync/user_data_sync.dart';
 
 Widget _harness() {
   return ProviderScope(
@@ -65,6 +66,12 @@ void main() {
 
   tearDown(() {
     FirebaseAnalyticsService.instance.debugSetCollectionOverride = null;
+    // The SAME switch now also starts the consented listening-data upload, which
+    // owns a periodic timer (UserDataSync.applyConsent → start). Stopping it here
+    // is what the app itself does when the listener turns the switch off; without
+    // it the test framework reports "A Timer is still pending".
+    UserDataSync.instance.stop();
+    UserDataSync.instance.setConsent(false);
   });
 
   testWidgets('turning analytics ON enables Google Analytics', (tester) async {
@@ -84,6 +91,12 @@ void main() {
             'Google Analytics stayed dark');
     expect(FirebaseAnalyticsService.instance.lastApplied, isTrue);
     expect(PostHogService.instance.hasConsent, isTrue);
+
+    // The same tap also starts the consented listening-data upload, which owns a
+    // 2-minute periodic timer. In the app it is meant to outlive this screen; in
+    // a widget test a pending timer fails the run, so it is stopped here (the
+    // same call the switch makes when the listener turns it off).
+    UserDataSync.instance.stop();
   });
 
   testWidgets('turning analytics OFF disables Google Analytics', (tester) async {

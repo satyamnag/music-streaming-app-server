@@ -29,7 +29,14 @@ void main() {
   });
 
   group('the admin API accepts and returns the banner', () {
-    final server = _read('server/server.js');
+    // `server.js` is only the long-lived host entrypoint (it imports app.js and
+    // listens on PORT). Everything these assertions pin — the payload whitelist,
+    // the `deity_banner` upload kind, the 2:1 ratio and its label — lives in
+    // `app.js`, which is where it moved when the server was split so the same
+    // code could also run as a serverless function. Reading server.js turned
+    // these checks into assertions about a file that no longer contains any of
+    // it, so they failed regardless of the code being right.
+    final server = _read('server/app.js');
 
     test('the featured-playlist payload whitelist carries banner_url', () {
       // A whitelist that drops the field makes the upload a silent no-op.

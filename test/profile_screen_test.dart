@@ -140,7 +140,11 @@ void main() {
       expect(find.text('ACCOUNT'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
       expect(find.text('Manage your app preferences'), findsOneWidget);
-      expect(find.text('Notifications'), findsOneWidget);
+      // The notifications switch moved to Settings → Notifications in round 3
+      // (see lib/pages/settings/sections/notifications.dart). Pinned here so it
+      // cannot quietly come back to Profile, and pinned there so it cannot
+      // quietly leave Settings either.
+      expect(find.text('Notifications'), findsNothing);
       expect(find.byType(ProfilePlanStatus), findsOneWidget);
 
       // Nothing to sign out of.

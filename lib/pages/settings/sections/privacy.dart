@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show ListTile;
+﻿import 'package:flutter/material.dart' show ListTile;
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' hide ButtonStyle;
@@ -9,6 +9,7 @@ import 'package:sangeet/provider/auth/clerk_auth_provider.dart';
 import 'package:sangeet/services/analytics/firebase_analytics_service.dart';
 import 'package:sangeet/services/analytics/posthog_service.dart';
 import 'package:sangeet/services/logger/logger.dart';
+import 'package:sangeet/services/sync/user_data_sync.dart';
 
 /// Privacy section: the user's control over product analytics.
 ///
@@ -55,6 +56,12 @@ class SettingsPrivacySection extends HookConsumerWidget {
                 // the advertising identifier GA4 reads for measurement. The
                 // wrapper never throws, so a GA4 failure cannot fail the toggle.
                 await FirebaseAnalyticsService.instance.applyConsent(granted);
+
+                // And the SAME decision is the only gate on the consented
+                // listening-data upload (plays, likes, playlists). Turning it on
+                // starts the periodic flush; turning it off stops it and drops
+                // the queued plays, which is what the Privacy Policy promises.
+                UserDataSync.instance.applyConsent(granted);
 
                 // Consent can be granted long after sign-in (this toggle is
                 // reachable at any time), and the auth notifier only syncs

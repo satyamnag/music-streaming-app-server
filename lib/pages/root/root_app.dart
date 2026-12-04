@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sangeet/hooks/configurators/use_check_yt_dlp_installed.dart';
 import 'package:sangeet/hooks/configurators/use_onesignal_deep_links.dart';
+import 'package:sangeet/hooks/configurators/use_pending_track_open.dart';
 import 'package:sangeet/hooks/configurators/use_superwall_deep_links.dart';
 import 'package:sangeet/hooks/configurators/use_superwall_subscription_status.dart';
 import 'package:sangeet/modules/root/bottom_player.dart';
@@ -39,6 +40,10 @@ class RootAppPage extends HookConsumerWidget {
     // cold-start notification tap. Listeners themselves are registered in
     // main.dart, right after the SDK initializes.
     useOneSignalDeepLinks();
+    // Delivers a shared-track request (Play install referrer `utm_term`, or a
+    // `sangeet://track/<id>` link) by opening the FULL-SCREEN player for it.
+    // Registered here because this is the page that owns the player panel.
+    usePendingTrackOpen(ref);
 
     useEffect(() {
       SystemChrome.setSystemUIOverlayStyle(

@@ -207,7 +207,7 @@ jobs:
             echo "::warning::AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY not set; falling back to DOTENV_RELEASE."
             exit 0
           fi
-          SECRETS="supabase/url supabase/anon-key clerk/publishable-key r2/base-url release/channel update-check/enabled hide-donations superwall/publishable-key onesignal/api-key posthog/api-key posthog/host"
+          SECRETS="supabase/url supabase/anon-key clerk/publishable-key r2/base-url release/channel update-check/enabled hide-donations superwall/publishable-key onesignal/api-key posthog/api-key posthog/host api/base-url"
           FAILED=""
           for s in $SECRETS; do
             if ! V="$(aws secretsmanager get-secret-value --secret-id "$s" --query SecretString --output text 2>&1)"; then
@@ -227,6 +227,13 @@ jobs:
               onesignal/api-key)     K=ONESIGNAL_APP_ID ;;
               posthog/api-key)       K=POSTHOG_API_KEY ;;
               posthog/host)          K=POSTHOG_HOST ;;
+              # API_BASE_URL: the consented listening-data + entitlement API
+              # (https://admin.soulfulbhakti.com). It is a plain hostname, public
+              # by design, and it is what turns `UserDataSync` on - without it,
+              # plays, likes and playlists are never uploaded and the failure is
+              # silent. Injectable from AWS, a repository variable or a repository
+              # secret; see the dedicated step below.
+              api/base-url)          K=API_BASE_URL ;;
               *) continue ;;
             esac
             printf '%s=%s\n' "$K" "$V" >> .env
@@ -278,6 +285,45 @@ jobs:
           echo "Final .env keys:"
           sed -n 's/^\([A-Za-z0-9_]*\)=.*/\1/p' .env | sort -u || true
 
+      - name: Inject API_BASE_URL (repository variable or secret)
+        # `API_BASE_URL` is the base of the consented data API. Every feature that
+        # depends on it fails CLOSED and SILENTLY when it is missing - the play
+        # sync, likes, playlists and the Razorpay entitlement check all become
+        # no-ops - which is exactly the failure shape that is impossible to
+        # notice from a green build. So it is written here, explicitly, from the
+        # first source that has it:
+        #
+        #   1. the repository VARIABLE  vars.API_BASE_URL
+        #   2. the repository SECRET    secrets.API_BASE_URL
+        #   3. the AWS secret           api/base-url   (already merged above)
+        #
+        # A value already in .env wins over nothing: it is overwritten only when
+        # one of the first two is set, so an AWS-supplied value survives.
+        #
+        # Only the KEY is echoed, never the value's surroundings - the value is a
+        # public hostname, but this log is read by people and copied into issues.
+        if: ${{ !cancelled() }}
+        env:
+          VAR_BASE: ${{ vars.API_BASE_URL }}
+          SECRET_BASE: ${{ secrets.API_BASE_URL }}
+        run: |
+          set -eu
+          BASE="${VAR_BASE:-}"
+          SOURCE="repository variable vars.API_BASE_URL"
+          if [ -z "$BASE" ]; then
+            BASE="${SECRET_BASE:-}"
+            SOURCE="repository secret API_BASE_URL"
+          fi
+          if [ -z "$BASE" ]; then
+            echo "::warning::API_BASE_URL not set in vars/secrets; keeping whatever .env has (AWS api/base-url may have supplied it)."
+            exit 0
+          fi
+          # Drop any existing line first so the file can never hold two values.
+          grep -v '^API_BASE_URL=' .env > .env.tmp || true
+          mv .env.tmp .env
+          printf 'API_BASE_URL=%s\n' "$BASE" >> .env
+          echo "API_BASE_URL supplied from $SOURCE (value not printed)."
+
       - name: Verify required .env keys
         # Two distinct failure modes are covered here.
         #
@@ -297,7 +343,7 @@ jobs:
         # this check does. Fail loudly, here.
         run: |
           missing=""
-          for key in SUPABASE_URL SUPABASE_ANON_KEY CLERK_PUBLISHABLE_KEY ONESIGNAL_APP_ID SUPERWALL_API_KEY; do
+          for key in SUPABASE_URL SUPABASE_ANON_KEY CLERK_PUBLISHABLE_KEY ONESIGNAL_APP_ID SUPERWALL_API_KEY API_BASE_URL; do
             grep -q "^${key}=." .env || missing="$missing $key"
           done
           if [ -n "$missing" ]; then

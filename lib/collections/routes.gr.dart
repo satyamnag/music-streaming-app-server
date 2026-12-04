@@ -25,8 +25,9 @@ import 'package:sangeet/pages/library/user_artists.dart' as _i33;
 import 'package:sangeet/pages/library/user_playlists.dart' as _i34;
 import 'package:sangeet/pages/lyrics/lyrics.dart' as _i13;
 import 'package:sangeet/pages/lyrics/mini_lyrics.dart' as _i14;
-import 'package:sangeet/pages/player/lyrics.dart' as _i15;
-import 'package:sangeet/pages/player/queue.dart' as _i16;
+import 'package:sangeet/pages/notifications/notifications.dart' as _i15;
+import 'package:sangeet/pages/player/lyrics.dart' as _i16;
+import 'package:sangeet/pages/player/queue.dart' as _i17;
 import 'package:sangeet/pages/playlist/liked_playlist.dart' as _i11;
 import 'package:sangeet/pages/playlist/playlist.dart' as _i18;
 import 'package:sangeet/pages/profile/profile.dart' as _i19;
@@ -45,7 +46,6 @@ import 'package:sangeet/pages/stats/playlists/playlists.dart' as _i29;
 import 'package:sangeet/pages/stats/stats.dart' as _i28;
 import 'package:sangeet/pages/stats/streams/streams.dart' as _i31;
 import 'package:sangeet/pages/track/track.dart' as _i32;
-import 'package:sangeet/pages/notifications/notifications.dart' as _i39;
 import 'package:shadcn_flutter/shadcn_flutter.dart' as _i38;
 
 /// generated route for
@@ -457,7 +457,23 @@ class MiniLyricsRouteArgs {
 }
 
 /// generated route for
-/// [_i15.PlayerLyricsPage]
+/// [_i15.NotificationsScreen]
+class NotificationsRoute extends _i35.PageRouteInfo<void> {
+  const NotificationsRoute({List<_i35.PageRouteInfo>? children})
+    : super(NotificationsRoute.name, initialChildren: children);
+
+  static const String name = 'NotificationsRoute';
+
+  static _i35.PageInfo page = _i35.PageInfo(
+    name,
+    builder: (data) {
+      return const _i15.NotificationsScreen();
+    },
+  );
+}
+
+/// generated route for
+/// [_i16.PlayerLyricsPage]
 class PlayerLyricsRoute extends _i35.PageRouteInfo<void> {
   const PlayerLyricsRoute({List<_i35.PageRouteInfo>? children})
     : super(PlayerLyricsRoute.name, initialChildren: children);
@@ -467,13 +483,13 @@ class PlayerLyricsRoute extends _i35.PageRouteInfo<void> {
   static _i35.PageInfo page = _i35.PageInfo(
     name,
     builder: (data) {
-      return const _i15.PlayerLyricsPage();
+      return const _i16.PlayerLyricsPage();
     },
   );
 }
 
 /// generated route for
-/// [_i16.PlayerQueuePage]
+/// [_i17.PlayerQueuePage]
 class PlayerQueueRoute extends _i35.PageRouteInfo<void> {
   const PlayerQueueRoute({List<_i35.PageRouteInfo>? children})
     : super(PlayerQueueRoute.name, initialChildren: children);
@@ -483,7 +499,7 @@ class PlayerQueueRoute extends _i35.PageRouteInfo<void> {
   static _i35.PageInfo page = _i35.PageInfo(
     name,
     builder: (data) {
-      return const _i16.PlayerQueuePage();
+      return const _i17.PlayerQueuePage();
     },
   );
 }
@@ -545,22 +561,6 @@ class ProfileRoute extends _i35.PageRouteInfo<void> {
     name,
     builder: (data) {
       return const _i19.ProfilePage();
-    },
-  );
-}
-
-/// generated route for
-/// [_i39.NotificationsScreen]
-class NotificationsRoute extends _i35.PageRouteInfo<void> {
-  const NotificationsRoute({List<_i35.PageRouteInfo>? children})
-    : super(NotificationsRoute.name, initialChildren: children);
-
-  static const String name = 'NotificationsRoute';
-
-  static _i35.PageInfo page = _i35.PageInfo(
-    name,
-    builder: (data) {
-      return const _i39.NotificationsScreen();
     },
   );
 }

@@ -9,6 +9,7 @@ import 'package:sangeet/pages/settings/sections/about.dart';
 import 'package:sangeet/pages/settings/sections/appearance.dart';
 import 'package:sangeet/pages/settings/sections/desktop.dart';
 import 'package:sangeet/pages/settings/sections/language_region.dart';
+import 'package:sangeet/pages/settings/sections/notifications.dart';
 import 'package:sangeet/pages/settings/sections/playback.dart';
 import 'package:sangeet/pages/settings/sections/privacy.dart';
 import 'package:sangeet/provider/user_preferences/user_preferences_provider.dart';
@@ -94,6 +95,12 @@ class SettingsPage extends HookConsumerWidget {
                       const SettingsLanguageRegionSection(),
                       const Gap(12),
                       const SettingsAppearanceSection(),
+                      const Gap(12),
+                      // Notifications sits with the other app-level preferences,
+                      // above playback and privacy: it is a preference about what
+                      // the app may send, not about the listener's account (which
+                      // is why it moved here from the Profile screen).
+                      const SettingsNotificationsSection(),
                       const Gap(12),
                       const SettingsPlaybackSection(),
                       const Gap(12),

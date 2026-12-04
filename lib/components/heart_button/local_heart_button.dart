@@ -10,13 +10,27 @@ import 'package:sangeet/provider/library/library_data_provider.dart';
 /// Unlike the plugin-based [HeartButton], this works without any account:
 /// clicking toggles the track in the local liked-songs table (outline heart ->
 /// red filled heart) and the song shows up under "Liked Songs".
+///
+/// The toggle also mirrors the like to the listener's ACCOUNT when they have
+/// consented (`UserDataSync.setLike`, called from `likeTrack`/`unlikeTrack`), so
+/// the same set is available on their other devices and in the admin's
+/// per-user data. The local table stays the source of truth for this screen.
 class LocalTrackHeartButton extends HookConsumerWidget {
   final SangeetTrackObject track;
   final ButtonSize size;
+
+  /// Painted glyph size, or null to let the button's own `IconTheme` decide.
+  ///
+  /// The full-screen player passes [kPlayerIconSize] so the heart matches the
+  /// transport glyphs exactly; everywhere else the button metric is the right
+  /// answer and this stays null.
+  final double? iconSize;
+
   const LocalTrackHeartButton({
     super.key,
     required this.track,
     this.size = ButtonSize.small,
+    this.iconSize,
   });
 
   @override
@@ -80,6 +94,7 @@ class LocalTrackHeartButton extends HookConsumerWidget {
               isLiked ? Icons.favorite_rounded : Icons.favorite_outline_rounded,
               key: ValueKey(isLiked),
               color: isLiked ? Colors.red : null,
+              size: iconSize,
             ),
           ),
           onPressed: () async {

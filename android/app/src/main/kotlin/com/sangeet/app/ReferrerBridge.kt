@@ -8,28 +8,40 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * Reads the Google Play Install Referrer once on first launch and hands the
- * parsed affiliate referrer code to Flutter.
+ * parsed parameters to Flutter.
  *
- * The affiliate QR deep link encodes:
- *   https://play.google.com/store/apps/details?id=com.soulfulbhakti.app
- *       &referrer=utm_source=<REFERRER_CODE>
+ * Two different links both ride the same Play referrer string:
  *
- * On a fresh install the Play Store returns the referrer string via the
- * official Install Referrer API (https://developer.android.com/google/play/installreferrer).
- * We parse the `utm_source` value (the affiliate's referrer code) and expose
- * it to Flutter so it can bind the user to the affiliate at first sign-in.
+ *   Affiliate QR:
+ *     https://play.google.com/store/apps/details?id=com.soulfulbhakti.app
+ *         &referrer=utm_source=<REFERRER_CODE>
  *
- * The referrer is only available for a limited window after install (90 days
- * per Google) and is read exactly once on first launch.
+ *   Shared track:
+ *     https://play.google.com/store/apps/details?id=com.soulfulbhakti.app
+ *         &referrer=utm_term%3D<TRACK_ID>
+ *
+ * Both parameters are parsed from ONE read and returned together, because the
+ * Install Referrer API is only available for a limited window after install
+ * (90 days per Google) and must be read exactly once: two separate reads would
+ * race and one of them would lose the referrer.
+ *
+ * The returned map is:
+ *   "referrer" -> the raw referrer string ("" when there is none)
+ *   "code"     -> utm_source, the affiliate code, or null
+ *   "trackId"  -> utm_term, the shared track id, or null
+ *
+ * A raw referrer of "" means the API answered but the install carried no
+ * referrer (an ordinary Play install). Flutter uses that to decide whether a
+ * later launch should try again.
  */
 class ReferrerBridge(private val context: Context) {
 
     /**
      * Queries the install referrer and calls [onResult] with the parsed
-     * `utm_source` value, or null if there is no affiliate referrer (or the
-     * API is unavailable, e.g. no Play Store).
+     * parameters, or null when the API is unavailable (no Play Store, or the
+     * window has elapsed).
      */
-    fun readReferrer(onResult: (String?) -> Unit) {
+    fun readReferrer(onResult: (Map<String, String?>?) -> Unit) {
         val client = InstallReferrerClient.newBuilder(context).build()
         val listener = object : InstallReferrerStateListener {
             override fun onInstallReferrerSetupFinished(responseCode: Int) {
@@ -39,7 +51,7 @@ class ReferrerBridge(private val context: Context) {
                             val details = client.installReferrer
                             val referrer = details?.installReferrer.orEmpty()
                             client.endConnection()
-                            onResult(parseUtmSource(referrer))
+                            onResult(parseReferrer(referrer))
                         } catch (e: RemoteException) {
                             try { client.endConnection() } catch (_: Exception) {}
                             onResult(null)
@@ -62,23 +74,32 @@ class ReferrerBridge(private val context: Context) {
     }
 
     /**
-     * Extracts the `utm_source` parameter from an install-referrer string.
+     * Extracts `utm_source` and `utm_term` from an install-referrer string.
      * Handles both URL-encoded and raw forms, e.g.:
-     *   "utm_source=YT-CHANNEL1"      -> "YT-CHANNEL1"
-     *   "utm_source=YT-CHANNEL1&utm_campaign=x"
+     *   "utm_source=YT-CHANNEL1"                  -> code = "YT-CHANNEL1"
+     *   "utm_term%3D<trackId>"                    -> trackId = "<trackId>"
+     *   "utm_source=A&utm_term=B"                 -> both
      */
-    private fun parseUtmSource(referrer: String): String? {
-        if (referrer.isEmpty()) return null
+    private fun parseReferrer(referrer: String): Map<String, String?> {
+        val result = HashMap<String, String?>()
+        result["referrer"] = referrer
+        result["code"] = null
+        result["trackId"] = null
+        if (referrer.isEmpty()) return result
+
         val decoded = android.net.Uri.decode(referrer)
         // Split on & (the referrer is form-encoded query-ish text, not a full URL)
         for (pair in decoded.split('&')) {
             val parts = pair.split('=', limit = 2)
-            if (parts.size == 2 && parts[0].trim() == "utm_source") {
-                val value = parts[1].trim()
-                return if (value.isEmpty()) null else value
+            if (parts.size != 2) continue
+            val value = parts[1].trim()
+            if (value.isEmpty()) continue
+            when (parts[0].trim()) {
+                "utm_source" -> result["code"] = value
+                "utm_term" -> result["trackId"] = value
             }
         }
-        return null
+        return result
     }
 
     companion object {
@@ -88,10 +109,16 @@ class ReferrerBridge(private val context: Context) {
         fun register(channel: MethodChannel, context: Context) {
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "getReferrerCode" -> {
+                    // Both parameters in one read. `getReferrerCode` is kept so
+                    // an older Dart build paired with this one still works.
+                    "getReferrerParams", "getReferrerCode" -> {
                         val bridge = ReferrerBridge(context)
-                        bridge.readReferrer { code ->
-                            result.success(code)
+                        bridge.readReferrer { params ->
+                            if (call.method == "getReferrerCode") {
+                                result.success(params?.get("code"))
+                            } else {
+                                result.success(params)
+                            }
                         }
                     }
                     else -> result.notImplemented()

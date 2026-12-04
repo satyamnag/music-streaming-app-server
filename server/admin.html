@@ -1426,6 +1426,20 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 <div id="ringtoneStatus" style="font-size:12px;color:#666;margin-top:4px;"></div>
 <div id="afBadgeRingtone" class="af-wrap" style="margin-top:2px;"></div>
 <div style="font-size:11px;color:#999;margin-top:2px;">MP3 only &mdash; Android cannot use .opus as a ringtone.</div>
+<hr style="margin:16px 0;border:none;border-top:1px solid #e5e5e5;">
+<div style="font-weight:600;font-size:13px;margin-bottom:2px;">Track information (the app's (i) dialog)</div>
+<div style="font-size:11px;color:#999;margin-bottom:8px;">Every field is optional. An empty field is simply not shown in the app &mdash; no blank rows. Title and Duration above are used as they are.</div>
+<label>Released</label>
+<input id="fReleasedOn" placeholder="e.g. 12 March 2025 (free text)">
+<label>YouTube link</label>
+<input id="fYoutubeUrl" placeholder="https://www.youtube.com/watch?v=...">
+<label>Channel</label>
+<input id="fChannelName" placeholder="e.g. Soulful Bhakti Telugu">
+<label>Writer</label>
+<input id="fWriter" placeholder="e.g. Annamacharya">
+<label>Composer</label>
+<input id="fComposer" placeholder="e.g. Dr. Sri Ramakantha Rao Chakalakonda">
+<div style="font-size:11px;color:#999;margin-top:2px;">These five columns come from <code>server/migrations/059_track_info.sql</code>. If that migration has not been run in Supabase yet, saving still works &mdash; the values are simply not stored.</div>
 <audio id="audioVerify" preload="none" style="display:none;"></audio>
    <div class="btn-row">
      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
@@ -6027,7 +6041,12 @@ async function loadAlbumPalette() {
 
 function showAdd() {
   document.getElementById('editId').value = '';
-  ['fTitle','fDuration','fThumbnail','fStorage','fKaraoke','fRingtone'].forEach(id => document.getElementById(id).value = '');
+  ['fTitle','fDuration','fThumbnail','fStorage','fKaraoke','fRingtone',
+   'fReleasedOn','fYoutubeUrl','fChannelName','fWriter','fComposer'
+  ].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
   setAlbumCheckboxes([]);
   document.getElementById('fStatus').value = 'free';
   document.getElementById('fLanguage').value = '';
@@ -6060,6 +6079,14 @@ function showEdit(id) {
   document.getElementById('fStorage').value = t.storage_path || '';
   document.getElementById('fKaraoke').value = t.karaoke_storage_path || '';
   document.getElementById('fRingtone').value = t.ringtone_storage_path || '';
+  // The (i)-dialog fields (migration 059). Read defensively: a track fetched
+  // from a backend without those columns simply has no keys, and the inputs stay
+  // empty rather than showing "undefined".
+  ['fReleasedOn','fYoutubeUrl','fChannelName','fWriter','fComposer'].forEach((id, index) => {
+    const keys = ['released_on', 'youtube_url', 'channel_name', 'writer', 'composer'];
+    const el = document.getElementById(id);
+    if (el) el.value = t[keys[index]] || '';
+  });
   document.getElementById('fStatus').value = t.status === 'paid' ? 'paid' : 'free';
   document.getElementById('fLanguage').value = t.language || '';
   document.getElementById('fTags').value = t.tags || '';
@@ -6107,7 +6134,18 @@ async function saveTrack() {
   const status = document.getElementById('fStatus').value === 'paid' ? 'paid' : 'free';
   const tagsRaw = document.getElementById('fTags').value.trim();
   const tags = tagsRaw ? tagsRaw.split(',').map(s => s.trim()).filter(Boolean).join(', ') : null;
+  // The (i)-dialog fields: sent as trimmed strings, or null (which the API
+  // treats as "clear this field"). Only these five keys are added - the request
+  // shape for everything else is untouched.
+  const trackInfo = {
+    released_on: (document.getElementById('fReleasedOn')?.value || '').trim() || null,
+    youtube_url: (document.getElementById('fYoutubeUrl')?.value || '').trim() || null,
+    channel_name: (document.getElementById('fChannelName')?.value || '').trim() || null,
+    writer: (document.getElementById('fWriter')?.value || '').trim() || null,
+    composer: (document.getElementById('fComposer')?.value || '').trim() || null,
+  };
   const body = { title, album, album_id, album_ids: albumIds, duration, thumbnail, storage_path, karaoke_storage_path, ringtone_storage_path, status, language, tags };
+  Object.assign(body, trackInfo);
   // Per-track card colors (box background + text); null = app default.
   Object.assign(body, trackColorCtl.payload());
   // The mini player's own background for this track; null = theme surface.
