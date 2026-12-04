@@ -70,8 +70,21 @@ class SyncedListeningStats {
 ///
 /// Gated on the same consent switch the rest of the sync uses, so a listener who
 /// never opted in issues no request at all.
+///
+/// ## Why it also watches a consent tick
+/// This provider is created the first time the My Bhakti screen is built. If the
+/// listener had NOT consented at that moment it resolves to null and the card is
+/// hidden - correctly. But consent can be granted later, on the Settings screen,
+/// and a plain `FutureProvider` keeps its resolved value: on a device the card
+/// only appeared after restarting the app. [analyticsConsentTickProvider] is
+/// incremented by the privacy switch, so turning consent on re-runs this provider
+/// and the card appears without a restart (and turning it off removes it).
+final analyticsConsentTickProvider = StateProvider<int>((ref) => 0);
+
 final syncedListeningStatsProvider =
     FutureProvider<SyncedListeningStats?>((ref) async {
+  // Rebuild whenever the consent decision changes.
+  ref.watch(analyticsConsentTickProvider);
   if (!UserDataSync.instance.isConfigured) return null;
   if (!UserDataSync.instance.hasConsent) return null;
   final json = await UserDataSync.instance.myStats();

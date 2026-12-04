@@ -95,6 +95,27 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
 
+      <!-- Flutter's OWN deep-link handling, switched OFF.
+           https://pub.dev/packages/app_links (doc/README_android.md):
+           "From Flutter 3.24, you must disable it explicitly."
+           https://docs.flutter.dev/cookbook/navigation/set-up-app-links
+
+           WHY. With it enabled (the default from 3.24), a VIEW intent that
+           launches the app is pushed straight into Flutter's Router as route
+           information. This app's router is AutoRoute, and `sangeet://track/<id>`
+           has host `track` and NO path, so the router could not resolve it and
+           painted a blank page: measured on a device, a cold start from
+           `adb shell am start -a android.intent.action.VIEW -d sangeet://track/<id>`
+           stayed white while the same link delivered to the running app opened
+           the full-screen player correctly.
+
+           app_links reads the Activity intent itself and hands it to
+           AppDeepLinkRouter, so ONE code path (PendingTrackOpen) now serves
+           notification taps, link intents and the Play install referrer. -->
+      <meta-data
+        android:name="flutter_deeplinking_enabled"
+        android:value="false" />
+
       <intent-filter>
         <action android:name="android.intent.action.VIEW" />
 

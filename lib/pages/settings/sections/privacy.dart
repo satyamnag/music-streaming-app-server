@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart' show ListTile;
+import 'package:flutter/material.dart' show ListTile;
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' hide ButtonStyle;
@@ -6,6 +6,7 @@ import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/extensions/context.dart';
 import 'package:sangeet/modules/settings/section_card_with_heading.dart';
 import 'package:sangeet/provider/auth/clerk_auth_provider.dart';
+import 'package:sangeet/provider/history/synced_stats.dart';
 import 'package:sangeet/services/analytics/firebase_analytics_service.dart';
 import 'package:sangeet/services/analytics/posthog_service.dart';
 import 'package:sangeet/services/logger/logger.dart';
@@ -62,6 +63,11 @@ class SettingsPrivacySection extends HookConsumerWidget {
                 // starts the periodic flush; turning it off stops it and drops
                 // the queued plays, which is what the Privacy Policy promises.
                 UserDataSync.instance.applyConsent(granted);
+
+                // Tell the My Bhakti screen. Its account-totals card is resolved
+                // once per provider lifetime, so without this bump the card only
+                // appeared after restarting the app - measured on a device.
+                ref.read(analyticsConsentTickProvider.notifier).state++;
 
                 // Consent can be granted long after sign-in (this toggle is
                 // reachable at any time), and the auth notifier only syncs
