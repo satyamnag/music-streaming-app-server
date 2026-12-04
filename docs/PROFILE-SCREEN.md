@@ -15,15 +15,15 @@ Laid out as the reference design:
 | identity | avatar (96 dp, ringed), display name, email | — |
 | `ACCOUNT` | **Settings** — "Manage your app preferences" | opens `/settings` |
 | | **Your subscription** card: plan name + `CURRENT PLAN` badge, one line of description or the plan's dates, "Upgrade to Pro" on the free plan | Superwall paywall (`PremiumAccess.promptForPaidPlan`) |
-| | **Notifications** — "Stay updated with new bhajans and releases" | switch, see below |
+| | ~~**Notifications**~~ — **moved to Settings in round 3** (see below) | now a Settings section |
 | `ACCOUNT ACTIONS` | **Sign out** | confirmation, then `ClerkAuthNotifier.signOut` |
 | | **Delete account** (destructive) — "Permanently remove your account and data" | confirmation, then `ClerkAuthNotifier.deleteAccount` |
 
 Signed out, the identity block shows the generic person icon, "You are not signed
 in", "Sign in to access your account" and a **Sign in** button that opens the
 Google-only `ClerkAuthView`. The `ACCOUNT ACTIONS` group is hidden (there is no
-session to end); Settings, the plan card and the notifications row stay exactly
-as the popup had them.
+session to end); Settings and the plan card stay exactly as the popup had them.
+The notifications switch is no longer here — it lives in Settings (round 3).
 
 ## Two deliberate deviations from the reference
 
@@ -38,7 +38,18 @@ as the popup had them.
    title, and hardware back returns to Home (`PopScope`), which is what every
    other tab does.
 
-## The notifications switch is honest
+## The notifications switch moved to Settings (round 3)
+
+It is now `SettingsNotificationsSection`
+(`lib/pages/settings/sections/notifications.dart`), placed **between Appearance
+and Playback**, i.e. with the other app-level preferences rather than on the
+account screen. The behaviour below is unchanged — only the location moved, and
+`test/profile_screen_test.dart` now asserts the row is NOT on Profile while
+`test/app_updates_round3_test.dart` pins the Settings side.
+
+The original notes, kept because they describe why the switch behaves oddly:
+
+### The switch is honest
 
 The switch reads `OneSignal.Notifications.permission` — the SDK's cached answer,
 kept in step with the OS by its own permission observer (the service forwards

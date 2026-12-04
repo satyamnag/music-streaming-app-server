@@ -40,6 +40,31 @@ the answer to "Is this data shared?" is **No** for every row.
 | 8a | Device or other IDs | **Device or other IDs** | Yes | No | No | Required | App functionality; Analytics | Crashlytics installation id (Firebase installations SDK, no opt-out); PostHog distinct id (opt-in); OneSignal subscription id (push permission); Play Install Referrer code |
 | 8b | Device or other IDs | **Advertising ID** | Yes | No | No | Optional (the Settings → Privacy switch turns it off) | Analytics; Measurement/attribution | Google Analytics for Firebase, only while analytics is on — see A.1 |
 
+### ADDED IN ROUND 3: per-user listening data (declared, optional)
+
+Round 3 wired the consented listening-data sync, so the app now stores the
+following **on our server** (Supabase) as well as on the device — only when the
+listener is signed in AND has turned on Settings → Privacy → "Share analytics":
+
+| Play data type it falls under | Collected | Shared | Optional | Purposes | What produces it |
+| --- | --- | --- | --- | --- | --- |
+| App activity → **Other user-generated content** (playlists, likes) | Yes | No | Optional (the same privacy switch) | App functionality | `lib/provider/library/library_data_provider.dart` → `UserDataSync.setLike` / `syncUserPlaylistsToAccount` → `PUT/POST /api/me/*` |
+| App activity → **Other actions** (tracks played, with time and length) | Yes | No | Optional (the same privacy switch) | App functionality; Analytics (the listener's own totals) | `lib/services/sync/play_recorder.dart` → `POST /api/me/plays`; read back by `syncedListeningStatsProvider` |
+
+What travels: the Clerk account id and track ids, plus the play's timestamp and
+length. No name, email, contacts, files, location or audio is stored with them.
+Row 3 (User IDs) is what the records are keyed on, so **no new data type is
+introduced** — but the Console answers for these two rows must say *collected,
+not shared, optional*, and the public privacy policy must (and does) describe
+them: §3 "Account-level listening data" and §10 retention.
+
+Withdrawing consent deletes the stored rows (`user_consent_set` /
+`user_data_delete`); deleting the account removes them too.
+
+**Action for the next Play upload:** re-open Console → App content → Data safety
+and confirm rows 3 and 5 are answered as above. The previous form was accurate
+for an app that never uploaded anything; that is no longer the app.
+
 Evidence, file by file:
 
 | Row | Evidence |
@@ -151,7 +176,7 @@ every listener can switch analytics off and with it the identifier.
 | Web browsing history | Nothing is collected. |
 | App activity → In-app search history | Search runs against our own catalog on the device; queries are not transmitted. |
 | App activity → Installed apps | The app checks whether the optional external YouTube engine is installed (`lib/hooks/configurators/use_check_yt_dlp_installed.dart`), but that result stays on the device and is never sent anywhere. |
-| App activity → Other user-generated content | Playlists, likes and history live in the on-device database; they are never uploaded. |
+| App activity → Other user-generated content | Playlists, likes and listening history are written to the on-device database. **CORRECTED IN ROUND 3:** when the listener is signed in AND turns on "Share analytics" (Settings → Privacy), a copy is ALSO stored against their account in our Supabase project — plays with timestamps and length, likes, playlist names and their tracks, and playback preferences; account id + track ids only. Withdrawing consent deletes it, as does deleting the account. This is declared in the published privacy policy (§3 and §10). With consent off, nothing leaves the device. |
 | Device or other IDs → Advertising ID | **Now declared** — see A.1. It was previously absent from the manifest and therefore not declared. |
 
 ## C. Security practices

@@ -1,3 +1,11 @@
+> **SUPERSEDED by `APP-UPDATES-ROUND3.md`.** This was the PLAN for round 2; it
+> says "nothing in this file is implemented yet", which is no longer true. Every
+> item below was implemented in round 3 and verified on a device (build 120).
+> Its three blocking questions were answered by the owner: API base
+> `https://admin.soulfulbhakti.com`, entity FAMERELAY PRIVATE LIMITED, contact
+> support@soulfulbhakti.com, retention at the user's choice. Kept for history —
+> do not treat it as the current state.
+
 # App updates requested (round 2): plan, risk and test method
 
 Owner's instruction for this round: **do not build a release APK yet**; implement, test and
