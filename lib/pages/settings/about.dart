@@ -1,4 +1,4 @@
-import 'package:shadcn_flutter/shadcn_flutter.dart';
+﻿import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:sangeet/collections/assets.gen.dart';
@@ -94,7 +94,7 @@ class AboutSangeetPage extends HookConsumerWidget {
                     "duplication, distribution, modification, or other use of any "
                     "track, in whole or in part, is strictly prohibited without prior "
                     "written authorization from the applicable rights holder.\n\n"
-                    "Soulful Bhakti is a part of FAMERELAY.",
+                    "Soulful Bhakti is operated by FAMERELAY PRIVATE LIMITED.",
                     textAlign: TextAlign.justify,
                   ),
                 ),

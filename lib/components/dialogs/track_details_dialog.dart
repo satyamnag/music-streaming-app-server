@@ -56,7 +56,12 @@ class TrackDetailsDialog extends HookConsumerWidget {
         Text(track.name, style: theme.typography.normal),
       ),
       (
-        context.l10n.duration,
+        // NOT `context.l10n.duration`: every locale's string for that key is
+        // "Duration (s)" (it is the ADMIN field label), so the human-readable
+        // row and the raw-seconds row below both read "Duration (s)" on a device
+        // - two identical labels, one showing "04:23" and one showing "263".
+        // This row is the human duration, so it says exactly that.
+        'Duration',
         Text(
           sourceInfo != null
               ? sourceInfo.duration.toHumanReadableString()
@@ -65,8 +70,8 @@ class TrackDetailsDialog extends HookConsumerWidget {
           style: theme.typography.normal,
         ),
       ),
-      // The raw catalogue seconds ("Duration (s)" in the admin), shown only when
-      // it differs from nothing — i.e. when the catalogue actually has a value.
+      // The raw catalogue seconds, exactly as the admin edits them. Shown only
+      // when the catalogue actually has a value.
       if ((info?.durationSeconds ?? 0) > 0)
         (
           'Duration (s)',
