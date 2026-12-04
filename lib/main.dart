@@ -24,6 +24,7 @@ import 'package:sangeet/modules/notifications/notifications_store.dart';
 import 'package:sangeet/services/app_deep_link_router.dart';
 import 'package:sangeet/services/downloads/downloads_store.dart';
 import 'package:sangeet/services/sync/play_recorder.dart';
+import 'package:sangeet/services/sync/user_data_sync.dart';
 import 'package:sangeet/services/onesignal_service.dart';
 import 'package:sangeet/services/superwall_service.dart';
 import 'package:sangeet/services/clerk/clerk_session_token.dart';
@@ -240,6 +241,13 @@ Future<void> main(List<String> rawArgs) async {
     await DownloadsStore.instance.initialize();
     // Durable play queue, before any playback can start.
     await PlayRecorder.instance.initialize();
+
+    // Listening-data upload, only for a listener who accepted the consent gate and
+    // only when this build has an API base. The service swallows every failure, so
+    // a sync problem can never affect startup or playback.
+    if (PostHogService.instance.hasConsent && Env.apiBaseUrl.trim().isNotEmpty) {
+      UserDataSync.instance.start(consent: true);
+    }
 
     if (kIsDesktop) {
       await windowManager.setPreventClose(true);
