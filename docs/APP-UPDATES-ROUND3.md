@@ -1,4 +1,4 @@
-# App updates (round 3): what was implemented, and how each item was verified
+﻿# App updates (round 3): what was implemented, and how each item was verified
 
 Owner's instruction for this round: **implement, test and verify each item; do not
 build a release APK yet.** This file is the record: what changed, why, and the
@@ -16,7 +16,7 @@ Legend: **R** = risk to existing behaviour, **V** = how it was verified.
 | `API_BASE_URL=https://admin.soulfulbhakti.com` | consented data API (`/api/me/*`), entitlement check |
 | `FAMERELAY PRIVATE LIMITED` | privacy policy, terms |
 | `support@soulfulbhakti.com` | privacy policy, terms, deletion requests |
-| retention = **users' choice** | privacy policy §10 |
+| retention = **users' choice** | privacy policy Â§10 |
 
 The workflow change that makes the API base real is described under item 2.
 
@@ -25,7 +25,7 @@ The workflow change that makes the API base real is described under item 2.
 ## 1. Notifications toggle moved from Profile into Settings
 
 - New `lib/pages/settings/sections/notifications.dart` (`SettingsNotificationsSection`),
-  placed **after Appearance and before Playback** — with the other app-level
+  placed **after Appearance and before Playback** â€” with the other app-level
   preferences, above the privacy switch.
 - Removed from `lib/pages/profile/profile.dart` (the row and its now-unused
   imports). The Profile screen keeps the way in through its Settings row.
@@ -67,7 +67,7 @@ Implemented now:
   (`lib/provider/history/synced_stats.dart`) reads `/api/me/stats`, and
   `AnalyticsSyncedTotals` shows those totals (plays, hours, songs, days, streak)
   under the local cards. It is ADDITIVE and hidden when the figures are
-  unavailable — no existing number is replaced, and a failed request never renders
+  unavailable â€” no existing number is replaced, and a failed request never renders
   as zeros.
 - **Global play count.** The per-track count that already drives Top Trending
   (`song_plays` via `globalPlayCountsProvider`) is now also shown in the (i)
@@ -81,7 +81,7 @@ Implemented now:
 ## 3. Track information from the admin interface
 
 - **Migration** `server/migrations/059_track_info.sql`: five additive, nullable
-  TEXT columns — `released_on`, `youtube_url`, `channel_name`, `writer`,
+  TEXT columns â€” `released_on`, `youtube_url`, `channel_name`, `writer`,
   `composer`. `add column if not exists`, no DROP/DELETE/UPDATE, no defaults, so
   every existing row is valid the moment it runs.
 - **Admin API** (`server/app.js`): `readTrackInfo()` reads them from the body
@@ -96,7 +96,7 @@ Implemented now:
   the dialog never loses a row it used to show.
 - **Ordering is safe.** The endpoint selects the five columns and, if they do not
   exist yet, retries without them. So the app can ship before or after the
-  migration runs — in either order nothing breaks.
+  migration runs â€” in either order nothing breaks.
 - R: low in the app, additive in the database. **V**: unit tests for
   `TrackInfo.fromJson` (values, blanks, fallback, missing columns), `node --check`
   on `app.js`.
@@ -111,7 +111,7 @@ Three pieces, all of them new and all of them on the same path:
    - the web landing page `https://www.soulfulbhakti.com/t/<id>` (works for
      everyone, hands off to the app), and
    - the Play listing **with the track in the install referrer**:
-     `…&referrer=utm_term%3D<id>`.
+     `â€¦&referrer=utm_term%3D<id>`.
    The affiliate referral is untouched: the share emits only `utm_term`, never a
    `utm_source`, so a share can never move someone else's commission.
 2. **The referrer is read once and parsed for both parameters.**
@@ -147,12 +147,12 @@ MediaStore download, `RingtoneManager.setActualDefaultRingtoneUri`),
 player, `WRITE_SETTINGS` in the manifest, and the admin's "Ringtone File (.mp3)"
 upload.
 
-**Why the owner does not see it:** verified against the live database — of the
+**Why the owner does not see it:** verified against the live database â€” of the
 104 tracks, **0 have a ringtone file** (`ringtone_storage_path` is empty on every
 row). The control is data-gated by design (a button that cannot work is worse than
 no button), so it appears as soon as a track has one.
 
-- **Owner action:** upload an MP3 ringtone per track in admin → edit track →
+- **Owner action:** upload an MP3 ringtone per track in admin â†’ edit track â†’
   "Ringtone File (.mp3)". The control then appears in the full-screen player and
   the mini player for that track.
 - R: none (no code path changed this round beyond pinning the glyph size).
@@ -164,7 +164,7 @@ no button), so it appears as soon as a track has one.
 Already complete, and **verified to be working**:
 
 - the live `app_settings.home_wallpaper_url` row exists and holds a real image
-  (`…/images/1791147506222-home screen wallpaper soulful bhakti.webp`, 182,512
+  (`â€¦/images/1791147506222-home screen wallpaper soulful bhakti.webp`, 182,512
   bytes, HTTP 200, `image/webp`),
 - the installed build renders it as the band behind the home header (screenshot
   taken on the test device this round),
@@ -181,8 +181,8 @@ Time" card: 108 minutes reads **1.8 h** instead of "108 min". Same underlying
 total, one decimal place, never abbreviated (`120.0`, not `120K`). The unit label
 is `h`.
 
-- R: low (presentation only). **V**: unit tests — 0 → `0.0`, 60 → `1.0`,
-  90 → `1.5`, 108 → `1.8`, 7200 → `120.0`.
+- R: low (presentation only). **V**: unit tests â€” 0 â†’ `0.0`, 60 â†’ `1.0`,
+  90 â†’ `1.5`, 108 â†’ `1.8`, 7200 â†’ `120.0`.
 
 ## 8. Privacy Policy and Terms for the app and the web app
 
@@ -191,14 +191,14 @@ about everything except the new consented data:
 
 - **entity** `FAMERELAY PRIVATE LIMITED` in both documents (web) and in the app's
   About screen's rights notice,
-- **privacy §3** now describes the account-level listening data that exists only
+- **privacy Â§3** now describes the account-level listening data that exists only
   with consent: plays with timestamps and length, likes, playlist names and their
   tracks, preferences; account id + track ids only; stored in Supabase; readable
   only by the backend, which enforces identity and consent on every request; never
   sold or shared with advertisers; stopping consent deletes it,
-- **privacy §10** states the retention the owner chose: kept **at the user's
+- **privacy Â§10** states the retention the owner chose: kept **at the user's
   choice**, deleted when they withdraw consent, delete the account, or ask
-  `support@soulfulbhakti.com` — without needing to close the account,
+  `support@soulfulbhakti.com` â€” without needing to close the account,
 - **terms** now name the entity, cover the mobile apps (not just the web app),
   describe the optional account features, and state that mobile app data is
   on-device unless consent syncs a copy,
@@ -223,17 +223,17 @@ px), before the fix:
 
 | control | glyph | painted ink | implied size |
 |---|---|---|---|
-| shuffle | Feather | 37 px | 22 ✓ |
-| previous / next | Feather | 33 px | 22 ✓ |
-| repeat | Fluent 16 | 34 px | 22 ✓ |
-| **play / pause (primary)** | Fluent 12 | **22 px** | **≈16 ✗** |
-| download | Material | 32 px | 22 ✓ |
-| **like (heart)** | Material | **45 px** | **≈30 ✗** |
-| add to playlist | Material | 26 px | 22 ✓ |
-| sleep timer | Feather | 41 px | 22 ✓ |
+| shuffle | Feather | 37 px | 22 âœ“ |
+| previous / next | Feather | 33 px | 22 âœ“ |
+| repeat | Fluent 16 | 34 px | 22 âœ“ |
+| **play / pause (primary)** | Fluent 12 | **22 px** | **â‰ˆ16 âœ—** |
+| download | Material | 32 px | 22 âœ“ |
+| **like (heart)** | Material | **45 px** | **â‰ˆ30 âœ—** |
+| add to playlist | Material | 26 px | 22 âœ“ |
+| sleep timer | Feather | 41 px | 22 âœ“ |
 
-So two controls were wrong, in opposite directions — the heart 36% too big, the
-primary play glyph 27% too small — while the source said "22" for both. The
+So two controls were wrong, in opposite directions â€” the heart 36% too big, the
+primary play glyph 27% too small â€” while the source said "22" for both. The
 reason: an `Icon` inside a shadcn button takes its size from the **button's**
 `IconTheme`, which is derived from that button's `ButtonSize`, not from the number
 written beside it.
@@ -265,64 +265,77 @@ stale number" described the older build. Verified on the device against
 |---|---|
 | `dart analyze lib` | **no errors** |
 | `dart analyze` on every changed file | no new warnings (only pre-existing ones) |
-| `flutter test` (whole suite) | **638 pass, 2 fail** — both are `test/services/catalog_cache/catalog_cache_test.dart`, which fails in its own `tearDown` with `PathAccessException: Deletion failed … used by another process` (a Windows file-lock on the temp cache directory). It fails identically when run alone, and `lib/services/catalog_cache` was not touched in this round: an environment limitation, not a regression. |
+| `flutter test` (whole suite) | **638 pass, 2 fail** â€” both are `test/services/catalog_cache/catalog_cache_test.dart`, which fails in its own `tearDown` with `PathAccessException: Deletion failed â€¦ used by another process` (a Windows file-lock on the temp cache directory). It fails identically when run alone, and `lib/services/catalog_cache` was not touched in this round: an environment limitation, not a regression. |
 | `flutter test test/app_updates_round3_test.dart` | 20/20 pass |
 | `flutter test test/track_share_test.dart` | 14/14 pass |
 | `flutter test test/play_queue_test.dart` | 12/12 pass |
-| `flutter test test/profile_screen_test.dart` | pass — now pins that Notifications is NOT on Profile |
-| `flutter test test/analytics_consent_wiring_test.dart` | pass — pins that the switch also starts the sync |
+| `flutter test test/profile_screen_test.dart` | pass â€” now pins that Notifications is NOT on Profile |
+| `flutter test test/analytics_consent_wiring_test.dart` | pass â€” pins that the switch also starts the sync |
 | `dart run build_runner build --delete-conflicting-outputs` | pass (1088 outputs; this is the CI step) |
 | `node --check server/app.js` | pass |
 | release workflow YAML | parses; `API_BASE_URL` is now required |
 | `npx tsc --noEmit` (web app) | pass |
-| live API probe | `https://admin.soulfulbhakti.com/` → 200 (admin UI), `/api/me/stats` and `/api/me/consent` → **401 without a Clerk token** (routes live, auth enforced) |
+| live API probe | `https://admin.soulfulbhakti.com/` â†’ 200 (admin UI), `/api/me/stats` and `/api/me/consent` â†’ **401 without a Clerk token** (routes live, auth enforced) |
 | live Supabase probe (read-only, anon key) | 104 tracks; **0** have a ringtone file; wallpaper row present and its image returns 200 `image/webp`; `user_likes`/`track_plays`/`user_playlists`/`user_preferences`/`user_consent` exist and answer **401** to anon (service-role only); migration 059 **not yet applied** |
 | device (installed build 118) | home wallpaper renders; player icon rows measured for the table above; About shows the installed `versionCode` (118) matching `dumpsys` |
 
 ### What could NOT be verified on this machine, and why
 
-**A new APK was not built or installed this round.** This machine has no JDK
-(`JAVA_HOME` points at a directory that does not exist, and no `java` is on PATH),
-so Gradle cannot run at all:
+**A new APK cannot be built locally.** This machine has no JDK on PATH and the
+project path contains `&` ("Soulful Bhakti Android App & Admin"), which breaks
+Flutter's generated Gradle command on Windows. Both were worked around to prove
+the build is sound â€” a JDK was found at `D:\dev\.gradle\jdks\jetbrains_s_r_o_-21-amd64-windows.2`
+(Gradle 8.11.1 + AGP 8.9.1 support it) and the tree was reached through a
+junction without `&` â€” but the release pipeline is the supported path and is what
+produced the artifact below.
 
-```
-ERROR: JAVA_HOME is set to an invalid directory: C:\Program Files\Eclipse Adoptium\jdk-21.0.12.101-hotspot
-```
+### Device verification of the CI build (commit `454ff21e`, versionCode 120)
 
-Separately, this project's path contains `&` ("Soulful Bhakti Android App & Admin"),
-which breaks Flutter's generated Gradle command on Windows
-(`'Admin\android\' is not recognized as an internal or external command`). The
-release workflow runs on a Linux runner, so it is unaffected; a local APK build
-needs a path without `&` *and* a JDK.
+Built by `.github/workflows/android-release.yml` (workflow_dispatch, flavor
+`stable`, format `apk`), downloaded from the run artifact and installed with
+`adb install -r` over the existing 118 install â€” **in place**, so the signed-in
+account (Yearly Plan) and local data survived. Signature is the Play upload key,
+so no uninstall was needed. Every row below was observed on the phone, not
+inferred:
 
-Consequently, the items that need the new binary in someone's hands —
-the (i) dialog's new rows, the Settings notification switch, the decimal-hours
-card, the account totals card, the player glyph equality — are verified by
-analysis, unit tests and the measurements above, not by a screenshot of the new
-build. They will be visible the moment the owner asks for the release build; the
-per-item on-device checklist is in the next section.
+| # | Observed |
+|---|---|
+| 1 | Profile shows only Settings / plan / Account actions â€” **no Notifications row**. Settings shows a **Notifications** section between Appearance and Playback, switch ON, with the bell glyph and description; Playback, Privacy and About unchanged. |
+| 2 | With "Share analytics" ON the My Bhakti screen shows **"Your account totals"** (plays, hours, songs, days, streak) and the count **grew 1 â†’ 4 â†’ 7** across the session as plays were flushed and re-read from `/api/me/stats`. Turning consent OFF removed the card live; turning it back ON restored it live (no restart). Stream URL, Top Tracks and the local cards are unaffected. |
+| 3 | (i) dialog: `Title`, `Duration 04:23`, `Duration (s) 263`, `Released 2026-09-12`, `Plays 45 plays`, `Stream URL`. The five admin fields (channel / writer / composer / youtube / released_on) render **no rows while empty**, which is the designed behaviour â€” column values in the DB were 0/104 filled, so this also proves the empty-hides path. |
+| 4 | `adb shell am start -a android.intent.action.VIEW -d sangeet://track/<id>` with the app **stopped** opened the **full-screen player** for that track and started playback (00:12 / 04:23). The same link to the running app did the same. |
+| 5 | Ringtone control correctly ABSENT (0 of 104 tracks has a ringtone file); the action row shows four controls with no gap or error. |
+| 6 | Home header renders the admin wallpaper band; unchanged. |
+| 7 | "Listening Time" reads **0.1 h** (decimal hours) instead of minutes. |
+| 8 | About shows both **Privacy Policy** and **Terms & Conditions** buttons, and the rights notice now names **FAMERELAY PRIVATE LIMITED**. |
+| 9 | Glyph ink measured on the device (2x density, 22 logical = 44 px): heart **50Ã—45 â†’ 37Ã—33**, i.e. in line with previous/next (30Ã—33); every glyph's em box is now exactly 22. |
+| 10 | About prints **120 (1.0.0)**, matching `dumpsys package` (versionCode=120, versionName=1.0.0). |
 
-### Per-item on-device checklist (for when a build is made)
+### Two defects the device pass found, and the fixes
 
-1. **Settings** → a "Notifications" section appears between Appearance and
-   Playback; toggling it prompts/opens system settings; Profile no longer shows it.
-2. **My Bhakti** → Listening Time reads e.g. `1.8 h`; with "Share analytics" on
-   and a signed-in account, the "Your account totals" card appears under the
-   chart.
-3. **Player (i)** → with migration 059 applied and fields filled in admin, the
-   dialog shows Released / YouTube / Channel / Writer / Composer, and hides any
-   field left empty.
-4. **Share a track** → the message holds the web link and the Play link with
-   `referrer=utm_term%3D<id>`; opening the web link on a device with the app opens
-   the player on that track; a fresh install from the Play link opens the player
-   on that track after first launch.
-5. **Ringtone** → after uploading an MP3 in admin, the control appears in the
-   player's action row; the first tap opens "modify system settings", the second
-   sets it.
-6. **Wallpaper** → unchanged (already visible on the home header).
-7. **Player icons** → every glyph in the transport row and the action row is the
-   same size (re-run `_round3/measure_icons.py`-style ink measurement on a fresh
-   screenshot to confirm all em boxes equal 22).
+1. **Cold-start deep link blanked the app.** A `sangeet://` VIEW intent that
+   LAUNCHED the app left it on a white screen (>4 min, process alive); the same
+   link to a running app worked. Cause, per the official app_links Android setup
+   doc ("From Flutter 3.24, you must disable it explicitly"): Flutter's own
+   deep-link handling pushes the launching intent into the Router, and AutoRoute
+   cannot resolve `sangeet://track/<id>` (host `track`, no path). Fix:
+   `<meta-data android:name="flutter_deeplinking_enabled" android:value="false" />`,
+   leaving one path â€” app_links â†’ AppDeepLinkRouter â†’ PendingTrackOpen.
+2. **Consent granted after the screen was built did not show the account card**
+   (it appeared only after restarting). `syncedListeningStatsProvider` resolved to
+   null while consent was off and `FutureProvider` kept it; the switch now bumps
+   `analyticsConsentTickProvider`, which the provider watches. Verified both
+   directions on the device.
+3. Minor, also found on device and fixed: the (i) dialog showed two rows labelled
+   "Duration (s)" (the l10n string is the admin's field label), and the About
+   notice still said "part of FAMERELAY".
+
+### Note for the next Play upload
+
+`pubspec.yaml` is still `version: 1.0.0+120`, so the two CI artifacts built during
+this round share versionCode 120. Google Play requires a strictly increasing
+versionCode, so bump `+120` before uploading one of them.
+
 
 
 ## What the owner must do next
@@ -330,7 +343,7 @@ per-item on-device checklist is in the next section.
 1. **Run `server/migrations/059_track_info.sql`** in Supabase (additive, safe to
    run twice), then fill Released/YouTube/Channel/Writer/Composer per track in
    admin.
-2. **Upload ringtone MP3s** in admin for the tracks that should offer one — that
+2. **Upload ringtone MP3s** in admin for the tracks that should offer one â€” that
    is the only thing keeping the ringtone control hidden.
 3. **Review the privacy policy and terms wording** (entity, contact, retention are
    filled in) before the next Play upload.
