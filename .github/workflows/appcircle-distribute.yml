@@ -1,0 +1,109 @@
+name: Appcircle Distribution
+
+# Hands an already-built release APK to Appcircle (Testing Distribution).
+#
+# WHY SEPARATE FROM android-release.yml
+#   The release workflow is the one that signs and produces the artifact the Play
+#   store build also relies on. It is left byte-for-byte untouched: this workflow
+#   only consumes its output. If Appcircle is ever unavailable, the release
+#   pipeline is unaffected and the artifact still exists in the run.
+#
+# TWO WAYS TO RUN
+#   * automatically, when "Android Release Build" finishes successfully;
+#   * manually, with a run id, to re-distribute an existing build without rebuilding.
+#
+# REQUIRED SETUP (already in place)
+#   secret   AC_PERSONAL_ACCESS_KEY  Appcircle Personal Access Key
+#   variable AC_PROFILE_ID           the Appcircle distribution profile id
+#
+# The upload contract was confirmed against the live API, not assumed:
+#   POST https://auth.appcircle.io/auth/v3/token  (personalAccessKey) -> Bearer, 24h
+#   POST https://api.appcircle.io/distribution/v2/profiles/{id}/app-versions
+#        multipart field "file" (NOT "app": that answers HTTP 550 with no detail)
+#
+# The job fails loudly on a non-2xx response: a broken upload must never look green.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id of "Android Release Build" whose APK should be distributed'
+        required: true
+        type: string
+  workflow_run:
+    workflows: ["Android Release Build"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  distribute:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Resolve the run to take the APK from
+        id: source
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            run_id="${{ inputs.run_id }}"
+          else
+            run_id="${{ github.event.workflow_run.id }}"
+          fi
+          case "$run_id" in
+            ''|*[!0-9]*) echo "::error::run id must be numeric (got '$run_id')"; exit 1 ;;
+          esac
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "Distributing artifact from run $run_id"
+
+      - name: Download the built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: soulful-bhakti-apk
+          path: apk
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload to Appcircle
+        env:
+          AC_PAT: ${{ secrets.AC_PERSONAL_ACCESS_KEY }}
+          AC_PROFILE_ID: ${{ vars.AC_PROFILE_ID }}
+        run: |
+          set -euo pipefail
+
+          [ -n "${AC_PAT:-}" ] || { echo "::error::AC_PERSONAL_ACCESS_KEY secret is not set"; exit 1; }
+          [ -n "${AC_PROFILE_ID:-}" ] || { echo "::error::AC_PROFILE_ID variable is not set"; exit 1; }
+
+          APK="$(find apk -name '*.apk' -type f | head -n1)"
+          [ -n "$APK" ] || { echo "::error::no .apk found in the downloaded artifact"; exit 1; }
+          echo "APK: $APK ($(stat -c%s "$APK") bytes)"
+
+          # The PAT is exchanged on demand: it is never written to disk or echoed.
+          TOKEN="$(curl -sS --fail -X POST https://auth.appcircle.io/auth/v3/token \
+            -H 'Content-Type: application/x-www-form-urlencoded' \
+            -d "personalAccessKey=${AC_PAT}" \
+            | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')"
+          [ -n "$TOKEN" ] || { echo "::error::token exchange returned no access_token"; exit 1; }
+
+          MESSAGE="build ${GITHUB_SHA::7} (${GITHUB_REF_NAME}) from run ${{ steps.source.outputs.run_id }}"
+
+          CODE="$(curl -sS -o appcircle-response.json -w '%{http_code}' --max-time 900 \
+            -X POST "https://api.appcircle.io/distribution/v2/profiles/${AC_PROFILE_ID}/app-versions" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H 'accept: application/json' \
+            -F "file=@${APK}" \
+            -F "message=${MESSAGE}")"
+
+          echo "Appcircle responded HTTP ${CODE}"
+          cat appcircle-response.json || true
+          echo
+
+          case "$CODE" in
+            2??) echo "::notice::Uploaded to Appcircle (HTTP ${CODE})" ;;
+            *)   echo "::error::Appcircle upload failed (HTTP ${CODE})"; exit 1 ;;
+          esac
