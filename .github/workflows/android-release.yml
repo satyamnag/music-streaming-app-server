@@ -296,9 +296,18 @@ jobs:
         #   1. the repository VARIABLE  vars.API_BASE_URL
         #   2. the repository SECRET    secrets.API_BASE_URL
         #   3. the AWS secret           api/base-url   (already merged above)
+        #   4. the documented production value below
         #
-        # A value already in .env wins over nothing: it is overwritten only when
-        # one of the first two is set, so an AWS-supplied value survives.
+        # WHY 4 EXISTS. On the 2026-12-04 run this step found `VAR_BASE` and
+        # `SECRET_BASE` both empty and AWS reported ResourceNotFound for
+        # `api/base-url`, so step 11 failed with ".env is missing required release
+        # keys: API_BASE_URL" and the whole build stopped. The owner has stated the
+        # value in writing, it is a PUBLIC hostname (it ships inside every APK
+        # either way, exactly like SUPABASE_URL), and a release must not be
+        # un-buildable because a repository variable was added under a different
+        # name or in an Environment. So the known value is used as a last resort
+        # rather than leaving the app without a data API - and any value supplied
+        # through 1-3 still wins, so this is a default, not an override.
         #
         # Only the KEY is echoed, never the value's surroundings - the value is a
         # public hostname, but this log is read by people and copied into issues.
@@ -306,6 +315,7 @@ jobs:
         env:
           VAR_BASE: ${{ vars.API_BASE_URL }}
           SECRET_BASE: ${{ secrets.API_BASE_URL }}
+          DEFAULT_BASE: https://admin.soulfulbhakti.com
         run: |
           set -eu
           BASE="${VAR_BASE:-}"
@@ -315,8 +325,14 @@ jobs:
             SOURCE="repository secret API_BASE_URL"
           fi
           if [ -z "$BASE" ]; then
-            echo "::warning::API_BASE_URL not set in vars/secrets; keeping whatever .env has (AWS api/base-url may have supplied it)."
-            exit 0
+            # An AWS-supplied value is already in .env; keep it.
+            EXISTING="$(grep '^API_BASE_URL=' .env | head -n 1 | cut -d= -f2- || true)"
+            if [ -n "$EXISTING" ]; then
+              echo "API_BASE_URL already supplied by the AWS step (value not printed)."
+              exit 0
+            fi
+            BASE="${DEFAULT_BASE}"
+            SOURCE="the documented production default"
           fi
           # Drop any existing line first so the file can never hold two values.
           grep -v '^API_BASE_URL=' .env > .env.tmp || true
