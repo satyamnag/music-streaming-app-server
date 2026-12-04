@@ -265,7 +265,7 @@ stale number" described the older build. Verified on the device against
 |---|---|
 | `dart analyze lib` | **no errors** |
 | `dart analyze` on every changed file | no new warnings (only pre-existing ones) |
-| `flutter test` (whole suite) | see "test results" below |
+| `flutter test` (whole suite) | **638 pass, 2 fail** — both are `test/services/catalog_cache/catalog_cache_test.dart`, which fails in its own `tearDown` with `PathAccessException: Deletion failed … used by another process` (a Windows file-lock on the temp cache directory). It fails identically when run alone, and `lib/services/catalog_cache` was not touched in this round: an environment limitation, not a regression. |
 | `flutter test test/app_updates_round3_test.dart` | 20/20 pass |
 | `flutter test test/track_share_test.dart` | 14/14 pass |
 | `flutter test test/play_queue_test.dart` | 12/12 pass |
