@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
+import 'package:sangeet/hooks/configurators/use_app_links.dart';
 import 'package:sangeet/hooks/configurators/use_check_yt_dlp_installed.dart';
 import 'package:sangeet/hooks/configurators/use_onesignal_deep_links.dart';
 import 'package:sangeet/hooks/configurators/use_pending_track_open.dart';
@@ -44,6 +45,10 @@ class RootAppPage extends HookConsumerWidget {
     // `sangeet://track/<id>` link) by opening the FULL-SCREEN player for it.
     // Registered here because this is the page that owns the player panel.
     usePendingTrackOpen(ref);
+    // OS-delivered `sangeet://` links (a shared track tapped in another app, the
+    // web /t/<id> hand-off). Without this the scheme in the manifest launches the
+    // app and goes nowhere.
+    useAppLinks();
 
     useEffect(() {
       SystemChrome.setSystemUIOverlayStyle(

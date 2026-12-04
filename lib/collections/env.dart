@@ -40,16 +40,23 @@ abstract class Env {
   @EnviedField(varName: 'CLERK_PUBLISHABLE_KEY')
   static final String clerkPublishableKey = _Env.clerkPublishableKey;
 
-  /// Base URL of the Node API (Render), e.g. `https://<service>.onrender.com`.
+  /// Base URL of the Node API, e.g. `https://admin.soulfulbhakti.com`.
   ///
-  /// Public by design (it is just a hostname). Used only by the Razorpay
-  /// entitlement check — see
-  /// `lib/services/entitlement/entitlement_service.dart`.
+  /// Public by design (it is just a hostname). It is the base of TWO features:
+  ///   * the Razorpay/web entitlement check —
+  ///     `lib/services/entitlement/entitlement_service.dart`, and
+  ///   * the consented listening-data API `/api/me/*` —
+  ///     `lib/services/sync/user_data_sync.dart` (plays, likes, playlists, the
+  ///     My Bhakti account totals).
   ///
-  /// Empty by default, and empty means the check is SKIPPED: a build that was
-  /// not given this value stays exactly as it is today (Play-only
-  /// entitlement) instead of failing or phoning nowhere. No secret may ever be
-  /// added here: everything in this file ships inside the APK.
+  /// Empty by default, and empty means both are SKIPPED: a build that was not
+  /// given this value behaves exactly as it did before either existed (Play-only
+  /// entitlement, nothing uploaded) instead of failing or phoning nowhere.
+  ///
+  /// The release workflow now treats it as a REQUIRED key: every feature behind
+  /// it fails closed and silently, which is the one failure shape a green build
+  /// cannot reveal. No secret may ever be added here: everything in this file
+  /// ships inside the APK.
   @EnviedField(varName: 'API_BASE_URL', defaultValue: "")
   static final String apiBaseUrl = _Env.apiBaseUrl;
 
