@@ -90,6 +90,24 @@ class HomePage extends HookConsumerWidget {
       return null;
     }, [catalogueLoaded, decided]);
 
+    // HOW TALL THE WALLPAPER IS PAINTED.
+    //
+    // `HomeWallpaper.heightFor` stays the DESIGN height of the artwork
+    // (135dp on a 360x800 phone). The painted band is 1.5x that, so the
+    // featured banner sits on the artwork's lower third instead of below it
+    // — and it is capped by the same maxHeightFraction the design already
+    // documents, so a tall tablet cannot end up with a band that crowds the
+    // shelves out.
+    //
+    // 1.5 was chosen from measurement, not taste: the banner's top edge is
+    // ~175dp and 1.5 x 135 puts the band's bottom at ~222dp, which leaves
+    // 47dp of overlap — 35%, i.e. just over the third the owner asked for.
+    final designBandHeight = HomeWallpaper.heightFor(mediaQuery.size);
+    final bandCap = mediaQuery.size.height * HomeWallpaper.maxHeightFraction;
+    final wantedBandHeight = designBandHeight * 1.5;
+    final paintedBandHeight =
+        wantedBandHeight > bandCap ? bandCap : wantedBandHeight;
+
     // The header rides ON the wallpaper, so over artwork its text and icons are
     // white with a shadow. With no wallpaper the page background is the light
     // themed surface, where white would be invisible — so there it keeps the
@@ -155,9 +173,7 @@ class HomePage extends HookConsumerWidget {
                     // still reads as a band rather than a thin strip when no
                     // shelf has any tracks and the carousel collapses to nothing.
                     constraints: BoxConstraints(
-                      minHeight: wallpaperUrl == null
-                          ? 0
-                          : HomeWallpaper.heightFor(mediaQuery.size),
+                      minHeight: wallpaperUrl == null ? 0 : paintedBandHeight,
                     ),
                     child: Stack(
                       children: [
@@ -167,15 +183,24 @@ class HomePage extends HookConsumerWidget {
                           // carousel as well and made it as tall as the header and
                           // the carousel together (~273dp on a 360x800 phone) —
                           // far more of the screen than the band it is meant to
-                          // be. It is now exactly HomeWallpaper.heightFor tall and
-                          // anchored to the top, so the header row sits on the
-                          // artwork and the carousel sits below it on the page
-                          // surface.
+                          // be. It is now a bounded band anchored to the top, so
+                          // the header row sits on the artwork and the carousel
+                          // sits below it.
+                          //
+                          // It is painted at `paintedBandHeight` rather than the
+                          // bare design height so the featured banner overlaps the
+                          // band's LOWER THIRD, as the owner's design shows: the
+                          // banner top sits at ~175dp and the band now reaches
+                          // ~222dp, i.e. 47dp of overlap on this device (35% of the
+                          // design height). Growing the ARTWORK is deliberate —
+                          // raising the carousel instead would put its transparent
+                          // slide box over the header row and the pager would eat
+                          // taps meant for the header.
                           Positioned(
                             top: 0,
                             left: 0,
                             right: 0,
-                            height: HomeWallpaper.heightFor(mediaQuery.size),
+                            height: paintedBandHeight,
                             child: HomeWallpaper(url: wallpaperUrl),
                           ),
                         Column(
@@ -188,20 +213,25 @@ class HomePage extends HookConsumerWidget {
                                 shadows: headerShadows,
                               ),
                               // The content-language selector, right-aligned ON the
-                              // wallpaper directly under the logo row - the owner's
-                              // reference layout. It is inside this same condition
-                              // as the header row because the wide/desktop layout
-                              // renders no header row at all, and a lone pill up
-                              // there would look stranded.
+                              // wallpaper, tucked just under the search and bell
+                              // icons - the owner's reference layout. It is inside
+                              // this same condition as the header row because the
+                              // wide/desktop layout renders no header row at all,
+                              // and a lone pill up there would look stranded.
                               //
-                              // Negative top padding pulls it up into the band's
-                              // breathing room so it reads as part of the header,
-                              // not as the first item of the page.
-                              const Padding(
-                                padding: EdgeInsets.only(right: 16, top: 2),
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: ContentLanguageChip(),
+                              // RAISED 26dp with a Transform, not by shrinking the
+                              // gap: Transform moves the pill AND its hit box
+                              // together, so it stays tappable, while the layout
+                              // space it occupies is unchanged — nothing below it
+                              // (the carousel or the shelves) shifts by a pixel.
+                              Transform.translate(
+                                offset: const Offset(0, -26),
+                                child: const Padding(
+                                  padding: EdgeInsets.only(right: 16, top: 2),
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: ContentLanguageChip(),
+                                  ),
                                 ),
                               ),
                             ] else if (kIsMacOS)
