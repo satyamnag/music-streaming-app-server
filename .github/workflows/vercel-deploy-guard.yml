@@ -7,12 +7,24 @@ name: Vercel deploy guard
 # every route 404s while production silently keeps the previous deployment.
 # No error, no alert. That cost a full day of server fixes on 2026-11-23.
 #
-# This guard asserts, from outside, that production is serving the current
-# build. It needs no credentials and writes nothing.
+# This guard asserts, from outside, that production is serving the current build.
+# It needs no credentials and writes nothing.
 #
-# The marker used is "superwallSync" in /health/auth: that block ships with the
-# Play-rail work (migration 046). When you add a newer, equally cheap marker,
-# swap the grep - but never remove the check altogether.
+# TWO CHECKS, because one was not enough
+# --------------------------------------
+# 1. `/health/auth` contains a feature marker. The original marker was
+#    "superwallSync" (migration 046 era). It is still valid, but on 2026-12-05 it
+#    was PROVEN insufficient: production answered `/health/auth` with the marker
+#    while serving an `admin.html` from days earlier, so the owner could not find
+#    the per-track wallpaper UI that was already committed. A marker that old only
+#    proves "some build after migration 046", not "the build from this commit".
+# 2. The admin PAGE ITSELF contains a marker that ships with current work
+#    (`track_wallpaper`, the per-track wallpaper feature of migration 060). The
+#    page is public HTML, so this also needs no credentials.
+#
+# Together they cover both halves of the deployed artifact: the server code and
+# the bundled admin.html. When you ship something new, move marker (2) forward -
+# but never remove either check.
 
 on:
   push:
@@ -65,4 +77,34 @@ jobs:
           echo "::error::Then builds ship zero functions (all routes 404) and production keeps the previous deployment."
           echo "::error::Fix: Vercel -> soulfulbhakti-admin -> Settings -> Build & Deployment -> Root Directory = server, then Redeploy."
           echo "::error::Details and the API one-liner: docs/VERCEL-ADMIN.md (section 'Root Directory MUST be server')."
+          exit 1
+
+      - name: Assert the admin page itself is the current build
+        # THE CHECK THAT WOULD HAVE CAUGHT 2026-12-05.
+        #
+        # `/health/auth` answered with its marker while `/` served an admin.html
+        # several commits old (516,061 bytes against 524,294 in the repo), so the
+        # server code looked current and the page did not exist. A page marker
+        # makes that visible, needs no credentials, and fails for exactly the
+        # reason the guard exists: production is not the current build.
+        env:
+          PAGE_URL: https://admin.soulfulbhakti.com/
+          PAGE_MARKER: track_wallpaper
+        run: |
+          set -uo pipefail
+          for attempt in $(seq 1 12); do
+            page="$(curl -sS --max-time 25 "$PAGE_URL" 2>/dev/null || true)"
+            if printf '%s' "$page" | grep -q "$PAGE_MARKER"; then
+              echo "OK (attempt $attempt): the admin page carries '$PAGE_MARKER' (${#page} bytes)."
+              exit 0
+            fi
+            echo "attempt $attempt: the admin page does not carry '$PAGE_MARKER' yet (${#page} bytes served)."
+            sleep 30
+          done
+
+          echo "::error title=Admin page is stale::admin.soulfulbhakti.com serves an admin.html that predates the current commit."
+          echo "::error::The marker '$PAGE_MARKER' (per-track wallpapers, migration 060) is in server/admin.html in this repo but not in the served page."
+          echo "::error::Server code and the bundled page deploy together, so this means the deployment is older than the commit: nothing was deployed for it."
+          echo "::error::Fix: Vercel -> soulfulbhakti-admin -> Deployments -> Redeploy the latest 'main' commit (check the Git integration is still connected)."
+          echo "::error::Verify by hand: curl -s https://admin.soulfulbhakti.com/ | grep -c track_wallpaper   (expect >= 1)"
           exit 1

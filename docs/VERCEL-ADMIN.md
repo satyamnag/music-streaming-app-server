@@ -18,6 +18,40 @@ The Vercel project (`soulfulbhakti-admin`) must have **Root Directory =
   site ran a three-day-old build. "Redeploy" does not help — it rebuilds the
   same old commit with the same wrong root.
 
+## ⚠️ 2026-12-05: the deployed page can lag the deployed code
+
+Proven on this date, with evidence, and the reason the guard now has a second
+check:
+
+| | repo | production |
+|---|---|---|
+| `server/admin.html` | **524,294 bytes** (has per-track wallpapers + track info) | **516,061 bytes** (neither) |
+| `GET /` cache header | — | `X-Vercel-Cache: MISS`, `must-revalidate` — **not** a cache artefact |
+| `GET /api/admin/tracks/:id/wallpapers` (authenticated) | route exists | **404** |
+| `GET /health/auth` | — | 200 **with** `superwallSync` |
+
+So the OLD marker passed while the served page was days old. The lesson: a marker
+that has shipped for weeks proves "some build after that marker", never "this
+commit". The guard therefore ALSO greps the served admin page for a marker that
+ships with current work.
+
+**Detect the page, not just the endpoint:**
+
+```bash
+curl -s https://admin.soulfulbhakti.com/ | grep -c track_wallpaper   # expect >= 1
+```
+
+**Repair:** Vercel → `soulfulbhakti-admin` → Deployments → **Redeploy** the latest
+`main` commit. If no deployment exists for recent commits at all, the project's Git
+integration has disconnected — reconnect it (Settings → Git) rather than pressing
+Redeploy, which would rebuild the same old commit.
+
+**Why this matters beyond the admin page:** the same deployment serves
+`/api/admin/*`, so a stale build means *new admin endpoints 404* even though the
+admin panel itself still works. `server/admin.html` and `server/app.js` always ship
+together; if one is current and the other is not, the deployment is older than the
+commit and nothing was deployed for it.
+
 **Detect** (one request, no credentials):
 
 ```bash
