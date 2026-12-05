@@ -43,8 +43,9 @@ class HomeTrackCard extends HookConsumerWidget {
     // Admin-configured card colors (null = keep the theme defaults). Bind to a
     // local first: Dart cannot type-promote a `final` field.
     final currentTrack = track;
-    final String? configured =
-        currentTrack is SangeetFullTrackObject ? currentTrack.cardBgColor : null;
+    final String? configured = currentTrack is SangeetFullTrackObject
+        ? currentTrack.cardBgColor
+        : null;
     final String? configuredText = currentTrack is SangeetFullTrackObject
         ? currentTrack.cardTextColor
         : null;
@@ -87,12 +88,9 @@ class HomeTrackCard extends HookConsumerWidget {
       cardTextColor: configuredText,
       onTap: gated(onTap)!,
       onPlay: gated(onPlay),
-      // The offline control, offered by every surface that renders this card
-      // (home rails, search results, library rows, "see all" grids). It appears
-      // on locked tracks too: the download re-uses the stream endpoint, so the
-      // existing paid-access audit decides, and a refusal surfaces as a message
-      // rather than a dead button.
-      downloadTrack: track,
+      // No offline control on the cover. Downloading is offered on the
+      // full-screen player only (owner request, 2026-12-05): see the comment in
+      // TrackCard where the control used to sit.
     );
   }
 }

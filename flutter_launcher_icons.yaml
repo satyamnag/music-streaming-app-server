@@ -11,7 +11,12 @@
 # the splash screen and the About page) comes from the same master but is NOT a
 # launcher source any more, so the two cannot drift apart by accident again.
 flutter_launcher_icons:
-  image_path: "assets/branding/app-icon.png"
+  # PADDED source for the LEGACY raster icon / iOS / Windows / macOS.
+  # The generator scales this to FILL the tile and adds no padding of its own,
+  # so an ink-to-the-edge source gets its corners cut by any launcher that
+  # rounds the tile (reported on a Realme, bottom-left corner). 78% of the
+  # canvas, exactly centred.
+  image_path: "assets/branding/app-icon-launcher.png"
 
   android: true
   min_sdk_android: 21 # android min sdk min:16, default 21
@@ -20,10 +25,13 @@ flutter_launcher_icons:
   # the mark on the same canvas it was drawn on. The previous value was #242832,
   # which was chosen for the old dark-slate artwork.
   adaptive_icon_background: "#FFFFFF"
+  # Edge-to-edge ON PURPOSE: the generator wraps these two in `inset 16%`
+  # itself, so padding them here would inset them twice and shrink the mark.
   adaptive_icon_foreground: "assets/branding/app-icon-foreground.png"
   adaptive_icon_monochrome: "assets/branding/app-icon-monochrome.png"
 
   ios: true
+  # iOS applies its own squircle mask, so it needs the same margin.
   image_path_ios: "assets/branding/app-icon-ios.png"
   # flutter_launcher_icons 0.14 renamed this key. The old name is silently
   # ignored, which is why the App Store alpha warning appeared even for an
@@ -37,9 +45,9 @@ flutter_launcher_icons:
 
   windows:
     generate: true
-    image_path: "assets/branding/app-icon.png"
+    image_path: "assets/branding/app-icon-launcher.png"
     icon_size: 48 # min:48, max:256, default: 48
 
   macos:
     generate: true
-    image_path: "assets/branding/app-icon.png"
+    image_path: "assets/branding/app-icon-launcher.png"

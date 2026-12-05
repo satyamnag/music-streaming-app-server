@@ -4,7 +4,6 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/image/universal_image.dart';
 import 'package:sangeet/components/premium/paid_crown_badge.dart';
-import 'package:sangeet/components/downloads/track_download_button.dart';
 import 'package:sangeet/components/track_card/card_border.dart';
 import 'package:sangeet/components/track_card/card_colors.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
@@ -29,8 +28,8 @@ int trackGridCrossAxisCount(BuildContext context) {
 /// Derived from the shared [HomeSectionLayout.cardScale] so the smaller cards
 /// also fit more columns per row, which is what makes the library read as a
 /// large collection.
-const double minCardWidth = HomeSectionLayout.imageSize +
-    (HomeSectionLayout.cardPadding * 2);
+const double minCardWidth =
+    HomeSectionLayout.imageSize + (HomeSectionLayout.cardPadding * 2);
 
 /// Gap between cards inside a row/grid, at scale == 1.
 const double cardGap = 6;
@@ -188,12 +187,6 @@ class TrackCard extends StatelessWidget {
   /// default foreground/muted colors.
   final String? cardTextColor;
 
-  /// When supplied, the card shows the offline download control for this track.
-  ///
-  /// Optional so the card keeps working for callers that hold only a cover and a
-  /// title (album tiles, playlist cards): those render exactly as before.
-  final SangeetTrackObject? downloadTrack;
-
   /// Target diameter of the ALBUM/playlist card's play control at scale == 1.
   /// It is only a ceiling: [_playButtonDiameter] shrinks it to fit the text block
   /// it sits beside, which is what keeps the card exactly as tall as
@@ -227,7 +220,6 @@ class TrackCard extends StatelessWidget {
     this.width,
     this.cardBgColor,
     this.cardTextColor,
-    this.downloadTrack,
   }) : assert(
           titleLines == 1 || titleLines == 2,
           'the track card renders either one title line or the reserved '
@@ -482,34 +474,33 @@ class TrackCard extends StatelessWidget {
     //
     // The room is reserved even when the card has NO control (`play == null`), so
     // cards with and without one stay exactly the same height.
-    final content =
-        play == null && titleLines == 1
-            ? titleBox
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(child: titleBox),
-                  Gap(
-                    (titleLines > 1
-                            ? HomeSectionLayout.trackPlayButtonGap
-                            : playButtonGap) *
-                        scale,
-                  ),
-                  if (play == null)
-                    SizedBox(
-                      height: controlDiameter,
-                      width: controlDiameter,
-                    )
-                  else
-                    _CardPlayButton(
-                      diameter: titleLines > 1
-                          ? controlDiameter
-                          : _playButtonDiameter(context),
-                      title: title,
-                      onPlay: play,
-                    ),
-                ],
-              );
+    final content = play == null && titleLines == 1
+        ? titleBox
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: titleBox),
+              Gap(
+                (titleLines > 1
+                        ? HomeSectionLayout.trackPlayButtonGap
+                        : playButtonGap) *
+                    scale,
+              ),
+              if (play == null)
+                SizedBox(
+                  height: controlDiameter,
+                  width: controlDiameter,
+                )
+              else
+                _CardPlayButton(
+                  diameter: titleLines > 1
+                      ? controlDiameter
+                      : _playButtonDiameter(context),
+                  title: title,
+                  onPlay: play,
+                ),
+            ],
+          );
 
     return Container(
       width: width,
@@ -561,24 +552,21 @@ class TrackCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   UniversalImage(
-                        path: imageUrl,
-                        fit: BoxFit.cover,
-                        coverPixels: CoverRendition.card,
-                      ),
+                    path: imageUrl,
+                    fit: BoxFit.cover,
+                    coverPixels: CoverRendition.card,
+                  ),
                   PaidCrownBadge(paid: locked),
-                  // Offline control, bottom-right so it never collides with the
-                  // paid crown in the top-right. Rendered only when the caller can
-                  // supply the real track object, so every other card is
-                  // visually unchanged.
-                  if (downloadTrack != null)
-                    Positioned(
-                      right: 6 * scale,
-                      bottom: 6 * scale,
-                      child: TrackDownloadButton(
-                        track: downloadTrack!,
-                        size: 26 * scale,
-                      ),
-                    ),
+                  // NO download control on a cover any more (owner request,
+                  // 2026-12-05). The offline control lives on the FULL-SCREEN
+                  // PLAYER only, where the listener is looking at the one track
+                  // they chose to keep. On a card it competed with the artwork,
+                  // sat under the paid crown in a 110dp grid tile, and invited a
+                  // download for a track that had merely scrolled past.
+                  //
+                  // `TrackDownloadButton` itself is unchanged and still used by
+                  // the player's action row (lib/modules/player/player_actions.dart),
+                  // so offline listening is untouched - only its placement.
                 ],
               ),
             ),
