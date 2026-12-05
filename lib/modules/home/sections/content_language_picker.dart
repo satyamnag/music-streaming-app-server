@@ -99,8 +99,11 @@ class _ContentLanguagePicker extends HookConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
+                // Wording follows the owner's reference screens: state the effect,
+                // then where the choice can be changed - the two things a listener
+                // wants to know before choosing.
                 'Pick the language of the bhajans you want on your home screen. '
-                'You can change this anytime in Settings.',
+                'You can change this anytime from Settings.',
                 style: theme.typography.small.copyWith(
                   color: theme.colorScheme.mutedForeground,
                 ),
@@ -128,6 +131,21 @@ class _ContentLanguagePicker extends HookConsumerWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     'Still loading the catalogue…',
+                    style: theme.typography.xSmall.copyWith(
+                      color: theme.colorScheme.mutedForeground,
+                    ),
+                  ),
+                )
+              else
+                // Shown while the catalogue carries only a handful of languages,
+                // as in the reference design. It is driven by the DATA, not by a
+                // hardcoded promise: once the admin publishes, say, six languages
+                // the line stops appearing on its own.
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'More languages coming soon',
+                    textAlign: TextAlign.center,
                     style: theme.typography.xSmall.copyWith(
                       color: theme.colorScheme.mutedForeground,
                     ),

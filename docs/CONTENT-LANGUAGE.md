@@ -21,10 +21,24 @@ Chosen over "show every language inline with a switcher" because:
 2. **Home** then shows that language's tracks only: newest arrivals, top trending,
    albums, the "<Language> Songs" shelves and the specials carousels all follow,
    because they are all built from one filtered list.
-3. **Settings → Content → "Show bhajans in"** shows the current choice and reopens
+3. **A selector chip on the home wallpaper** (top right, under the logo row) shows
+   the current choice — `All`, or the language's own script such as `తెలుగు` — and
+   opens the same dialog. This is the always-available entry point: it answers
+   "why am I seeing only these bhajans?" without a trip to Settings, and it sits on
+   its own line so the 72dp wordmark, search and the bell keep their room on a
+   360dp phone.
+4. **Settings → Content → "Show bhajans in"** shows the current choice and reopens
    the same dialog. This is deliberately a SEPARATE section from *Language &
    Country*, which sets the app's own UI language — a listener may read English
    menus and want only Telugu bhajans.
+
+All three open ONE dialog, so the options and the storage rule cannot drift apart.
+
+### The new-user path
+A fresh install (and therefore a new sign-up) has no `contentLanguageDecided` flag,
+so the dialog appears the first time the home screen has a loaded catalogue — the
+first screen a new listener can actually act on. It is never shown again after a
+choice, and answering "All languages" counts as a choice.
 
 ## Rules that keep it safe
 

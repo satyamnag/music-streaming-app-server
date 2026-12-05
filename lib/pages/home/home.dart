@@ -13,6 +13,7 @@ import 'package:sangeet/components/notifications/notification_bell.dart';
 import 'package:sangeet/models/database/database.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/home/sections/albums.dart';
+import 'package:sangeet/modules/home/sections/content_language_chip.dart';
 import 'package:sangeet/modules/home/sections/content_language_picker.dart';
 import 'package:sangeet/modules/home/sections/language_songs.dart';
 import 'package:sangeet/modules/home/sections/playlists.dart';
@@ -181,12 +182,29 @@ class HomePage extends HookConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (mediaQuery.smAndDown ||
-                                layoutMode == LayoutMode.compact)
+                                layoutMode == LayoutMode.compact) ...[
                               _HomeHeaderRow(
                                 color: headerColor,
                                 shadows: headerShadows,
-                              )
-                            else if (kIsMacOS)
+                              ),
+                              // The content-language selector, right-aligned ON the
+                              // wallpaper directly under the logo row - the owner's
+                              // reference layout. It is inside this same condition
+                              // as the header row because the wide/desktop layout
+                              // renders no header row at all, and a lone pill up
+                              // there would look stranded.
+                              //
+                              // Negative top padding pulls it up into the band's
+                              // breathing room so it reads as part of the header,
+                              // not as the first item of the page.
+                              const Padding(
+                                padding: EdgeInsets.only(right: 16, top: 2),
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: ContentLanguageChip(),
+                                ),
+                              ),
+                            ] else if (kIsMacOS)
                               const Gap(10),
                             // The carousel paints no background of its own, so
                             // whatever is behind it shows through: now the page
