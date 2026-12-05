@@ -61,9 +61,14 @@ jobs:
           MARKER: superwallSync
         run: |
           set -uo pipefail
+          # grep a FILE, never a pipe: `printf | grep -q` fails under pipefail when
+          # grep exits on its first match and printf is still writing (EPIPE 141).
+          # A big page does not fit the 64 KB pipe buffer, so that pattern reported
+          # a missing marker on a page that had it. See the page step below.
           for attempt in $(seq 1 12); do
             body="$(curl -sS --max-time 20 "$HEALTH_URL" 2>/dev/null || true)"
-            if printf '%s' "$body" | grep -q "\"$MARKER\""; then
+            printf '%s' "$body" > /tmp/health.json
+            if grep -q "\"$MARKER\"" /tmp/health.json; then
               echo "OK (attempt $attempt): $body"
               exit 0
             fi
@@ -92,13 +97,21 @@ jobs:
           PAGE_MARKER: track_wallpaper
         run: |
           set -uo pipefail
+          # THE 2026-12-05 BUG, kept as a warning: this used
+          #   printf '%s' "$page" | grep -q "$PAGE_MARKER"
+          # which under `set -o pipefail` fails whenever grep exits on its first
+          # match while printf still has >64 KB queued: printf dies with EPIPE
+          # (141), the pipeline returns non-zero, and the step reports "no marker"
+          # for a page that carries it. It cost a red build on a page that was
+          # already correct. Grep a file - no pipe, no EPIPE.
           for attempt in $(seq 1 12); do
-            page="$(curl -sS --max-time 25 "$PAGE_URL" 2>/dev/null || true)"
-            if printf '%s' "$page" | grep -q "$PAGE_MARKER"; then
-              echo "OK (attempt $attempt): the admin page carries '$PAGE_MARKER' (${#page} bytes)."
+            curl -sS --max-time 25 "$PAGE_URL" -o /tmp/admin.html 2>/dev/null || true
+            bytes="$(wc -c < /tmp/admin.html 2>/dev/null || echo 0)"
+            if grep -q "$PAGE_MARKER" /tmp/admin.html 2>/dev/null; then
+              echo "OK (attempt $attempt): the admin page carries '$PAGE_MARKER' ($bytes bytes)."
               exit 0
             fi
-            echo "attempt $attempt: the admin page does not carry '$PAGE_MARKER' yet (${#page} bytes served)."
+            echo "attempt $attempt: the admin page does not carry '$PAGE_MARKER' yet ($bytes bytes served)."
             sleep 30
           done
 

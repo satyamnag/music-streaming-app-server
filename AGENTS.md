@@ -486,11 +486,13 @@ Consequences to keep in mind:
 * `.github/workflows/vercel-deploy-guard.yml` asserts BOTH the `/health/auth` marker
   and a marker in the served admin page (`track_wallpaper`), because the endpoint
   marker alone passed while the page was stale.
-* **Repository secrets and variables do not travel between repos.** The Android
-  release workflow now lives in satyamnag's repo, so `KEYSTORE`,
-  `KEY_PROPERTIES`, `DOTENV_RELEASE`, `AWS_ACCESS_KEY_ID`,
-  `AWS_SECRET_ACCESS_KEY` and the `API_BASE_URL` variable/secret must be created
-  there before a release build can run. Dispatch it against that repo:
+* **Repository secrets and variables do not travel between repos.** They were
+  checked on 2026-12-05 and satyamnag/music-streaming-app-server ALREADY carries
+  the full set - `KEYSTORE`, `KEY_PROPERTIES`, `DOTENV_RELEASE`,
+  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `API_BASE_URL`,
+  `POSTHOG_VERIFY_KEY`, `SUPABASE_SERVICE_ROLE_KEY` - so a release build works
+  there today. Keep the two repos' secrets in step whenever one is added, and
+  dispatch against satyamnag:
   `gh workflow run android-release.yml --repo satyamnag/music-streaming-app-server --ref main -f channel=stable -f format=apk -f flavor=stable`
 
 # RELEASE BUILDS — NON-NEGOTIABLE (owner instruction, 2026-12-05)
