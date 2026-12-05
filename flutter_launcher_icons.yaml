@@ -1,29 +1,45 @@
-# flutter pub run flutter_launcher_icons
+# Regenerate with:  dart run flutter_launcher_icons
+#
+# Sources (owner-supplied masters, 512x512, delivered on a WHITE canvas):
+#   assets/branding/app-icon.png              the mark, white removed -> launcher art
+#   assets/branding/app-icon-foreground.png   the mark inside the adaptive safe zone
+#   assets/branding/app-icon-monochrome.png   white silhouette for Android 13 themed icons
+#   assets/branding/app-icon-ios.png          the mark flattened on white (iOS forbids alpha)
+#
+# 2026-12-05: the owner replaced the brand. Every generated icon is derived from
+# the new mark, and `assets/branding/sangeet-logo.png` (the in-app lockup used by
+# the splash screen and the About page) comes from the same master but is NOT a
+# launcher source any more, so the two cannot drift apart by accident again.
 flutter_launcher_icons:
-  image_path: "assets/branding/sangeet-logo.png"
+  image_path: "assets/branding/app-icon.png"
 
   android: true
-  # image_path_android: "assets/branding/icon/icon.png"
   min_sdk_android: 21 # android min sdk min:16, default 21
-  adaptive_icon_background: "#242832"
-  adaptive_icon_foreground: "assets/branding/sangeet-logo-foreground.png"
-  # adaptive_icon_monochrome: "assets/branding/icon/monochrome.png"
+  # The supplied art is the mark on WHITE, so a white adaptive background is the
+  # faithful rendition: every mask shape (circle, squircle, teardrop) then shows
+  # the mark on the same canvas it was drawn on. The previous value was #242832,
+  # which was chosen for the old dark-slate artwork.
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/branding/app-icon-foreground.png"
+  adaptive_icon_monochrome: "assets/branding/app-icon-monochrome.png"
 
   ios: true
-  # image_path_ios: "assets/branding/icon/icon.png"
-  remove_alpha_channel_ios: true
-  # image_path_ios_dark_transparent: "assets/branding/icon/icon_dark.png"
-  # image_path_ios_tinted_grayscale: "assets/branding/icon/icon_tinted.png"
-  # desaturate_tinted_to_grayscale_ios: true
+  image_path_ios: "assets/branding/app-icon-ios.png"
+  # flutter_launcher_icons 0.14 renamed this key. The old name is silently
+  # ignored, which is why the App Store alpha warning appeared even for an
+  # image that has no alpha channel. iOS also refuses an icon with alpha, so
+  # the flatten colour is stated explicitly instead of relying on the default.
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"
 
   web:
     generate: false
 
   windows:
     generate: true
-    image_path: "assets/branding/sangeet-logo.png"
+    image_path: "assets/branding/app-icon.png"
     icon_size: 48 # min:48, max:256, default: 48
 
   macos:
     generate: true
-    image_path: "assets/branding/sangeet-logo-macos.png"
+    image_path: "assets/branding/app-icon.png"

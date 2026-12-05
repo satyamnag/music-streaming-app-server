@@ -1,6 +1,5 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
-import 'package:sangeet/collections/assets.gen.dart';
 import 'package:sangeet/components/branding/brand_wordmark.dart';
 
 /// Splash screen shown while the app initializes (plugins + local server
@@ -104,13 +103,23 @@ class SplashScreen extends HookWidget {
     );
   }
 
+  /// The splash shows the MARK, not the full lockup.
+  ///
+  /// It used to draw `sangeetLogoPng` through a `ClipOval`. That was right for the
+  /// previous artwork, which was a round emblem, but the current master is a
+  /// lockup (monogram + flame + the "Soulful Bhakti / Songs" wordmark) and a
+  /// circular clip cuts the wordmark off. The mark is the correct thing in this
+  /// circle anyway: the splash already draws the wordmark itself, as text, right
+  /// below (see `BrandWordmark` in this file), so showing it twice would compete.
+  ///
+  /// `assets/branding/app-icon.png` is the owner-supplied icon master with its
+  /// white canvas removed, i.e. exactly the mark.
   Widget _buildLogo(ColorScheme scheme) {
-    return ClipOval(
-      child: Assets.branding.sangeetLogoPng.image(
-        height: 120,
-        width: 120,
-        fit: BoxFit.cover,
-      ),
+    return Image.asset(
+      'assets/branding/app-icon.png',
+      height: 120,
+      width: 120,
+      fit: BoxFit.contain,
     );
   }
 }

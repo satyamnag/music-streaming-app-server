@@ -460,6 +460,29 @@ NO COMPLETION WITHOUT VALIDATION.
 
 ------------------------------------------------------------------------
 
+# RELEASE BUILDS — NON-NEGOTIABLE (owner instruction, 2026-12-05)
+
+**EVERY release build is produced by GitHub Actions. Never build a release APK or
+AAB locally, and never hand one to the owner.**
+
+The workflow is `.github/workflows/android-release.yml`, triggered with
+`workflow_dispatch` (`gh workflow run android-release.yml --repo
+FAMERELAY/SB-Android-App --ref main -f channel=stable -f format=apk -f
+flavor=stable`). It builds on a clean Ubuntu runner with the Play upload key,
+regenerates `.env` and all codegen from source, and refuses to ship without
+`API_BASE_URL`. A local build cannot reproduce those conditions: this machine has
+no JDK on PATH, its path contains `&` which breaks Flutter's Gradle invocation, and
+its local `android/key.properties` points at the *debug* keystore — so a local
+"release" would carry the wrong signature and could never update an installed
+build.
+
+Install the artifact with `adb install -r` (same upload key, so it updates in
+place and keeps the session). Never uninstall first unless the owner asks.
+
+Why it matters: release builds are the only artifacts that can reach Play, and a
+build from an unverified environment is indistinguishable from a correct one until
+it is on a device.
+
 # CREDENTIAL SOURCING — NON-NEGOTIABLE
 
 - Every credential is sourced from **AWS Secrets Manager**, region `ap-south-1`,

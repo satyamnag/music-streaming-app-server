@@ -297,6 +297,9 @@ flutter:
     - assets/images/
     - assets/images/logos/
     - assets/branding/sangeet-logo.png
+    # The mark on its own (owner-supplied icon master, white canvas removed), used
+    # by the splash screen: the splash already draws the wordmark as text below it.
+    - assets/branding/app-icon.png
     - assets/branding/sangeet-logo-light.png
     - assets/branding/sangeet-logo.ico
     - assets/branding/sangeet-wide-capsule-small.png

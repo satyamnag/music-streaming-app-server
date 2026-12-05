@@ -26,6 +26,7 @@ Grouped by the question you are asking. Files live in `docs/` unless marked.
 | Lyrics: automatic alignment pipeline (admin/server) | `LYRICS-AUTOSYNC-PIPELINE.md`, `LYRICS-SYNC-STUDIO.md` | current (admin-side) |
 | Lyrics: certification + remaining work | `SYNC-LYRICS-CERTIFICATION.md`, `SYNC-LYRICS-REMAINING-WORK.md` | current |
 | Catalogue caching (in-app server) | `CATALOGUE-CACHING.md` | current |
+| Brand assets: logo, icon, launcher/splash/notification/web derivatives | `BRAND-ASSETS.md` | new (2026-12-05 brand replacement) |
 
 ### Data, privacy, policy
 
@@ -42,6 +43,7 @@ Grouped by the question you are asking. Files live in `docs/` unless marked.
 | Topic | File | State |
 |---|---|---|
 | Release signing (upload key, key.properties) | `RELEASE-SIGNING.md` | current |
+| **How releases are built** | always GitHub Actions (`android-release.yml`) — see `AGENTS.md` → RELEASE BUILDS | standing rule, 2026-12-05 |
 | Environments / flavours | `ENVIRONMENTS.md`, `TWO-ENVIRONMENT-PLAN.md` | current |
 | Credentials: AWS Secrets Manager inventory | `SECRETS-AWS.md` | current |
 | CI: Appcircle distribution | `CICD-APPCIRCLE.md` | current |
@@ -97,6 +99,7 @@ code comments and/or the round-3 record:
    visible at all.
 4. **Wallpaper** (`home_wallpaper.dart`, `app_settings.home_wallpaper_url`) —
    comments only, plus `FEATURED-PLAYLIST-BANNER.md`'s neighbouring concerns.
+   (Brand artwork is no longer a gap: see `BRAND-ASSETS.md`.)
 5. **Full-screen player layout/geometry** (`player_ui_metrics.dart`,
    `PlayerGlyph`, `home_section_layout.dart`'s card arithmetic) — dense code
    comments, no page.

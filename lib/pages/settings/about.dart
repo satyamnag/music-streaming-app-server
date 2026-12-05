@@ -1,4 +1,4 @@
-﻿import 'package:shadcn_flutter/shadcn_flutter.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:sangeet/collections/assets.gen.dart';
@@ -42,12 +42,17 @@ class AboutSangeetPage extends HookConsumerWidget {
               children: [
                 const SizedBox(height: 24),
                 Center(
-                  child: ClipOval(
-                    child: Assets.branding.sangeetLogoPng.image(
-                      height: 200,
-                      width: 200,
-                      fit: BoxFit.cover,
-                    ),
+                  // The full lockup, UNCLIPPED.
+                  //
+                  // This was a `ClipOval`, which suited the previous round emblem
+                  // but crops the wordmark of the current master (monogram + flame
+                  // + "Soulful Bhakti / Songs") at all four corners. The asset now
+                  // carries a transparent canvas, so it sits directly on the page
+                  // surface and needs no clip at all.
+                  child: Assets.branding.sangeetLogoPng.image(
+                    height: 200,
+                    width: 200,
+                    fit: BoxFit.contain,
                   ),
                 ),
                 const SizedBox(height: 8),
