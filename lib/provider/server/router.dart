@@ -30,6 +30,9 @@ final serverRouterProvider = Provider((ref) {
   // The facts behind the (i) dialog (title, duration, released, YouTube,
   // channel, writer, composer) for one track.
   router.get("/supabase/track-info/<id>", supabaseRoutes.getTrackInfo);
+  // Admin-uploaded phone wallpapers for one track (on demand).
+  router.get(
+      "/supabase/track-wallpapers/<id>", supabaseRoutes.getTrackWallpapers);
   router.get("/supabase/search", supabaseRoutes.search);
   router.get("/supabase/admin-albums", supabaseRoutes.getAdminAlbums);
   router.get("/supabase/specials", supabaseRoutes.getSpecials);

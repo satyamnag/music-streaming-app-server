@@ -12,6 +12,7 @@ import 'package:sangeet/modules/player/player_circle_shell.dart';
 import 'package:sangeet/modules/player/player_queue.dart';
 import 'package:sangeet/modules/player/player_ui_metrics.dart';
 import 'package:sangeet/modules/player/ringtone_action_button.dart';
+import 'package:sangeet/modules/player/wallpaper_action_button.dart';
 import 'package:sangeet/components/adaptive/adaptive_pop_sheet_list.dart';
 import 'package:sangeet/components/heart_button/local_heart_button.dart';
 import 'package:sangeet/extensions/context.dart';
@@ -124,6 +125,9 @@ class PlayerActions extends HookConsumerWidget {
         // Renders nothing unless the platform can set ringtones and the track
         // actually has a ringtone file.
         const RingtoneActionButton(),
+        // Renders nothing unless an admin uploaded wallpapers for this track, so
+        // the row is unchanged for the whole current catalogue.
+        const WallpaperActionButton(),
         if (playlist.activeTrack != null)
           Tooltip(
             tooltip: TooltipContainer(

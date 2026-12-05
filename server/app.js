@@ -3442,6 +3442,32 @@ const DEITY_BANNER_HEIGHT = 540
 // NOT enforced at this layer: a client that skips the trim (an older admin page,
 // a direct API call) must still be able to upload the artwork people actually
 // have, and BoxFit.cover crops it acceptably. The range is the tolerance.
+// ------------------------------------------------------------------
+// PER-TRACK PHONE WALLPAPERS (migration 060)
+//
+// WHAT THE PLATFORM SAYS (android/app/WallpaperManager.java, SDK 36 sources):
+//   * getDesiredMinimumWidth() - "Callers of setBitmap(...) should check this value
+//     beforehand to make sure the supplied wallpaper respects the desired minimum
+//     width. If the returned value is <= 0, the caller should use the width of the
+//     default display instead."
+//   * setBitmap(fullImage, visibleCropHint, allowBackup, which) with a null crop
+//     hint - "the full image should be displayed if possible given the image's and
+//     device's aspect ratios".
+//   * The whole API requires android.permission.SET_WALLPAPER (normal, install
+//     time - no runtime prompt).
+//
+// The shape rule below is therefore a SOURCE rule, not a rendering rule: the device
+// scales/crops to its own screen, and a portrait master at least 1080px wide always
+// has the pixels a 1080p phone needs. Square or landscape files are rejected because
+// the launcher would crop them to a portrait strip.
+const TRACK_WALLPAPER_MIN_RATIO = 0.42   // 9:21 - a tall modern phone
+const TRACK_WALLPAPER_MAX_RATIO = 0.58   // 9:16 - a 16:9 screen, plus 2% slack
+const TRACK_WALLPAPER_LABEL = 'portrait, 9:21 to 9:16 (0.42:1 to 0.58:1)'
+const TRACK_WALLPAPER_WIDTH = 1440       // recommended master
+const TRACK_WALLPAPER_HEIGHT = 3200
+const TRACK_WALLPAPER_MIN_WIDTH = 1080   // below this Android upscales the artwork
+const TRACK_WALLPAPER_MAX_WIDTH = 2160
+
 const WALLPAPER_MIN_RATIO = 1.3
 const WALLPAPER_MAX_RATIO = 3.2
 const WALLPAPER_LABEL = 'landscape, 1.3:1 to 3.2:1, stored at 8:3'
@@ -3884,6 +3910,131 @@ app.put('/api/admin/tracks/:id', requireAdmin, async (req, res, next) => {
     if (albumIds !== null) { try { await setTrackAlbums(supabase, req.params.id, albumIds) } catch (_) {} }
     await cleanupReplacedR2Files(existing, updates)
     res.json(data)
+  } catch (err) { next(err) }
+})
+
+// ----- Per-track phone wallpapers (migration 060) -----
+//
+// One row per uploaded image, any number per track. The admin panel uploads each
+// file through /api/admin/upload (kind=track_wallpaper, which enforces WebP +
+// portrait + >=1080px) and then POSTs the resulting storage path here.
+//
+// Every route tolerates the table being absent (migration not applied yet) by
+// answering 503 with a message naming the migration, instead of a raw PostgREST
+// error - the same shape as the mini-player colour hint.
+
+const TRACK_WALLPAPER_MIGRATION_HINT =
+  'The track_wallpapers table does not exist yet: run server/migrations/060_track_wallpapers.sql in Supabase once.'
+
+function isMissingWallpaperTable(error) {
+  const message = String((error && error.message) || '')
+  return message.includes('track_wallpapers') || (error && error.code === '42P01')
+}
+
+/** Best-effort removal of a wallpaper object after its row is deleted.
+ *
+ *  Mirrors deleteR2AudioFile's safety rule: only keys matching OUR upload naming
+ *  (images/<epochms>-<name>.<ext>) are ever deleted, so a hand-typed or malformed
+ *  storage_path cannot remove unrelated bucket content. A failure is logged and
+ *  swallowed - the row is already gone, and an orphaned object is the least
+ *  harmful outcome.
+ */
+async function deleteR2ImageFile(key) {
+  if (!r2Enabled || typeof key !== 'string' || !key.trim()) return
+  const cleanKey = key.trim()
+  if (!/^images\/[0-9]+-.+\.(webp|png|jpg|jpeg)$/i.test(cleanKey)) {
+    console.warn('[admin] refusing to delete a non-wallpaper-looking key:', cleanKey)
+    return
+  }
+  try {
+    await r2.send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: cleanKey }))
+  } catch (err) {
+    console.warn(`[admin] failed to delete R2 object ${cleanKey}: ${err.message}`)
+  }
+}
+
+app.get('/api/admin/tracks/:id/wallpapers', requireAdmin, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase
+      .from('track_wallpapers')
+      .select('id, storage_path, width, height, sort_order, created_at')
+      .eq('track_id', req.params.id)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true })
+    if (error) {
+      if (isMissingWallpaperTable(error)) return res.status(503).json({ error: TRACK_WALLPAPER_MIGRATION_HINT })
+      return res.status(500).json({ error: error.message })
+    }
+    res.json({
+      items: (data || []).map((row) => ({
+        id: row.id,
+        url: r2Enabled ? r2PublicUrl(row.storage_path) : row.storage_path,
+        storage_path: row.storage_path,
+        width: row.width,
+        height: row.height,
+        sort_order: row.sort_order,
+      })),
+    })
+  } catch (err) { next(err) }
+})
+
+app.post('/api/admin/tracks/:id/wallpapers', requireAdmin, async (req, res, next) => {
+  try {
+    const storage_path = String(req.body?.storage_path || '').trim()
+    if (!storage_path) return res.status(400).json({ error: 'storage_path is required' })
+    const width = Number(req.body?.width) || 0
+    const height = Number(req.body?.height) || 0
+    // Append, so an upload always lands after what is already there and the admin
+    // never has to think about ordering.
+    let nextOrder = 0
+    const { data: existing } = await supabase
+      .from('track_wallpapers')
+      .select('sort_order')
+      .eq('track_id', req.params.id)
+      .order('sort_order', { ascending: false })
+      .limit(1)
+    if (existing && existing[0]) nextOrder = (Number(existing[0].sort_order) || 0) + 1
+
+    const { data, error } = await supabase
+      .from('track_wallpapers')
+      .insert({ track_id: req.params.id, storage_path, width, height, sort_order: nextOrder })
+      .select()
+      .single()
+    if (error) {
+      if (isMissingWallpaperTable(error)) return res.status(503).json({ error: TRACK_WALLPAPER_MIGRATION_HINT })
+      return res.status(500).json({ error: error.message })
+    }
+    res.status(201).json({
+      id: data.id,
+      url: r2Enabled ? r2PublicUrl(data.storage_path) : data.storage_path,
+      storage_path: data.storage_path,
+      width: data.width,
+      height: data.height,
+      sort_order: data.sort_order,
+    })
+  } catch (err) { next(err) }
+})
+
+app.delete('/api/admin/tracks/:id/wallpapers/:wallpaperId', requireAdmin, async (req, res, next) => {
+  try {
+    const { data: row, error: readError } = await supabase
+      .from('track_wallpapers')
+      .select('storage_path')
+      .eq('id', req.params.wallpaperId)
+      .eq('track_id', req.params.id)
+      .single()
+    if (readError) {
+      if (isMissingWallpaperTable(readError)) return res.status(503).json({ error: TRACK_WALLPAPER_MIGRATION_HINT })
+      return res.status(404).json({ error: 'wallpaper not found' })
+    }
+    const { error } = await supabase
+      .from('track_wallpapers')
+      .delete()
+      .eq('id', req.params.wallpaperId)
+      .eq('track_id', req.params.id)
+    if (error) return res.status(500).json({ error: error.message })
+    if (r2Enabled && row && row.storage_path) await deleteR2ImageFile(row.storage_path)
+    res.json({ ok: true })
   } catch (err) { next(err) }
 })
 
@@ -5586,6 +5737,33 @@ app.post('/api/admin/upload', requireAdmin, upload.single('file'), async (req, r
       }
     }
 
+    // Per-track phone wallpaper (migration 060). STRICTLY WebP, STRICTLY portrait
+    // inside 9:21..9:16, at least 1080px wide - all read from the file header, so a
+    // direct API call cannot bypass what the admin panel asks for.
+    if (req.body && req.body.kind === 'track_wallpaper') {
+      if (ext !== 'webp') {
+        return res.status(400).json({ error: 'Wallpaper must be a WebP file' })
+      }
+      const size = readWebpSize(req.file.buffer)
+      if (!size) {
+        return res.status(400).json({ error: 'Could not read that WebP image (is the file complete?)' })
+      }
+      if (!matchesAspectRatioRange(size, TRACK_WALLPAPER_MIN_RATIO, TRACK_WALLPAPER_MAX_RATIO)) {
+        return res.status(400).json({
+          error: `Wallpaper must be ${TRACK_WALLPAPER_LABEL} `
+            + `(got ${size.width}x${size.height}). `
+            + `Recommended ${TRACK_WALLPAPER_WIDTH}x${TRACK_WALLPAPER_HEIGHT}.`,
+        })
+      }
+      if (size.width < TRACK_WALLPAPER_MIN_WIDTH || size.width > TRACK_WALLPAPER_MAX_WIDTH) {
+        return res.status(400).json({
+          error: `Wallpaper width must be between ${TRACK_WALLPAPER_MIN_WIDTH} and `
+            + `${TRACK_WALLPAPER_MAX_WIDTH}px (got ${size.width}px). `
+            + `Recommended ${TRACK_WALLPAPER_WIDTH}x${TRACK_WALLPAPER_HEIGHT}.`,
+        })
+      }
+    }
+
     const fileName = `${Date.now()}-${req.file.originalname}`
     const contentType = isImage
       ? (ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg')
@@ -5615,7 +5793,17 @@ app.post('/api/admin/upload', requireAdmin, upload.single('file'), async (req, r
       // Ask for the 512 rendition the app's cards request, so a freshly uploaded
       // cover is not missing from every small surface until the next sweep.
       queueCoverVariant(fileName)
-      return res.json({ thumbnail_url: r2PublicUrl(imageKey) })
+      // `storage_path` is the KEY, and it is additive: the cover flow keeps reading
+      // `thumbnail_url`, while the wallpaper flow needs the key because its table
+      // stores the key and the app builds the URL from the R2 base itself (the same
+      // convention as audio and ringtone paths). `width`/`height` are reported for
+      // the wallpaper kind so the admin never has to type them.
+      const payload = { thumbnail_url: r2PublicUrl(imageKey), storage_path: imageKey }
+      if (req.body && req.body.kind === 'track_wallpaper') {
+        const size = readWebpSize(req.file.buffer)
+        if (size) { payload.width = size.width; payload.height = size.height }
+      }
+      return res.json(payload)
     }
     const bucket = 'thumbnails'
     const { data, error } = await supabase.storage.from(bucket).upload(fileName, req.file.buffer, {
@@ -5626,7 +5814,12 @@ app.post('/api/admin/upload', requireAdmin, upload.single('file'), async (req, r
     if (error) return res.status(500).json({ error: error.message })
     const { data: { publicUrl } } = supabase.storage.from(bucket).getPublicUrl(fileName)
     queueCoverVariant(fileName)
-    res.json({ thumbnail_url: publicUrl })
+    const payload = { thumbnail_url: publicUrl, storage_path: fileName }
+    if (req.body && req.body.kind === 'track_wallpaper') {
+      const size = readWebpSize(req.file.buffer)
+      if (size) { payload.width = size.width; payload.height = size.height }
+    }
+    res.json(payload)
   } catch (err) { next(err) }
 })
 

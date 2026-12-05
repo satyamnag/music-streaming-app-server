@@ -1,0 +1,207 @@
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:shadcn_flutter/shadcn_flutter.dart';
+
+import 'package:sangeet/collections/spotube_icons.dart';
+import 'package:sangeet/components/image/universal_image.dart';
+import 'package:sangeet/modules/player/player_circle_shell.dart';
+import 'package:sangeet/modules/player/player_ui_metrics.dart';
+import 'package:sangeet/provider/audio_player/audio_player.dart';
+import 'package:sangeet/provider/wallpaper/track_wallpapers.dart';
+import 'package:sangeet/services/wallpaper/wallpaper_service.dart';
+
+/// "Set as wallpaper" for the playing track — the ONLY entry point to the
+/// per-track wallpapers.
+///
+/// ## Why the player and not a card
+/// The listener is already looking at that artwork full screen when the idea
+/// occurs, and every other per-track action (download, like, add to playlist,
+/// sleep timer, ringtone) already lives in this row, so it inherits the same glyph
+/// size, the same disc and the same behaviour everywhere. A 110dp card is the wrong
+/// surface for a second competing control — the same reason the download control
+/// was removed from covers.
+///
+/// ## It renders NOTHING until the track actually has wallpapers
+/// The list is fetched for the active track; an empty answer (no wallpapers yet, or
+/// migration 060 not applied) returns `SizedBox.shrink()`, so the row looks exactly
+/// as it did before this feature existed. That is what makes it safe to ship before
+/// any artwork is uploaded.
+///
+/// The copy is literal English for the same reason the (i)-dialog's "Writer" and
+/// "Plays" rows are: the generated localizations carry no wallpaper keys, and
+/// adding them would regenerate ~30 translated classes for six strings.
+class WallpaperActionButton extends HookConsumerWidget {
+  const WallpaperActionButton({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    final service = WallpaperService.instance;
+    final track = ref.watch(audioPlayerProvider.select((s) => s.activeTrack));
+    final trackId = track?.id;
+
+    if (!service.isSupported || trackId == null) {
+      return const SizedBox.shrink();
+    }
+
+    final wallpapers =
+        ref.watch(trackWallpapersProvider(trackId)).asData?.value;
+    if (wallpapers == null || wallpapers.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Tooltip(
+      tooltip: const TooltipContainer(child: Text('Set as wallpaper')).call,
+      child: PlayerCircleShell(
+        child: IconButton.ghost(
+          icon: const PlayerGlyph(SangeetIcons.wallpaper),
+          onPressed: () => showTrackWallpaperSheet(
+            context: context,
+            wallpapers: wallpapers,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens the wallpaper sheet for [wallpapers] and lets the listener pick one.
+Future<void> showTrackWallpaperSheet({
+  required BuildContext context,
+  required List<TrackWallpaper> wallpapers,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => _WallpaperSheet(wallpapers: wallpapers),
+  );
+}
+
+class _WallpaperSheet extends StatelessWidget {
+  final List<TrackWallpaper> wallpapers;
+
+  const _WallpaperSheet({required this.wallpapers});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final size = MediaQuery.sizeOf(context);
+
+    return AlertDialog(
+      surfaceBlur: 0,
+      surfaceOpacity: 1,
+      title: Row(
+        spacing: 8,
+        children: [
+          const Icon(SangeetIcons.wallpaper),
+          Expanded(
+            child: Text(
+              'Wallpapers',
+              style: theme.typography.h4,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: size.width,
+        // Two columns of portrait thumbnails: the shape the wallpaper will have on
+        // the phone, so the listener picks by eye rather than by filename.
+        child: SizedBox(
+          height: (size.height * 0.5).clamp(200.0, 460.0),
+          child: GridView.builder(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 0.55,
+            ),
+            itemCount: wallpapers.length,
+            itemBuilder: (context, index) {
+              final wallpaper = wallpapers[index];
+              return GestureDetector(
+                onTap: () => _chooseTarget(context, wallpaper),
+                child: ClipRRect(
+                  borderRadius: theme.borderRadiusLg,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      UniversalImage(path: wallpaper.url, fit: BoxFit.cover),
+                      // A scrim + label keeps the tap affordance visible over any
+                      // artwork without dimming the image itself.
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          color: Colors.black.withValues(alpha: 0.45),
+                          child: Text(
+                            'Set as wallpaper',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.xSmall.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Home / Lock / Both. The platform keeps the two wallpapers separately
+  /// (`FLAG_SYSTEM` / `FLAG_LOCK`), so the choice is real rather than cosmetic.
+  Future<void> _chooseTarget(
+    BuildContext context,
+    TrackWallpaper wallpaper,
+  ) async {
+    final target = await showDialog<WallpaperTarget>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Set as wallpaper'),
+        content: const Text('Where should this wallpaper go?'),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(WallpaperTarget.home),
+            child: const Text('Home screen'),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(WallpaperTarget.lock),
+            child: const Text('Lock screen'),
+          ),
+          Button.primary(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(WallpaperTarget.both),
+            child: const Text('Both'),
+          ),
+        ],
+      ),
+    );
+    if (target == null) return;
+    if (!context.mounted) return;
+
+    final ok =
+        await WallpaperService.instance.setFromUrl(wallpaper.url, target);
+    if (!context.mounted) return;
+    // `showToast` is the app's own toast (shadcn). Material's SnackBar is not
+    // reachable from this import, and the ringtone control reports its result the
+    // same way, so both device actions behave identically.
+    showToast(
+      context: context,
+      builder: (context, _) => Text(
+        ok ? 'Wallpaper set' : 'Could not set wallpaper',
+      ),
+    );
+  }
+}

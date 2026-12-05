@@ -28,6 +28,14 @@ class MainActivity: AudioServiceActivity() {
                 RingtoneBridge.CHANNEL,
             )
         )
+        // Wallpaper channel: sets an admin-uploaded image as the home / lock
+        // screen wallpaper. SET_WALLPAPER is install-time, so there is no prompt.
+        WallpaperBridge(this).register(
+            MethodChannel(
+                flutterEngine.dartExecutor.binaryMessenger,
+                WallpaperBridge.CHANNEL,
+            )
+        )
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

@@ -296,6 +296,56 @@ class ServerSupabaseDataRoutes {
     }
   }
 
+  /// GET /supabase/track-wallpapers/<id>
+  ///
+  /// The admin-uploaded phone wallpapers for ONE track (migration 060), as
+  /// `{items: [{id, url, width, height}]}` with a ready-to-load CDN URL.
+  ///
+  /// Fetched ON DEMAND when the wallpaper sheet opens, never as part of the
+  /// catalogue: wallpapers are large images and most tracks will have none, so
+  /// putting them in the home payload would make every listener pay for a feature
+  /// they have not opened.
+  ///
+  /// `storage_path` is the R2 object key, and the URL is built here with the same
+  /// `r2StreamUrl` helper audio uses, so there is one URL convention in the app.
+  /// A missing table or a failed read answers 200 with an empty list: the sheet
+  /// then simply does not appear, which is the same state as "no wallpapers yet".
+  Future<Response> getTrackWallpapers(Request request, String id) async {
+    try {
+      final sb = await _supabase;
+      final rows = await sb
+          .from('track_wallpapers')
+          .select('id, storage_path, width, height')
+          .eq('track_id', id)
+          .order('sort_order', ascending: true)
+          .order('created_at', ascending: true);
+      final items = <Map<String, dynamic>>[];
+      for (final row in (rows as List<dynamic>)) {
+        final map = Map<String, dynamic>.from(row as Map);
+        final key = map['storage_path']?.toString() ?? '';
+        final url = r2StreamUrl(key);
+        if (url == null) continue;
+        items.add({
+          'id': map['id']?.toString(),
+          'url': url,
+          'width': (map['width'] as num?)?.toInt() ?? 0,
+          'height': (map['height'] as num?)?.toInt() ?? 0,
+        });
+      }
+      return Response.ok(
+        jsonEncode({'items': items}),
+        headers: {'content-type': 'application/json'},
+      );
+    } catch (e) {
+      // A missing table (migration 060 not applied) or a transient read error is
+      // NOT an error the player should ever surface: it just means no wallpapers.
+      return Response.ok(
+        jsonEncode({'items': const []}),
+        headers: {'content-type': 'application/json'},
+      );
+    }
+  }
+
   /// GET /supabase/track-info/<id>
   ///
   /// The facts the app's (i) dialog shows for ONE track: its title, its duration

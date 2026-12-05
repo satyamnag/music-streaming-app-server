@@ -1440,6 +1440,21 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 <label>Composer</label>
 <input id="fComposer" placeholder="e.g. Dr. Sri Ramakantha Rao Chakalakonda">
 <div style="font-size:11px;color:#999;margin-top:2px;">These five columns come from <code>server/migrations/059_track_info.sql</code>. If that migration has not been run in Supabase yet, saving still works &mdash; the values are simply not stored.</div>
+<hr style="margin:16px 0;border:none;border-top:1px solid #e5e5e5;">
+<div style="font-weight:600;font-size:13px;margin-bottom:2px;">Phone wallpapers for this track</div>
+<div style="font-size:11px;color:#999;margin-bottom:8px;">
+  The listener can set any of these as their Android home or lock screen wallpaper straight from the player.
+  Upload as many as you like &mdash; they are shown in the order added.
+  <b>Required:</b> `.webp`, portrait <b>9:21 to 9:16</b> (0.42:1 to 0.58:1), width <b>1080&ndash;2160&nbsp;px</b>.
+  <b>Recommended: 1440 &times; 3200&nbsp;px.</b> Square or landscape files are rejected because the phone would crop them to a strip.
+</div>
+<div class="upload-row">
+  <button class="btn btn-secondary btn-sm" type="button" onclick="document.getElementById('wallpaperInput').click()">Upload wallpaper(s)</button>
+  <span id="wallpaperStatus" style="font-size:12px;color:#666;"></span>
+</div>
+<input type="file" id="wallpaperInput" accept=".webp,image/webp" multiple style="display:none" onchange="handleWallpaperUpload(this)">
+<div id="wallpaperGrid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;"></div>
+<div style="font-size:11px;color:#999;margin-top:6px;">Needs <code>server/migrations/060_track_wallpapers.sql</code>. Until that migration is run, uploads are stored but cannot be attached.</div>
 <audio id="audioVerify" preload="none" style="display:none;"></audio>
    <div class="btn-row">
      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
@@ -6060,6 +6075,9 @@ function showAdd() {
   document.getElementById('audioStatus').textContent = '';
   document.getElementById('karaokeStatus').textContent = '';
   document.getElementById('ringtoneStatus').textContent = '';
+  // A new track has no id yet, so it has no wallpapers to list.
+  document.getElementById('wallpaperStatus').textContent = '';
+  document.getElementById('wallpaperGrid').innerHTML = '';
   document.getElementById('thumbPreviewContainer').innerHTML = '';
   document.getElementById('modal').style.display = 'block';
   loadSyncLyricsInto(null);
@@ -6100,12 +6118,113 @@ function showEdit(id) {
   document.getElementById('karaokeStatus').textContent = t.karaoke_storage_path ? 'Current: ' + (t.karaoke_storage_path.split('/').pop() || t.karaoke_storage_path) : '';
   document.getElementById('ringtoneStatus').textContent = t.ringtone_storage_path ? 'Current: ' + (t.ringtone_storage_path.split('/').pop() || t.ringtone_storage_path) : '';
   refreshModalAudioStatus(id);
+  // Per-track wallpapers (migration 060). Loaded per edit, never bundled into the
+  // tracks list, so opening the panel costs one small request only when an admin
+  // actually opens a track.
+  loadTrackWallpapers(id);
   document.getElementById('thumbPreviewContainer').innerHTML = t.thumbnail ? '<img class="preview-img" src="'+esc(t.thumbnail)+'" onerror="this.style.display=\'none\'">' : '';
   document.getElementById('modal').style.display = 'block';
   loadSyncLyricsInto(id);
   editTab('track');
   // Ensure the album checkboxes are populated before checking the track's.
   if (albums.length === 0) loadAlbums().then(() => setAlbumCheckboxes(t.album_ids || (t.album_id ? [t.album_id] : [])));
+}
+
+// ----- Per-track phone wallpapers (migration 060) -----
+
+async function loadTrackWallpapers(trackId) {
+  const grid = document.getElementById('wallpaperGrid');
+  const status = document.getElementById('wallpaperStatus');
+  grid.innerHTML = '';
+  if (!trackId) { status.textContent = ''; return; }
+  try {
+    const res = await authedFetch(`/api/admin/tracks/${trackId}/wallpapers`, { credentials: 'same-origin' });
+    const data = await res.json();
+    if (!res.ok) { status.textContent = data.error || 'Could not load wallpapers'; return; }
+    const items = data.items || [];
+    status.textContent = items.length ? `${items.length} wallpaper(s)` : 'No wallpapers yet';
+    grid.innerHTML = items.map((w) => `
+      <div style="position:relative;width:96px;">
+        <img src="${esc(w.url)}" title="${w.width}x${w.height}"
+             style="width:96px;height:160px;object-fit:cover;border-radius:8px;border:1px solid #ddd;background:#f2f2f2;"
+             onerror="this.style.opacity=0.3">
+        <button class="btn btn-danger btn-sm" type="button"
+                style="position:absolute;top:4px;right:4px;padding:2px 6px;line-height:1;"
+                title="Remove this wallpaper"
+                onclick="deleteTrackWallpaper('${trackId}','${w.id}')">&times;</button>
+        <div style="font-size:10px;color:#888;text-align:center;margin-top:2px;">${w.width}x${w.height}</div>
+      </div>`).join('');
+  } catch (e) {
+    status.textContent = 'Could not load wallpapers: ' + e.message;
+  }
+}
+
+async function handleWallpaperUpload(input) {
+  const id = document.getElementById('editId').value;
+  const status = document.getElementById('wallpaperStatus');
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (!files.length) return;
+  if (!id) {
+    status.textContent = 'Save the track first, then upload wallpapers.';
+    return;
+  }
+  let ok = 0;
+  const errors = [];
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    status.textContent = `Uploading ${i + 1}/${files.length}: ${file.name}...`;
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('kind', 'track_wallpaper');
+      const up = await authedFetch('/api/admin/upload', { method: 'POST', credentials: 'same-origin', body: form });
+      const upData = await up.json();
+      if (!up.ok) throw new Error(upData.error || 'upload failed');
+      // The upload route answers with thumbnail_url for images; that key is
+      // returned to the track form as the storage path, exactly like every other
+      // image kind in this panel.
+      const storage_path = upData.storage_path || upData.thumbnail_url || '';
+      if (!storage_path) throw new Error('upload returned no path');
+      const res = await authedFetch(`/api/admin/tracks/${id}/wallpapers`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          storage_path,
+          width: Number(upData.width) || 0,
+          height: Number(upData.height) || 0,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'attach failed');
+      ok++;
+    } catch (e) {
+      errors.push(`${file.name}: ${e.message}`);
+    }
+  }
+  status.textContent = errors.length
+    ? `${ok} uploaded, ${errors.length} rejected - ${errors.join(' | ')}`
+    : `${ok} uploaded`;
+  toast(errors.length ? `${ok} uploaded, ${errors.length} rejected` : 'Wallpapers uploaded');
+  loadTrackWallpapers(id);
+}
+
+async function deleteTrackWallpaper(trackId, wallpaperId) {
+  if (!confirm('Remove this wallpaper from the track?')) return;
+  const status = document.getElementById('wallpaperStatus');
+  try {
+    const res = await authedFetch(`/api/admin/tracks/${trackId}/wallpapers/${wallpaperId}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'delete failed');
+    toast('Wallpaper removed');
+    loadTrackWallpapers(trackId);
+  } catch (e) {
+    status.textContent = 'Could not remove: ' + e.message;
+  }
 }
 
 function closeModal() { document.getElementById('modal').style.display = 'none'; }

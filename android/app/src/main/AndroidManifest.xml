@@ -11,6 +11,14 @@
        "modify system settings" via Settings.ACTION_MANAGE_WRITE_SETTINGS.
        This is a special permission, not a runtime prompt. -->
   <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+  <!-- Set the device wallpaper from an admin-uploaded image (per-track
+       wallpapers). `SET_WALLPAPER` is a NORMAL, install-time permission: it is
+       granted by the installer with no runtime prompt, which is why
+       WallpaperBridge never asks for anything. `SET_WALLPAPER_HINTS` lets the
+       app read the size the platform wants (`getDesiredMinimumWidth/Height`),
+       which is the documented way to size a wallpaper before setting it. -->
+  <uses-permission android:name="android.permission.SET_WALLPAPER" />
+  <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
 
   <!-- ADVERTISING ID.
        Play Console: App content -> Advertising ID -> "Yes", because Google

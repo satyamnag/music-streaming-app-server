@@ -92,6 +92,9 @@ abstract class SangeetIcons {
   static const volumeLow = FeatherIcons.volume;
   static const volumeMute = FeatherIcons.volumeX;
   static const ringtone = Icons.notifications_active_outlined;
+
+  /// Set the playing track's artwork as the device wallpaper.
+  static const wallpaper = Icons.wallpaper_rounded;
   static const timer = FeatherIcons.clock;
   static const logs = FeatherIcons.fileText;
   static const clipboard = FeatherIcons.clipboard;
