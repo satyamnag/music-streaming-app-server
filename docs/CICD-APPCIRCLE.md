@@ -17,8 +17,8 @@ Never in a file, never in git, never in chat.
 |---|---|---|
 | `appcircle/personal-access-key` | AWS Secrets Manager, `ap-south-1` | exchanged for a session token (`POST /auth/v3/token`) |
 | `appcircle/api-key` | AWS Secrets Manager, `ap-south-1` | organization API key |
-| `AC_PERSONAL_ACCESS_KEY` | GitHub repo secret, `FAMERELAY/SB-Android-App` | so GitHub Actions can hand artifacts to Appcircle |
-| `AC_API_KEY` | GitHub repo secret, `FAMERELAY/SB-Android-App` | same, alternate credential |
+| `AC_PERSONAL_ACCESS_KEY` | GitHub repo secret, `satyamnag/music-streaming-app-server` | so GitHub Actions can hand artifacts to Appcircle. **Moved on 2026-12-05**: the secret used to live in `FAMERELAY/SB-Android-App`, and repository secrets do not travel between repos — re-create it in the satyamnag repo before using this workflow |
+| `AC_API_KEY` | GitHub repo secret, `satyamnag/music-streaming-app-server` | same, alternate credential (same move note) |
 
 Both pairs were created from the temporary file the owner supplied, verified readable,
 and **the plaintext temp file was deleted** afterwards.
