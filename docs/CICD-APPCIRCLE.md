@@ -1,3 +1,12 @@
+> **RETIRED (2026-12-05).** The owner does not use Appcircle and never will, so
+> .github/workflows/appcircle-distribute.yml has been deleted. Its workflow_run
+> trigger fired it automatically after every Android Release Build and it failed
+> every time (the two AC_* secrets were never created in the satyamnag repo), which
+> put a red mark on main for a service nobody uses. The AWS secrets under
+> ppcircle/ are left in place - they are the owner's resource - but nothing reads
+> them any more. This document is kept for history only; the supported distribution
+> path is the artifact the release workflow uploads.
+
 # CI/CD: Appcircle standing rule and verified integration facts
 
 ## Standing rule (set by the product owner)
