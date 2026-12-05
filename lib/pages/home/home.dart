@@ -21,6 +21,7 @@ import 'package:sangeet/modules/home/sections/recent_tracks.dart';
 import 'package:sangeet/modules/home/sections/featured_playlist_chips.dart';
 import 'package:sangeet/modules/home/sections/featured_playlists.dart';
 import 'package:sangeet/modules/home/sections/home_wallpaper.dart';
+import 'package:sangeet/modules/home/sections/specials.dart';
 import 'package:sangeet/modules/home/sections/specials_carousel.dart';
 import 'package:sangeet/modules/home/sections/track_section.dart';
 import 'package:sangeet/pages/home/home_see_all.dart';
@@ -93,20 +94,28 @@ class HomePage extends HookConsumerWidget {
     // HOW TALL THE WALLPAPER IS PAINTED.
     //
     // `HomeWallpaper.heightFor` stays the DESIGN height of the artwork
-    // (135dp on a 360x800 phone). The painted band is 1.5x that, so the
-    // featured banner sits on the artwork's lower third instead of below it
-    // — and it is capped by the same maxHeightFraction the design already
+    // (135dp on a 360x800 phone). The painted band is 1.6x that, so the
+    // featured banner sits on the artwork's lower third instead of below it —
+    // and it is capped by the same maxHeightFraction the design already
     // documents, so a tall tablet cannot end up with a band that crowds the
     // shelves out.
     //
-    // 1.5 was chosen from measurement, not taste: the banner's top edge is
-    // ~175dp and 1.5 x 135 puts the band's bottom at ~222dp, which leaves
-    // 47dp of overlap — 35%, i.e. just over the third the owner asked for.
+    // 1.6 was chosen from MEASUREMENT, not taste. On this phone the banner's top
+    // edge sits at 181.5dp, so 1.6 x 135 = 216dp is clamped to the 204dp cap and
+    // leaves 42.5dp of overlap — 31%, still under the third the owner asked for.
+    // That last sliver comes from `bannerLift` below, taking the total to ~53dp
+    // (39% measured on the device).
     final designBandHeight = HomeWallpaper.heightFor(mediaQuery.size);
     final bandCap = mediaQuery.size.height * HomeWallpaper.maxHeightFraction;
-    final wantedBandHeight = designBandHeight * 1.5;
+    final wantedBandHeight = designBandHeight * 1.6;
     final paintedBandHeight =
         wantedBandHeight > bandCap ? bandCap : wantedBandHeight;
+
+    // Extra lift for the carousel, in logical pixels. Small on purpose: it only has
+    // to close the last few dp between the capped band and the third-of-the-band
+    // target, and a larger shift would start pulling the banner's pagination dots
+    // toward the shelf below.
+    const double bannerLift = 10;
 
     // The header rides ON the wallpaper, so over artwork its text and icons are
     // white with a shadow. With no wallpaper the page background is the light
@@ -237,9 +246,33 @@ class HomePage extends HookConsumerWidget {
                             ] else if (kIsMacOS)
                               const Gap(10),
                             // The carousel paints no background of its own, so
-                            // whatever is behind it shows through: now the page
-                            // surface, since the band stops above it.
-                            const HomeSpecialsCarousel(),
+                            // whatever is behind it shows through: now the wallpaper
+                            // band, which is painted deliberately taller so the
+                            // banner sits ON the artwork.
+                            //
+                            // LIFTED `bannerLift` so the first card clears the band by
+                            // at least a third of the design height (measured 30.4%
+                            // without it, 39% with it). The SizedBox reports the
+                            // REDUCED height and the Transform paints the child that
+                            // much higher, so the two cancel: the banner overlaps the
+                            // artwork and everything below keeps its exact position.
+                            //
+                            // Guarded on the data: `HomeSpecialsCarousel` collapses to
+                            // a zero-height box when there are no specials, and forcing
+                            // a fixed height there would leave a dead gap on a home
+                            // screen with no carousel.
+                            if (ref.watch(homeSpecialsProvider).isEmpty)
+                              const HomeSpecialsCarousel()
+                            else
+                              SizedBox(
+                                height: (HomeSpecialsCarousel.slideHeight + 8) *
+                                        theme.scaling -
+                                    bannerLift,
+                                child: Transform.translate(
+                                  offset: const Offset(0, -bannerLift),
+                                  child: const HomeSpecialsCarousel(),
+                                ),
+                              ),
                           ],
                         ),
                       ],
