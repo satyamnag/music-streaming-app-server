@@ -7,6 +7,7 @@ import 'package:sangeet/components/titlebar/titlebar.dart';
 import 'package:sangeet/extensions/context.dart';
 import 'package:sangeet/pages/settings/sections/about.dart';
 import 'package:sangeet/pages/settings/sections/appearance.dart';
+import 'package:sangeet/pages/settings/sections/content_language.dart';
 import 'package:sangeet/pages/settings/sections/desktop.dart';
 import 'package:sangeet/pages/settings/sections/language_region.dart';
 import 'package:sangeet/pages/settings/sections/notifications.dart';
@@ -93,6 +94,10 @@ class SettingsPage extends HookConsumerWidget {
                       ),
                       const Gap(16),
                       const SettingsLanguageRegionSection(),
+                      const Gap(12),
+                      // Which BHAJANS are shown. Separate from the section above,
+                      // which sets the app's own language.
+                      const SettingsContentLanguageSection(),
                       const Gap(12),
                       const SettingsAppearanceSection(),
                       const Gap(12),

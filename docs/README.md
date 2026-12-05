@@ -27,6 +27,8 @@ Grouped by the question you are asking. Files live in `docs/` unless marked.
 | Lyrics: certification + remaining work | `SYNC-LYRICS-CERTIFICATION.md`, `SYNC-LYRICS-REMAINING-WORK.md` | current |
 | Catalogue caching (in-app server) | `CATALOGUE-CACHING.md` | current |
 | Brand assets: logo, icon, launcher/splash/notification/web derivatives | `BRAND-ASSETS.md` | new (2026-12-05 brand replacement) |
+| Content language: all languages or one, filters the home | `CONTENT-LANGUAGE.md` | new (2026-12-05) |
+| Per-track phone wallpapers (admin upload + set from the player) | `TRACK-WALLPAPERS.md` | new (2026-12-05) |
 
 ### Data, privacy, policy
 

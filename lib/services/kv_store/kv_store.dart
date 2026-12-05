@@ -41,6 +41,48 @@ abstract class KVStoreService {
   static Future<void> setRecentSearches(List<String> value) async =>
       await sharedPreferences.setStringList('recentSearches', value);
 
+  /// The CATALOGUE language the home screen is limited to, or null for all.
+  ///
+  /// Distinct from the app's UI `locale` (a Drift preference): this decides which
+  /// TRACKS are shown, not which language the interface speaks. Empty string is
+  /// normalised to null so "unset" and "all languages" are one state.
+  ///
+  /// Same storage choice and reasoning as [analyticsConsent]: one nullable string
+  /// does not warrant a Drift schema migration plus a new drift-schema snapshot,
+  /// and it must be readable before the database opens.
+  ///
+  /// ## Null-safe on purpose
+  /// These three accessors are read from a provider that the home screen watches,
+  /// and widget tests build the home screen without going through `main()` - where
+  /// [initialize] runs. Dereferencing the `!` would turn every one of those tests
+  /// into a null-check crash. Uninitialised therefore reads as "no preference",
+  /// which is the same state a fresh install has.
+  static String? get contentLanguage {
+    final raw = (_sharedPreferences?.getString('contentLanguage') ?? '').trim();
+    return raw.isEmpty ? null : raw;
+  }
+
+  static Future<void> setContentLanguage(String? language) async {
+    final prefs = _sharedPreferences;
+    if (prefs == null) return;
+    final cleaned = (language ?? '').trim();
+    if (cleaned.isEmpty) {
+      await prefs.remove('contentLanguage');
+    } else {
+      await prefs.setString('contentLanguage', cleaned);
+    }
+  }
+
+  /// Whether the listener has answered the first-run language prompt.
+  ///
+  /// Separate from the value itself: "chose All languages" must not look like
+  /// "never asked", or the prompt would return on every launch.
+  static bool get contentLanguageDecided =>
+      _sharedPreferences?.getBool('contentLanguageDecided') ?? false;
+
+  static Future<void> setContentLanguageDecided(bool value) async =>
+      await _sharedPreferences?.setBool('contentLanguageDecided', value);
+
   static WindowSize? get windowSize {
     final raw = sharedPreferences.getString('windowSize');
 

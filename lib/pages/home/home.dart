@@ -13,6 +13,7 @@ import 'package:sangeet/components/notifications/notification_bell.dart';
 import 'package:sangeet/models/database/database.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/home/sections/albums.dart';
+import 'package:sangeet/modules/home/sections/content_language_picker.dart';
 import 'package:sangeet/modules/home/sections/language_songs.dart';
 import 'package:sangeet/modules/home/sections/playlists.dart';
 import 'package:sangeet/modules/home/sections/recent_tracks.dart';
@@ -25,6 +26,7 @@ import 'package:sangeet/pages/home/home_see_all.dart';
 import 'package:sangeet/components/titlebar/titlebar.dart';
 import 'package:sangeet/extensions/constrains.dart';
 import 'package:sangeet/extensions/context.dart';
+import 'package:sangeet/provider/content_language/content_language_provider.dart';
 import 'package:sangeet/provider/history/recent_tracks.dart';
 import 'package:sangeet/provider/home_tracks/home_tracks.dart';
 import 'package:sangeet/provider/user_preferences/user_preferences_provider.dart';
@@ -64,6 +66,28 @@ class HomePage extends HookConsumerWidget {
     final recentlyPlayed =
         ref.watch(recentlyPlayedTracksProvider).asData?.value ??
             const <SangeetTrackObject>[];
+
+    // FIRST-RUN LANGUAGE CHOICE (once per install, and only once the catalogue has
+    // actually loaded).
+    //
+    // Gating on `sections != null` is what keeps it safe: on a cold start, or with
+    // no connection, the home screen paints exactly as before and the prompt simply
+    // waits. It is never shown again after a choice (either way) because
+    // `contentLanguageDecidedProvider` is persisted in SharedPreferences, so
+    // "I chose All languages" cannot look like "never asked".
+    //
+    // Deferred by a frame: showing a dialog during build would mutate the navigator
+    // while the first stack is still assembling.
+    final decided = ref.watch(contentLanguageDecidedProvider);
+    final catalogueLoaded = sectionsAsync.asData?.value != null;
+    useEffect(() {
+      if (!catalogueLoaded || decided) return null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        showContentLanguagePicker(context, firstRun: true);
+      });
+      return null;
+    }, [catalogueLoaded, decided]);
 
     // The header rides ON the wallpaper, so over artwork its text and icons are
     // white with a shadow. With no wallpaper the page background is the light
@@ -161,7 +185,6 @@ class HomePage extends HookConsumerWidget {
                               _HomeHeaderRow(
                                 color: headerColor,
                                 shadows: headerShadows,
-
                               )
                             else if (kIsMacOS)
                               const Gap(10),

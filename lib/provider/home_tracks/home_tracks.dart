@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
+import 'package:sangeet/provider/content_language/content_language_provider.dart';
 import 'package:sangeet/modules/monetization/premium_access.dart';
 import 'package:sangeet/provider/server/server.dart';
 import 'package:sangeet/services/audio_player/audio_player.dart';
@@ -45,8 +46,7 @@ final homeTracksProvider =
 /// tapping a song starts playback almost instantly (the signed URL is already
 /// resolved and cached). Fire-and-forget: failures are ignored — playback
 /// still works via the on-demand resolver in the playback server.
-final prewarmHomeStreamsProvider =
-    FutureProvider<List<bool>>((ref) async {
+final prewarmHomeStreamsProvider = FutureProvider<List<bool>>((ref) async {
   final tracks = await ref.watch(homeTracksProvider.future);
   final results = <bool>[];
   for (final track in tracks) {
@@ -61,12 +61,18 @@ final prewarmHomeStreamsProvider =
 
 /// An album on the home screen: the album object plus the tracks grouped under
 /// it (by album name), so tapping the card can play exactly that album.
-typedef HomeAlbum = ({SangeetSimpleAlbumObject album, List<SangeetTrackObject> tracks});
+typedef HomeAlbum = ({
+  SangeetSimpleAlbumObject album,
+  List<SangeetTrackObject> tracks
+});
 
 /// A language grouping on the home screen: the language name (e.g. "Telugu")
 /// plus the tracks tagged with that language, so tapping the card plays the
 /// language's songs.
-typedef HomeLanguageGroup = ({String language, List<SangeetTrackObject> tracks});
+typedef HomeLanguageGroup = ({
+  String language,
+  List<SangeetTrackObject> tracks
+});
 
 /// The two home screen track sections:
 ///  - [newestArrivals]: every track, newest first (by album release date).
@@ -93,8 +99,7 @@ class HomeSections {
 /// Global per-track play counts from the local server (`song_plays` table).
 /// Shared by the home sections (Top Trending ordering, album covers) and the
 /// playlists row (most played song's cover). Empty map on failure.
-final globalPlayCountsProvider =
-    FutureProvider<Map<String, int>>((ref) async {
+final globalPlayCountsProvider = FutureProvider<Map<String, int>>((ref) async {
   return _fetchGlobalPlayCounts(ref);
 });
 
@@ -102,8 +107,7 @@ final globalPlayCountsProvider =
 /// local server. These are shown alongside the auto-grouped albums under the
 /// home "Albums" component. Returns an empty list on any failure so the home
 /// screen never breaks.
-final homeAdminAlbumsProvider =
-    FutureProvider<List<HomeAlbum>>((ref) async {
+final homeAdminAlbumsProvider = FutureProvider<List<HomeAlbum>>((ref) async {
   try {
     await ref.watch(serverProvider.future);
     await SangeetMedia.ensurePortReady();
@@ -144,8 +148,8 @@ final homeAdminAlbumsProvider =
         cardTextColor: item['cardTextColor'] as String?,
       );
       final albumTracks = (item['tracks'] as List<dynamic>? ?? const [])
-          .map((e) => SangeetTrackObject.fromJson(
-              Map<String, dynamic>.from(e as Map)))
+          .map((e) =>
+              SangeetTrackObject.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
       result.add((album: album, tracks: albumTracks));
     }
@@ -166,9 +170,20 @@ final homeAdminAlbumsProvider =
 ///    album name land in the same album, named after that album), sorted by
 ///    total play count (most played first). Each album's cover image is the
 ///    thumbnail of its most played song.
-final homeSectionsProvider =
-    FutureProvider<HomeSections>((ref) async {
-  final tracks = await ref.watch(homeTracksProvider.future);
+final homeSectionsProvider = FutureProvider<HomeSections>((ref) async {
+  final allTracks = await ref.watch(homeTracksProvider.future);
+  // THE language filter, applied once, here.
+  //
+  // Every home shelf (newest arrivals, top trending, albums, "<Language> Songs",
+  // the specials carousels) is built from this list, so limiting it here filters
+  // all of them consistently - and there is no per-shelf rule to forget.
+  //
+  // `homeTracksProvider` itself is deliberately NOT filtered: a shared deep link,
+  // the search screen and the library must still resolve tracks in any language.
+  final tracks = filterTracksByContentLanguage(
+    allTracks,
+    ref.watch(contentLanguageProvider),
+  );
   final playCounts = await ref.watch(globalPlayCountsProvider.future);
 
   final newestArrivals = [...tracks]..sort((a, b) {
@@ -232,9 +247,8 @@ List<HomeAlbum> _buildAlbums(
 ) {
   final byName = <String, List<SangeetTrackObject>>{};
   for (final track in tracks) {
-    final albumName = track.album.name.trim().isNotEmpty
-        ? track.album.name
-        : track.name;
+    final albumName =
+        track.album.name.trim().isNotEmpty ? track.album.name : track.name;
     byName.putIfAbsent(albumName, () => []).add(track);
   }
 
@@ -268,8 +282,7 @@ List<HomeAlbum> _buildAlbums(
     // `_AlbumCard` reads them off the album object, so leaving them unset made
     // the per-album colors appear to do nothing.
     final cover = coverTrack;
-    final coverBg =
-        cover is SangeetFullTrackObject ? cover.cardBgColor : null;
+    final coverBg = cover is SangeetFullTrackObject ? cover.cardBgColor : null;
     final coverText =
         cover is SangeetFullTrackObject ? cover.cardTextColor : null;
 
@@ -299,9 +312,7 @@ List<HomeAlbum> _buildAlbums(
     return a.album.name.compareTo(b.album.name);
   });
 
-  return albums
-      .map((e) => (album: e.album, tracks: e.tracks))
-      .toList();
+  return albums.map((e) => (album: e.album, tracks: e.tracks)).toList();
 }
 
 /// Groups [tracks] into one component per language, named "<Language> Songs"
@@ -314,9 +325,8 @@ List<HomeLanguageGroup> _buildLanguageGroups(
 ) {
   final byLanguage = <String, List<SangeetTrackObject>>{};
   for (final track in tracks) {
-    final lang = track is SangeetFullTrackObject
-        ? track.language?.trim()
-        : null;
+    final lang =
+        track is SangeetFullTrackObject ? track.language?.trim() : null;
     if (lang == null || lang.isEmpty) continue;
     byLanguage.putIfAbsent(lang, () => []).add(track);
   }
@@ -331,10 +341,10 @@ List<HomeLanguageGroup> _buildLanguageGroups(
   }).toList();
 
   groups.sort((a, b) {
-    final aPlays = a.tracks.fold<int>(
-        0, (sum, t) => sum + (playCounts[t.id] ?? 0));
-    final bPlays = b.tracks.fold<int>(
-        0, (sum, t) => sum + (playCounts[t.id] ?? 0));
+    final aPlays =
+        a.tracks.fold<int>(0, (sum, t) => sum + (playCounts[t.id] ?? 0));
+    final bPlays =
+        b.tracks.fold<int>(0, (sum, t) => sum + (playCounts[t.id] ?? 0));
     final cmp = bPlays.compareTo(aPlays);
     if (cmp != 0) return cmp;
     return a.language.compareTo(b.language);
@@ -358,7 +368,8 @@ Future<Map<String, int>> _fetchGlobalPlayCounts(Ref ref) async {
     if (response.statusCode != 200) return const {};
     final data = response.data as Map<String, dynamic>;
     final raw = data['counts'] as Map<String, dynamic>? ?? const {};
-    return raw.map((key, value) => MapEntry(key, (value as num?)?.toInt() ?? 0));
+    return raw
+        .map((key, value) => MapEntry(key, (value as num?)?.toInt() ?? 0));
   } catch (_) {
     return const {};
   }
