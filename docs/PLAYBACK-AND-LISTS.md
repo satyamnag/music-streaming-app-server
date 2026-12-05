@@ -90,3 +90,25 @@ show a sign-in dialog to a user who is signed in — and play nothing. The gate 
 waits (bounded, 5 s) when the auth provider has not resolved yet, and only
 prompts for a state that really resolved as signed out. The local stream server
 remains the authoritative byte-level gate.
+
+## 3. Where the download control lives (owner rule, 2026-12-05)
+
+**The offline/download control is offered on the FULL-SCREEN PLAYER only. No track
+or album card shows it.**
+
+It used to sit in the artwork's bottom-right corner of every `TrackCard`
+(`HomeTrackCard` passed `downloadTrack: track`), which meant a second control in a
+110dp grid tile, stacked under the paid crown, competing with the cover art — and
+an invitation to download a track that had merely scrolled past.
+
+The control itself is unchanged: `TrackDownloadButton`
+(`lib/components/downloads/track_download_button.dart`) still renders its four
+honest states (not downloaded / downloading with real progress / downloaded /
+failed), and the player's action row still uses it
+(`lib/modules/player/player_actions.dart`). Only its placement changed:
+`TrackCard` no longer has a `downloadTrack` parameter at all, so no card surface —
+home rails, search results, library rows, "see all" grids — can bring it back by
+accident.
+
+Offline listening is therefore unchanged: the same button, the same states, the
+same storage — one place instead of thirteen.

@@ -29,6 +29,20 @@ turned into transparency first — otherwise each surface shows a white block.
 | Web app `BRAND_LOGO` (header lockup) | `public/brand-logo.png` | logo | same version string |
 | Web app favicon / Apple icon | `app/icon.png`, `app/apple-icon.png` | icon | flattened on white; Apple rejects alpha |
 
+## Two launcher sources, on purpose
+
+| source | used for | padding |
+|---|---|---|
+| `app-icon-launcher.png` | LEGACY raster icon, iOS, Windows, macOS | mark at **78%** of a 1024 canvas, centred to (0.500, 0.500) |
+| `app-icon-foreground.png` / `app-icon-monochrome.png` | the ADAPTIVE layers | mark at **96%** — the generator adds its own `inset 16%` |
+
+Why they differ: the generator scales `image_path` to FILL the legacy tile and adds
+no padding, so an ink-to-the-edge source is cropped by any launcher that rounds the
+tile (reported on a Realme: bottom-left corner). The adaptive layers are inset by
+the generator itself, so padding them here would inset them twice. Verified by
+simulating square, 22% squircle and 50% circle masks: the mark stays whole and
+centred under all three.
+
 ## Regenerating the launcher icons
 
 ```bash
