@@ -460,6 +460,39 @@ NO COMPLETION WITHOUT VALIDATION.
 
 ------------------------------------------------------------------------
 
+# REPOSITORIES — NON-NEGOTIABLE (owner instruction, 2026-12-05)
+
+**Work only in satyamnag's repositories. FAMERELAY/SB-Android-App is a frozen
+archive: do not push to it.**
+
+| Repository | What it is | Deploys what |
+|---|---|---|
+| `satyamnag/music-streaming-app-server` | the **Flutter app and the Node admin/Vercel server** (`server/`) — despite the name, it is the whole product | **admin.soulfulbhakti.com (Vercel)** and the Android release workflow |
+| `satyamnag/music-streaming-web` | the Next.js marketing/web site | the web site |
+| `FAMERELAY/SB-Android-App` | ARCHIVE ONLY — a mirror that stopped at `d7ef5101` | nothing |
+
+PROVEN ON 2026-12-05, after hours of chasing a "missing UI": Vercel builds
+`admin.soulfulbhakti.com` from **satyamnag/music-streaming-app-server**. Its `main`
+was frozen at `01e268f`, so production served a page from days earlier — the admin
+panel worked, `/health/auth` returned its (old) marker, and every new admin route
+answered **404** while the code sat in FAMERELAY. Pushing the 15 missing commits to
+the satyamnag repo changed production from **515,548 → 523,829 bytes** and
+`GET /api/admin/tracks/:id/wallpapers` from **404 → 200** on the next poll.
+
+Consequences to keep in mind:
+
+* A change to `server/**` reaches production ONLY when it is pushed to
+  `satyamnag/music-streaming-app-server`.
+* `.github/workflows/vercel-deploy-guard.yml` asserts BOTH the `/health/auth` marker
+  and a marker in the served admin page (`track_wallpaper`), because the endpoint
+  marker alone passed while the page was stale.
+* **Repository secrets and variables do not travel between repos.** The Android
+  release workflow now lives in satyamnag's repo, so `KEYSTORE`,
+  `KEY_PROPERTIES`, `DOTENV_RELEASE`, `AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY` and the `API_BASE_URL` variable/secret must be created
+  there before a release build can run. Dispatch it against that repo:
+  `gh workflow run android-release.yml --repo satyamnag/music-streaming-app-server --ref main -f channel=stable -f format=apk -f flavor=stable`
+
 # RELEASE BUILDS — NON-NEGOTIABLE (owner instruction, 2026-12-05)
 
 **EVERY release build is produced by GitHub Actions. Never build a release APK or
@@ -467,8 +500,8 @@ AAB locally, and never hand one to the owner.**
 
 The workflow is `.github/workflows/android-release.yml`, triggered with
 `workflow_dispatch` (`gh workflow run android-release.yml --repo
-FAMERELAY/SB-Android-App --ref main -f channel=stable -f format=apk -f
-flavor=stable`). It builds on a clean Ubuntu runner with the Play upload key,
+satyamnag/music-streaming-app-server --ref main -f channel=stable -f
+format=apk -f flavor=stable`). It builds on a clean Ubuntu runner with the Play upload key,
 regenerates `.env` and all codegen from source, and refuses to ship without
 `API_BASE_URL`. A local build cannot reproduce those conditions: this machine has
 no JDK on PATH, its path contains `&` which breaks Flutter's Gradle invocation, and

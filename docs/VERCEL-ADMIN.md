@@ -18,6 +18,28 @@ The Vercel project (`soulfulbhakti-admin`) must have **Root Directory =
   site ran a three-day-old build. "Redeploy" does not help — it rebuilds the
   same old commit with the same wrong root.
 
+## 2026-12-05: RESOLVED - the deploy source is satyamnag's repo
+
+The stale page was not a cache and not a broken Root Directory: **Vercel builds
+from `satyamnag/music-streaming-app-server`**, whose `main` was frozen at
+`01e268f`, while all the new work was going into `FAMERELAY/SB-Android-App`.
+
+Fast-forwarding the 15 missing commits into the satyamnag repo deployed on the
+next poll:
+
+| | before | after |
+|---|---|---|
+| served page | 515,548 bytes | **523,829 bytes** |
+| page contains `track_wallpaper` | 0 | **2** |
+| `GET /api/admin/tracks/:id/wallpapers` | **404** | **200** `{"items":[]}` |
+
+Practical rule: **`server/**` changes reach production only via
+`satyamnag/music-streaming-app-server`.** The FAMERELAY repo is a frozen archive.
+
+The section below is kept because the failure mode it describes (a marker that is
+weeks old passing while the page is stale) is still the reason the guard greps the
+page as well as the endpoint.
+
 ## ⚠️ 2026-12-05: the deployed page can lag the deployed code
 
 Proven on this date, with evidence, and the reason the guard now has a second
