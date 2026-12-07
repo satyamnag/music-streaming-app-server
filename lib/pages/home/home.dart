@@ -441,16 +441,36 @@ class _HomeHeaderRow extends StatelessWidget {
       height: 80,
       child: Row(
         children: [
-          const SizedBox(width: 16),
-          ClipOval(
+          const SizedBox(width: 12),
+          // THE BRAND LOCKUP, shown whole.
+          //
+          // This slot used to hold `sangeet-logo.png` — the FULL lockup (SB mark +
+          // "Soulful Bhakti" + "Songs") — clipped into a 32dp CIRCLE with
+          // BoxFit.cover. A circular crop of a square lockup keeps only its
+          // centre, so the name and "Songs" were cut away entirely and what
+          // survived was a 32dp smudge. That is exactly what the owner reported:
+          // "so tiny that the user can not read the text ... or recognise the
+          // icon". No size of a CIRCULAR crop can show that text — the crop was
+          // the bug, not just the scale.
+          //
+          // It is now drawn UNCLIPPED (`contain`, so nothing is ever cut) at 56dp,
+          // where "Soulful Bhakti" renders at ~11dp and "Songs" at ~7dp — legible
+          // at arm's length — and the mark itself is unmistakable.
+          SizedBox(
+            width: 56,
+            height: 56,
             child: Image.asset(
               'assets/branding/sangeet-logo.png',
-              height: 32,
-              width: 32,
-              fit: BoxFit.cover,
+              fit: BoxFit.contain,
+              // The lockup is downscaled ~9x from its 494px source here; the
+              // default low filter visibly softens the lettering at that ratio.
+              filterQuality: FilterQuality.medium,
+              // Keeps the previous frame while the asset decodes, so the very
+              // first frame of a cold start cannot flash an empty slot.
+              gaplessPlayback: true,
             ),
           ),
-          const Gap(8),
+          const Gap(6),
           // FittedBox(scaleDown) rather than an ellipsis. The wordmark IS the
           // app's identity on its own home screen, and `Expanded` + ellipsis
           // truncated it to "Soulful B..." on a 360dp phone, where the name, the

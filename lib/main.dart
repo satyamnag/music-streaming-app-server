@@ -74,6 +74,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:yt_dlp_dart/yt_dlp_dart.dart';
+
 Future<void> main(List<String> rawArgs) async {
   if (rawArgs.contains("web_view_title_bar")) {
     WidgetsFlutterBinding.ensureInitialized();
@@ -102,37 +103,41 @@ Future<void> main(List<String> rawArgs) async {
     // no. Product analytics now lives in PostHog and starts only after an
     // explicit opt-in (see the PostHogService.initialize call below).
     //
-    // Bounded + guarded: Firebase init is a platform-channel call that can hang
-    // or throw on some devices/firmware. A failure here must NEVER block app
-    // startup — the worst case is that Crashlytics stays unconfigured
-    // for that session. (Per the Dart SDK docs, Future.timeout stops waiting
-    // without cancelling the underlying operation.)
-    if (kIsAndroid || kIsIOS) {
-      try {
-        await Firebase.initializeApp().timeout(const Duration(seconds: 10));
-        FlutterError.onError = (errorDetails) {
-          // CHAIN, never replace: AppLogger's handler (installed in
-          // AppLogger.runZoned) writes framework errors to the local log file.
-          // Replacing it with Crashlytics alone silently disabled file logging
-          // on the common Android path. Log the FULL details object (not just
-          // .exception) so debug logs carry the widget context ("relevant
-          // error-causing widget") instead of only the exception text.
-          AppLogger.reportError(
-            errorDetails,
-            errorDetails.stack ?? StackTrace.current,
-            "framework: ${errorDetails.library ?? 'Flutter'}",
-          );
-          FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
-        };
-        PlatformDispatcher.instance.onError = (error, stack) {
-          FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-          return true;
-        };
-      } catch (_) {
-        // Firebase unavailable (misconfigured, crashed, or timed out) — do not
-        // block startup or crash the app.
+    // NOT AWAITED (2026-12-07 cold-start work): Firebase init is a
+    // platform-channel call that takes hundreds of milliseconds - and on a device
+    // with a slow Play Services handshake, seconds. While it was awaited, the
+    // NATIVE LAUNCH SCREEN stayed on screen for that whole time, which is the
+    // "icon sits there forever" the owner recorded. Nothing on the first frame
+    // needs Firebase, so it now runs alongside the UI.
+    //
+    // The error handlers are installed IMMEDIATELY (they only need AppLogger, so
+    // framework errors are still logged to the file on the very first frame) and
+    // the Crashlytics forwarder attaches itself once Firebase is ready. Forwarding
+    // is gated by `crashlyticsReady` because calling into Crashlytics before
+    // Firebase is initialized throws "Firebase has not been initialized".
+    var crashlyticsReady = false;
+    FlutterError.onError = (errorDetails) {
+      // CHAIN, never replace: AppLogger's handler (installed in
+      // AppLogger.runZoned) writes framework errors to the local log file.
+      // Replacing it with Crashlytics alone silently disabled file logging
+      // on the common Android path. Log the FULL details object (not just
+      // .exception) so debug logs carry the widget context ("relevant
+      // error-causing widget") instead of only the exception text.
+      AppLogger.reportError(
+        errorDetails,
+        errorDetails.stack ?? StackTrace.current,
+        "framework: ${errorDetails.library ?? 'Flutter'}",
+      );
+      if (crashlyticsReady) {
+        FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
       }
-    }
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      if (crashlyticsReady) {
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      }
+      return true;
+    };
 
     // Friendly error widget for uncaught build/layout errors. In release the
     // framework would otherwise show the raw red/black error screen; any
@@ -176,52 +181,84 @@ Future<void> main(List<String> rawArgs) async {
 
     await KVStoreService.initialize();
 
-    // Product analytics. Two independent gates, both closed by default:
-    // POSTHOG_API_KEY must be present in .env, and the user must have opted in
-    // via Settings > Privacy. With no consent the SDK is never set up, so no
-    // distinct id is created and nothing is queued or sent.
+    // ANALYTICS + CRASH-TRANSPORT WARM-UP — deliberately NOT on the first-frame
+    // path (2026-12-07 cold-start work).
     //
-    // Must run after KVStoreService.initialize() - the stored consent decision
-    // is read from SharedPreferences.
-    await PostHogService.instance.initialize(
-      projectToken: Env.posthogApiKey,
-      host: Env.posthogHost,
-      // Labels PostHog Logs records so a nightly build's logs can be told apart
-      // from a stable one's. The version is left to the native default.
-      environment: Env.releaseChannel.name,
-    );
+    // These three used to be awaited before runApp(): Firebase.initializeApp
+    // (hundreds of ms, seconds on a slow Play-Services handshake), PostHog setup,
+    // and the Firebase Analytics consent application. None of them can affect
+    // anything the first frame draws - they are telemetry and a crash transport -
+    // yet they held the NATIVE LAUNCH SCREEN on screen for their whole duration,
+    // which is exactly what the owner recorded as "the icon sits there".
+    //
+    // The order inside the closure is the order they had before, because it
+    // matters: PostHog reads the stored consent decision (so it runs after
+    // KVStoreService.initialize above), and the Analytics consent is applied after
+    // BOTH Firebase and PostHog because it forwards PostHog's decision.
+    unawaited(() async {
+      if (kIsAndroid || kIsIOS) {
+        try {
+          await Firebase.initializeApp().timeout(const Duration(seconds: 10));
+          crashlyticsReady = true;
+        } catch (_) {
+          // Firebase unavailable (misconfigured, crashed, or timed out). The app
+          // runs normally; Crashlytics simply stays unattached this session.
+        }
+      }
 
-    // Google Analytics for Firebase obeys the SAME decision, applied right after
-    // the stored one is loaded. It starts switched off in the manifest
-    // (firebase_analytics_collection_enabled=false), so this is the only place
-    // collection can be turned on - and only for a listener who opted in.
-    await FirebaseAnalyticsService.instance
-        .applyConsent(PostHogService.instance.hasConsent);
+      // Product analytics. Two independent gates, both closed by default:
+      // POSTHOG_API_KEY must be present in .env, and the user must have opted in
+      // via Settings > Privacy. With no consent the SDK is never set up, so no
+      // distinct id is created and nothing is queued or sent.
+      try {
+        await PostHogService.instance.initialize(
+          projectToken: Env.posthogApiKey,
+          host: Env.posthogHost,
+          // Labels PostHog Logs records so a nightly build's logs can be told
+          // apart from a stable one's. The version is left to the native default.
+          environment: Env.releaseChannel.name,
+        );
 
-    // Installation-verification harness. A no-op in every shipping build: it
-    // needs BOTH the compile-time define POSTHOG_VERIFY_OPTIN (passed only by
-    // the verification dispatch) AND a debug build. It grants consent through
-    // the same API the Settings toggle uses - see
-    // PostHogService.verifyOptInIfRequested for why both gates exist.
-    if (await PostHogService.instance.verifyOptInIfRequested()) {
-      // One labelled event so a verification run is identifiable in PostHog
-      // next to the lifecycle events the SDK captures when it is set up.
-      await PostHogService.instance.capture(
-        'analytics_verification_optin',
-        properties: {'release_channel': Env.releaseChannel.name},
-      );
-      // And one log record, so the Logs pipeline is verified by the same run
-      // rather than being taken on trust. Constant text, no user data.
-      await PostHogService.instance.log(
-        'analytics verification run',
-        attributes: {'release_channel': Env.releaseChannel.name},
-      );
-      // Send it now. The SDK otherwise batches (every 30s or 20 events), and a
-      // verification build may be stopped before the next automatic flush -
-      // which would make a working pipeline look broken. The first verification
-      // run proved it: only the natively-sent "Application Installed" arrived.
-      await PostHogService.instance.flush();
-    }
+        // Google Analytics for Firebase obeys the SAME decision, applied right
+        // after the stored one is loaded. It starts switched off in the manifest
+        // (firebase_analytics_collection_enabled=false), so this is the only place
+        // collection can be turned on - and only for a listener who opted in.
+        if (crashlyticsReady) {
+          await FirebaseAnalyticsService.instance
+              .applyConsent(PostHogService.instance.hasConsent);
+        }
+      } catch (_) {
+        // Telemetry must never break the app.
+      }
+
+      // Installation-verification harness. A no-op in every shipping build: it
+      // needs BOTH the compile-time define POSTHOG_VERIFY_OPTIN (passed only by
+      // the verification dispatch) AND a debug build. It grants consent through
+      // the same API the Settings toggle uses - see
+      // PostHogService.verifyOptInIfRequested for why both gates exist.
+      try {
+        if (await PostHogService.instance.verifyOptInIfRequested()) {
+          // One labelled event so a verification run is identifiable in PostHog
+          // next to the lifecycle events the SDK captures when it is set up.
+          await PostHogService.instance.capture(
+            'analytics_verification_optin',
+            properties: {'release_channel': Env.releaseChannel.name},
+          );
+          // And one log record, so the Logs pipeline is verified by the same run
+          // rather than being taken on trust. Constant text, no user data.
+          await PostHogService.instance.log(
+            'analytics verification run',
+            attributes: {'release_channel': Env.releaseChannel.name},
+          );
+          // Send it now. The SDK otherwise batches (every 30s or 20 events), and a
+          // verification build may be stopped before the next automatic flush -
+          // which would make a working pipeline look broken.
+          await PostHogService.instance.flush();
+        }
+      } catch (_) {
+        // Verification harness only; never fatal.
+      }
+    }());
 
     // Install the catalogue-sized image cache before the first frame, so every
     // CachedNetworkImageProvider in the app (UniversalImage and the surfaces
@@ -245,7 +282,8 @@ Future<void> main(List<String> rawArgs) async {
     // Listening-data upload, only for a listener who accepted the consent gate and
     // only when this build has an API base. The service swallows every failure, so
     // a sync problem can never affect startup or playback.
-    if (PostHogService.instance.hasConsent && Env.apiBaseUrl.trim().isNotEmpty) {
+    if (PostHogService.instance.hasConsent &&
+        Env.apiBaseUrl.trim().isNotEmpty) {
       UserDataSync.instance.start(consent: true);
     }
 
@@ -264,7 +302,20 @@ Future<void> main(List<String> rawArgs) async {
       await SMTCWindows.initialize();
     }
 
-    await EncryptedKvStoreService.initialize();
+    // The encrypted KV store's key lives in the platform keystore, and reading it
+    // is a platform-channel round trip (tens to hundreds of ms on Android). No
+    // code path reads `EncryptedKvStoreService.encryptionKeySync` today - the
+    // symbol has no callers under lib/ - so the read moved into the warm-up closure
+    // above instead of delaying the first frame. Anything that DOES need it
+    // synchronously in future must await its own read first; `encryptionKeySync`
+    // asserts loudly (null check) rather than silently returning a wrong key.
+    unawaited(() async {
+      try {
+        await EncryptedKvStoreService.initialize();
+      } catch (_) {
+        // Keystore unavailable; nothing in the app depends on it yet.
+      }
+    }());
 
     final database = AppDatabase();
 
@@ -649,7 +700,8 @@ void _registerOneSignalListeners() {
   // "app opened" with no in-app state involved. It is the only trigger the app
   // sets itself; `addInAppMessageTrigger` is the seam for future event triggers
   // (paywall seen, first playlist, ...).
-  unawaited(OneSignalService.instance.addInAppMessageTrigger('app_open', 'true'));
+  unawaited(
+      OneSignalService.instance.addInAppMessageTrigger('app_open', 'true'));
 
   // The four lifecycle listeners exist to make a display OBSERVABLE. Without
   // them, a message that silently never appears is indistinguishable from one
