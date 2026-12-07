@@ -235,6 +235,36 @@ via `POST /api/admin/upload` with `kind=ringtone`, and save the track. A 40 s
 clip leaves a 0-15 s start range for custom windows; a longer clip widens it, and
 anything under 25 s supports the available ringtone only.
 
+### Pilot content attached on 2026-12-07 (3 tracks)
+
+Owner-approved pilot: two free tracks and one paid track, so both entitlement
+rows can be exercised on a device. Each file is 40.00 s, 44.1 kHz stereo,
+CBR 128 kbps, MP3 with ID3v2.3, and was verified byte-identical after upload and
+fully compliant (21/21 custom windows) when fetched back from the public CDN.
+
+| Track | Tier | Ringtone object |
+| --- | --- | --- |
+| Gopala Baala | free | `1796639801337-ringtone-1.mp3` |
+| Saati Neekevaru | free | `1796639906278-ringtone-2.mp3` |
+| Haaratulettare Sreeraamuniki | paid | `1796639915330-ringtone-3.mp3` |
+
+They are served at `https://music.soulfulbhakti.com/<object>` - open that URL to
+listen before deciding on the remaining 101 tracks.
+
+To undo one, clear the column (this does not delete the object, and the app
+simply hides the action for that track again):
+
+```
+curl -X PUT https://admin.soulfulbhakti.com/api/admin/tracks/<track-id> \
+  -H "Content-Type: application/json" \
+  -d '{"ringtone_storage_path": null}'
+```
+
+Observed while doing this: a track update can answer `500 Internal Server Error`
+while the row HAS been updated (the write commits, then something after it fails
+on the deployed function). Always confirm with a read before retrying, or a retry
+will simply re-apply the same value.
+
 ## 9. On-device check list
 
 1. Sign in with a free account, play a **free** track that has a ringtone, tap
