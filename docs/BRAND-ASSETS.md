@@ -34,14 +34,32 @@ turned into transparency first — otherwise each surface shows a white block.
 | source | used for | padding |
 |---|---|---|
 | `app-icon-launcher.png` | LEGACY raster icon, iOS, Windows, macOS | mark at **78%** of a 1024 canvas, centred to (0.500, 0.500) |
-| `app-icon-foreground.png` / `app-icon-monochrome.png` | the ADAPTIVE layers | mark at **96%** — the generator adds its own `inset 16%` |
+| `app-icon-foreground.png` / `app-icon-monochrome.png` | the ADAPTIVE layers | mark at **73%** — the generator then adds its own `inset 16%` |
 
 Why they differ: the generator scales `image_path` to FILL the legacy tile and adds
 no padding, so an ink-to-the-edge source is cropped by any launcher that rounds the
-tile (reported on a Realme: bottom-left corner). The adaptive layers are inset by
-the generator itself, so padding them here would inset them twice. Verified by
-simulating square, 22% squircle and 50% circle masks: the mark stays whole and
-centred under all three.
+tile (reported on a Realme: bottom-left corner). The adaptive layers are inset by the
+generator itself, so the padding is chosen to land inside the safe zone AFTER that
+inset.
+
+### The 96% figure was wrong — here is the arithmetic
+
+The adaptive safe zone is the inner **72dp of the 108dp canvas**, and the largest
+rectangle that fits inside a 72dp CIRCLE is 72/√2 = **50.9dp**.
+
+| source ink | x 0.68 inset | on the icon | verdict |
+|---|---|---|---|
+| 96% (old) | 0.653 | **70.4dp** | outside the 72dp circle at the corners → **clipped** |
+| 73% (now) | 0.496 | **53.6 x 47.9dp** | inside it with margin → **safe** |
+
+The old entry claimed a simulation had proved 96% safe; it had been run on the
+master artwork INCLUDING its white card, where the "ink" is the card (which is
+*supposed* to be masked) rather than the mark. Re-run on the mark alone, the clipping
+is immediate and obvious — which is what the owner saw.
+
+Verification now required for any future icon change: simulate the CIRCLE (72dp), a
+SQUIRCLE (n=4) and a 22%-rounded square on the FINAL on-icon scale, and require
+**0 pixels outside every mask** for both the colour and the monochrome layer.
 
 ## Regenerating the launcher icons
 
