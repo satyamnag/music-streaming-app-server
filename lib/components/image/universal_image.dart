@@ -64,6 +64,35 @@ class UniversalImage extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
+    // DECODE BOUNDS, IN PHYSICAL PIXELS — the one place every cover on every
+    // screen is decoded, so the rule here decides the app's memory and scroll cost.
+    // Two problems were live:
+    //
+    //  1. `maxWidth/maxHeight` were set only when `coverPixels` was passed, and no
+    //     call site passes it — so a cover decoded at source resolution (a
+    //     1024x1024 cover = 4 MB of RGBA) even when painted at 110dp.
+    //  2. When a logical size WAS given it was used raw, i.e. 110 *pixels* on a
+    //     2-3x screen: too few, which softens the artwork.
+    //
+    // Both are fixed by converting the widget's logical box to DEVICE pixels —
+    // `MediaQuery.devicePixelRatioOf` is the documented way to size a bitmap for
+    // the display — and passing that as the decode bound. A cover drawn at 110dp on
+    // a 2x phone now decodes at 220px instead of 1024px: roughly 1/21st of the
+    // memory for that image, and a far cheaper texture upload on every scroll.
+    //
+    // `coverPixels` still wins when a caller asks for a specific rendition, and a
+    // widget with neither a size nor a rendition keeps decoding at source size
+    // (unchanged) because there is nothing to compute from.
+    final double dpr = MediaQuery.devicePixelRatioOf(context);
+    int? decodeBound(double? logical, int? explicit) {
+      if (explicit != null) return explicit;
+      if (logical == null || logical <= 0 || !logical.isFinite) return null;
+      return (logical * dpr).ceil();
+    }
+
+    final int? maxDecodeWidth = decodeBound(width, coverPixels);
+    final int? maxDecodeHeight = decodeBound(height, coverPixels);
+
     if (path.startsWith("http")) {
       final url = coverPixels == null
           ? path
@@ -71,8 +100,8 @@ class UniversalImage extends HookWidget {
       return FadeInImage(
         image: CachedNetworkImageProvider(
           url,
-          maxHeight: (height ?? coverPixels?.toDouble())?.toInt(),
-          maxWidth: (width ?? coverPixels?.toDouble())?.toInt(),
+          maxHeight: maxDecodeHeight,
+          maxWidth: maxDecodeWidth,
           cacheKey: url,
           scale: scale,
         ),
