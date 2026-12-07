@@ -149,6 +149,16 @@ RingtoneClipPlan? planRingtoneClip({
   if (startFrame < 0) startFrame = 0;
   if (startFrame > latestStart) startFrame = latestStart;
 
+  // Never copy the source's Xing/Info/VBRI frame. That header describes the
+  // ORIGINAL file, so a 25-second clip that contains it is reported by players
+  // (and by Android) as the full song - measured on a real track: 297.8 s for a
+  // 25 s clip. The frame holds no audio, so starting one frame later keeps the
+  // planned duration exactly.
+  if (startFrame == 0 && stream.frames.first.isMetadataFrame) {
+    startFrame = 1;
+  }
+  if (startFrame + frameCount > stream.frameCount) return null;
+
   final actualDurationMs = durationOf(frameCount);
   if (!RingtoneRules.isCompliantDuration(actualDurationMs)) return null;
 

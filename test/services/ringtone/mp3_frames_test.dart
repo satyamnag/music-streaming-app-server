@@ -24,12 +24,27 @@ Uint8List frame({
   int bitrateIndex = 9, // 9 = 128 kbps (MPEG-1 Layer III)
   int rateIndex = 0, // 0 = 44 100 Hz (MPEG-1)
   int padding = 0,
+  int channelMode = 0, // 0 = stereo, 3 = mono
+  bool crc = false,
+  String? tag, // "Xing" / "Info" / "VBRI" written at the metadata offset
 }) {
   final bytes = Uint8List(length);
   bytes[0] = 0xFF;
-  bytes[1] = 0xE0 | (versionBits << 3) | (layerBits << 1) | 0x01;
+  bytes[1] = 0xE0 | (versionBits << 3) | (layerBits << 1) | (crc ? 0 : 1);
   bytes[2] = (bitrateIndex << 4) | (rateIndex << 2) | (padding << 1);
-  bytes[3] = 0x00; // stereo, no mode extension, no emphasis
+  bytes[3] = channelMode << 6;
+  if (tag != null) {
+    // "Xing"/"Info" start the main data: header + CRC + side info. VBRI is
+    // always 32 bytes after the header.
+    final isMono = channelMode == 3;
+    final sideInfo = versionBits == 3
+        ? (isMono ? 17 : 32)
+        : (isMono ? 9 : 17);
+    final at = tag == 'VBRI' ? 4 + 32 : 4 + (crc ? 2 : 0) + sideInfo;
+    for (var i = 0; i < tag.length && at + i < bytes.length; i++) {
+      bytes[at + i] = tag.codeUnitAt(i);
+    }
+  }
   return bytes;
 }
 
@@ -321,6 +336,71 @@ void main() {
         expect(reparsed.durationMs, plan.durationMs);
         expect(RingtoneRules.isCompliantDuration(reparsed.durationMs), isTrue);
       }
+    });
+  });
+
+  group('the source Xing/Info/VBRI header never reaches a clip', () {
+    // Why this matters, measured on real audio: a 25 s clip cut from a
+    // five-minute MP3 whose first frame carried a Xing header was reported by
+    // ffprobe - and is reported by Android's MediaMetadataRetriever - as
+    // 297.8 s. The header describes the file it was written for, not the clip.
+    for (final tag in ['Xing', 'Info', 'VBRI']) {
+      test('$tag is detected and skipped', () {
+        final head = frame(length: layer3V1FrameLength, tag: tag);
+        final source = concat([head, stream(1200)]);
+        final parsed = parseMp3(source)!;
+
+        expect(parsed.frames.first.isMetadataFrame, isTrue);
+        expect(parsed.frames[1].isMetadataFrame, isFalse);
+
+        final plan = planRingtoneClip(
+          stream: parsed,
+          startMs: 0,
+          durationMs: 27000,
+        )!;
+        expect(plan.startFrame, 1, reason: 'must start past the $tag frame');
+        expect(RingtoneRules.isCompliantDuration(plan.durationMs), isTrue);
+
+        final clip = buildRingtoneClip(source, parsed, plan)!;
+        final reparsed = parseMp3(clip)!;
+        expect(reparsed.durationMs, plan.durationMs);
+        expect(reparsed.frames.first.isMetadataFrame, isFalse);
+
+        // The header must not survive anywhere in the clip.
+        final ascii = String.fromCharCodes(clip);
+        expect(ascii.contains(tag), isFalse);
+      });
+    }
+
+    test('a mono frame is detected with its shorter side information', () {
+      final head = frame(
+        length: layer3V1FrameLength,
+        channelMode: 3,
+        tag: 'Xing',
+      );
+      final parsed = parseMp3(concat([head, stream(1200)]))!;
+      expect(parsed.frames.first.isMetadataFrame, isTrue);
+    });
+
+    test('a CRC-protected frame is detected after the extra two bytes', () {
+      final head = frame(
+        length: layer3V1FrameLength,
+        crc: true,
+        tag: 'Xing',
+      );
+      final parsed = parseMp3(concat([head, stream(1200)]))!;
+      expect(parsed.frames.first.isMetadataFrame, isTrue);
+    });
+
+    test('an ordinary first frame is NOT treated as metadata', () {
+      final parsed = parseMp3(stream(1200))!;
+      expect(parsed.frames.first.isMetadataFrame, isFalse);
+      final plan = planRingtoneClip(
+        stream: parsed,
+        startMs: 0,
+        durationMs: 27000,
+      )!;
+      expect(plan.startFrame, 0);
     });
   });
 

@@ -46,21 +46,23 @@ class RingtoneBridge(
         const val CHANNEL = "com.soulfulbhakti.app/ringtone"
 
         /**
-         * The custom-ringtone length rule, mirrored from `RingtoneRules` in Dart.
+         * A sanity band for a ringtone clip, NOT the 25-30 s rule itself.
          *
-         * Dart enforces it before any bytes are written; this copy exists so a
-         * file that is obviously not a 25-30 s clip is never adopted into the
-         * system's ringtone list, even if the Dart side is wrong or bypassed.
+         * The rule is enforced frame-exactly in `RingtoneRules` (Dart) before any
+         * bytes are written; this band only stops a file that is obviously not a
+         * ringtone clip (the whole song, or a fraction of a second) from being
+         * adopted into the system's ringtone list if the Dart side is wrong or
+         * bypassed.
          *
-         * [CUSTOM_TOLERANCE_MS] is not slack in the rule: the authoritative
-         * check is frame-exact in Dart. Android's own duration reader estimates
-         * from the file rather than counting frames (a frame-counted 25.025 s
-         * clip is ~24.97 s by byte rate), so a millisecond-exact refusal here
-         * would reject clips that Dart has already proven to be in range.
+         * It is deliberately wider than the rule because Android estimates an
+         * MP3's length from its bitrate and any Xing header, and a cut clip has
+         * no header that describes it: measured with ffprobe on real
+         * ffmpeg-encoded VBR files, a true 25.0 s clip reports 24.5 s and a true
+         * 30.0 s clip reports 35.2 s. Refusing on those estimates would reject
+         * ringtones that are provably in range.
          */
-        private const val CUSTOM_MIN_MS = 25_000L
-        private const val CUSTOM_MAX_MS = 30_000L
-        private const val CUSTOM_TOLERANCE_MS = 500L
+        private const val CLIP_PLAUSIBLE_MIN_MS = 10_000L
+        private const val CLIP_PLAUSIBLE_MAX_MS = 60_000L
 
         /** Where the last custom clip we inserted is remembered, for cleanup. */
         private const val PREFS = "ringtone_bridge"
@@ -108,13 +110,18 @@ class RingtoneBridge(
                 "setRingtoneFile" -> {
                     val path = call.argument<String>("path")
                     val type = call.argument<String>("type") ?: "ringtone"
+                    // Frame-exact length from Dart; Android's own reader only
+                    // estimates it (see CLIP_PLAUSIBLE_MIN_MS).
+                    val durationMs =
+                        ((call.arguments as? Map<*, *>)?.get("durationMs") as? Number)
+                            ?.toLong()
                     if (path.isNullOrBlank()) {
                         result.error("bad_args", "path is required", null)
                         return@setMethodCallHandler
                     }
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) {
-                            applyRingtoneFile(path, type)
+                            applyRingtoneFile(path, type, durationMs)
                         }
                         result.success(ok)
                     }
@@ -144,26 +151,32 @@ class RingtoneBridge(
     /**
      * Adopts a clip Dart already cut and verified, as the chosen system sound.
      *
-     * The 25-30 second rule is enforced in Dart before the clip is written, and
-     * again by [durationMsOf] here, so an out-of-range file is refused rather
-     * than installed. Every custom clip is repeatable with no limit; this method
-     * keeps no counter.
+     * The 25-30 s rule is enforced frame-exactly in Dart before the clip is
+     * written. This side refuses a file whose length is missing or outside a
+     * plausible ringtone band, and stores that exact length in the media store,
+     * because the platform cannot measure a cut clip accurately by itself.
+     *
+     * Every custom clip is repeatable with no limit; this method keeps no
+     * counter.
      */
-    private fun applyRingtoneFile(path: String, type: String): Boolean {
+    private fun applyRingtoneFile(
+        path: String,
+        type: String,
+        durationMs: Long?,
+    ): Boolean {
         if (!Settings.System.canWrite(activity)) return false
 
         val file = File(path)
         if (!file.isFile || file.length() <= 0L) return false
 
-        val durationMs = durationMsOf(file)
-        if (durationMs != null &&
-            (durationMs < CUSTOM_MIN_MS - CUSTOM_TOLERANCE_MS ||
-                durationMs > CUSTOM_MAX_MS + CUSTOM_TOLERANCE_MS)
-        ) {
+        // Prefer the frame-exact length Dart measured; fall back to the
+        // platform estimate only when it was not supplied.
+        val clipMs = durationMs ?: durationMsOf(file) ?: return false
+        if (clipMs < CLIP_PLAUSIBLE_MIN_MS || clipMs > CLIP_PLAUSIBLE_MAX_MS) {
             return false
         }
 
-        val contentUri = copyFileToMediaStore(file) ?: return false
+        val contentUri = copyFileToMediaStore(file, clipMs) ?: return false
         return try {
             RingtoneManager.setActualDefaultRingtoneUri(
                 activity,
@@ -214,8 +227,13 @@ class RingtoneBridge(
         }
     }
 
-    /** Copies [file] into the shared media store and returns its content URI. */
-    private fun copyFileToMediaStore(file: File): Uri? {
+    /**
+     * Copies [file] into the shared media store and returns its content URI.
+     *
+     * [durationMs] is written to the row so the system's ringtone list shows the
+     * clip's real length rather than a bitrate-based estimate of it.
+     */
+    private fun copyFileToMediaStore(file: File, durationMs: Long): Uri? {
         val displayName =
             "soulfulbhakti-custom-ringtone-${System.currentTimeMillis()}.mp3"
         val values = ContentValues().apply {
@@ -224,6 +242,7 @@ class RingtoneBridge(
             put(MediaStore.Audio.Media.IS_RINGTONE, true)
             put(MediaStore.Audio.Media.IS_NOTIFICATION, true)
             put(MediaStore.Audio.Media.IS_ALARM, true)
+            put(MediaStore.Audio.Media.DURATION, durationMs)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_RINGTONES)
             }

@@ -263,6 +263,15 @@ void main() {
         isFalse,
         reason: 'a custom clip is local bytes, not a download URL',
       );
+      // Android cannot measure a cut MP3 accurately, so the frame-exact length
+      // travels with the file and is written to the media store row.
+      final forwarded = applied!.arguments['durationMs'];
+      expect(forwarded, isA<int>());
+      expect(
+        RingtoneRules.isCompliantDuration(forwarded as int),
+        isTrue,
+        reason: 'the duration handed to Android must itself be 25-30 s',
+      );
     });
 
     test('refuses a source that cannot reach 25 seconds', () async {

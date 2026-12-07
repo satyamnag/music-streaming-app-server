@@ -50,11 +50,28 @@ Three independent gates stand between a listener and a non-compliant ringtone:
    source shorter than 25 s), so nothing is cut.
 2. **Verify** - the finished bytes are re-parsed in Dart before they leave the
    process; a clip whose frames do not add up to 25-30 s is never sent.
-3. **Native re-check** - `RingtoneBridge.applyRingtoneFile` asks
-   `MediaMetadataRetriever` for the duration and refuses a file that is not
-   plausibly 25-30 s (with a documented 500 ms tolerance, because Android
-   estimates from the file rather than counting frames; the authoritative check
-   is the frame-exact one in Dart).
+3. **Native sanity check** - `RingtoneBridge.applyRingtoneFile` requires the
+   frame-exact duration from Dart (written into the media store row) and refuses
+   anything outside a plausible 10-60 s clip band, so a whole song or a
+   fraction of a second can never be adopted. It is deliberately NOT a
+   millisecond-exact re-check: Android only *estimates* an MP3's length from
+   bitrate and Xing headers, and a cut clip has no header describing itself -
+   measured with ffprobe on real ffmpeg-encoded VBR files, a true 25.0 s clip
+   reports 24.5 s and a true 30.0 s clip reports 35.2 s. The strict 25-30 s
+   guarantee is the frame count in Dart, which is unit tested and validated
+   against real audio.
+
+### The source's Xing/Info/VBRI header must never be copied
+
+A real defect found only by validating against real audio: the first MPEG frame
+of an encoded file often carries a `Xing`/`Info` (or `VBRI`) header that
+describes **the file it was written for**. A 25 s clip cut from a five-minute
+track while keeping that frame was reported by ffprobe - and is reported by
+Android's `MediaMetadataRetriever` - as **297.8 s**. `Mp3Frame.isMetadataFrame`
+now detects the header (using the layer's side-information size, the optional
+CRC and the channel mode) and `planRingtoneClip` starts one frame past it. The
+frame holds no audio, so the planned duration is unchanged, and the tests assert
+that `Xing`, `Info` and `VBRI` bytes appear nowhere in a clip.
 
 ### Bit-reservoir pre-roll
 
@@ -125,33 +142,100 @@ those devices; API 29+ is unaffected.
 
 ## 7. Verification performed
 
+### Against real audio (ffmpeg + ffprobe, on this machine)
+
+Synthetic frames prove the parser's arithmetic; only real files prove the
+feature. A catalogue original was fetched from the public CDN
+(`https://music.soulfulbhakti.com/...opus`, 297.8 s, Ogg/Opus) and turned into the
+variants an operator/admin can actually produce:
+
+| Source | What it exercises |
+| --- | --- |
+| 30 s, 48 kHz, CBR 128k, ID3v2.3 | the normal case |
+| 297.8 s (whole song), CBR | the "long file" case |
+| 30 s, 48 kHz, VBR | variable bitrate frames |
+| 30 s, 22.05 kHz, mono | MPEG-2 Layer III, mono side info |
+| 40 s, 44.1 kHz, CBR, Xing header | an operator-style ringtone clip |
+
+Results, for every start/length combination (75 windows in total):
+
+* every clip is 25.000-30.000 s **by frame count**, and re-parses to exactly the
+  planned duration;
+* `ffprobe` agrees for CBR and MPEG-2 files (25.008 / 25.025 / 28.003 / 29.988 /
+  30.000 s) and every clip passes a full `ffmpeg -f null` decode with no errors;
+* on the 40 s operator file, 21 windows across starts 0-15 s all land inside the
+  window (25.025 / 28.003 / 29.988 s) and none contains the source's `Xing`
+  header;
+* before the header fix, the same 25 s cut from the whole-song file reported
+  **297.8 s** - which is exactly the defect section 2 describes.
+
+VBR clips are the one place where a player's *reported* duration disagrees with
+the audio (24.5-35.2 s for a true 25-30 s clip), because a cut VBR stream carries
+no header describing itself. The frame count is exact, Android is told the exact
+length for the media store row, and the native guard is a plausibility band
+rather than a strict re-check for that reason.
+
+### Automated
+
 * `flutter analyze` on every touched Dart file: **No issues found**.
 * `flutter test test/services/ringtone/ test/modules/monetization/ringtone_access_test.dart test/models/metadata/ringtone_storage_path_test.dart`:
-  **all pass**, covering:
+  **63 tests, all pass**, covering:
   * frame geometry for Layer I/II/III, MPEG-1/2, 44.1 kHz and 48 kHz;
   * ID3v2 (including a v2.4 footer), junk prefixes, ID3v1 trailers;
+  * `Xing`, `Info` and `VBRI` detection (stereo, mono and CRC-protected
+    offsets), and their absence from every clip;
   * rejection of non-MPEG data, free-format/reserved headers, and a lone frame;
   * a plan inside 25-30 s for every requested length and every start position;
   * a source shorter than 25 s never producing a plan;
   * the cut clip re-parsing to the planned duration;
   * the full entitlement matrix, including repeated use;
   * the service refusing too-short, unmeasurable and unpermitted input, mapping
-    native refusal, never throwing, and repeating use with no counter;
+    native refusal, forwarding the frame-exact duration, never throwing, and
+    repeating use with no counter;
   * the model carrying `ringtoneStoragePath` through `fromJson`/`toJson`.
-* The full `flutter test` suite was run to check for regressions.
+* Full `flutter test` suite: 716 passed, with one pre-existing Windows-only
+  `catalog_cache_test` teardown failure (temp-directory deletion race, unrelated).
 
-Not verified locally, and why: this machine has no JDK on `PATH` and the
-project path contains `&`, which the repository's own `AGENTS.md` records as
-breaking the local Gradle/Flutter build. The Kotlin change is therefore
-compile-checked by the GitHub Actions release build, per the repository rule
-that every release artifact is produced there:
+### Not verified here
+
+The Kotlin is not compiled on this machine: there is no JDK on `PATH` (one
+exists at `D:\dev\.gradle\jdks\...` but the Flutter/Gradle invocation is not
+set up for it) and the project path contains `&`, which the repository's own
+`AGENTS.md` records as breaking the local build. Per the repository rule that
+every release artifact is produced in CI, the compile check is:
 
 ```
 gh workflow run android-release.yml --repo satyamnag/music-streaming-app-server \
   --ref main -f channel=stable -f format=apk -f flavor=stable
 ```
 
-## 8. On-device check list
+## 8. Catalogue content: the one thing the app cannot supply
+
+Measured against the live Supabase project (`ngemrcsdfxufxnazeqke`) on
+2026-12-07:
+
+| Fact | Value |
+| --- | --- |
+| tracks | 104 (94 free, 10 paid) |
+| tracks with `ringtone_storage_path` | **0** |
+| tracks with a karaoke file (for comparison) | 23 |
+
+So the app is ready, but **no track currently offers a ringtone**: both actions
+stay hidden until at least one track gets a ringtone MP3. Producing that content
+is an operator action, and a 40 s CBR MP3 is the shape the feature expects:
+
+```
+ffmpeg -ss <start> -t 40 -i <track>.opus \
+  -c:a libmp3lame -b:a 128k -ar 44100 -ac 2 -id3v2_version 3 \
+  -metadata title="<track title>" -metadata artist="Soulful Bhakti" <track>.mp3
+```
+
+then upload it in the admin panel (Tracks -> edit -> *Ringtone File (.mp3)*) or
+via `POST /api/admin/upload` with `kind=ringtone`, and save the track. A 40 s
+clip leaves a 0-15 s start range for custom windows; a longer clip widens it, and
+anything under 25 s supports the available ringtone only.
+
+## 9. On-device check list
 
 1. Sign in with a free account, play a **free** track that has a ringtone, tap
    the ringtone icon, grant "modify system settings" when asked, tap again.

@@ -59,6 +59,17 @@ class Mp3Frame {
   /// MPEG version: 1, 2 or 25 (the 2.5 extension).
   final int version;
 
+  /// Whether this frame is a metadata carrier rather than audio.
+  ///
+  /// The first frame of an encoded file may hold a `Xing`/`Info` or `VBRI`
+  /// header. That header describes THE FILE IT WAS WRITTEN FOR, so copying it
+  /// into a 25-second clip makes players (ffprobe, Android's
+  /// `MediaMetadataRetriever`) report the original song's length - measured on
+  /// a real five-minute track, a 25 s clip reported 297.8 s. A clip must
+  /// therefore never contain it; `planRingtoneClip` starts past it. Since the
+  /// frame carries no audio, dropping it changes the audio duration by nothing.
+  final bool isMetadataFrame;
+
   const Mp3Frame({
     required this.offset,
     required this.length,
@@ -66,9 +77,22 @@ class Mp3Frame {
     required this.samplesPerFrame,
     required this.layer,
     required this.version,
+    required this.isMetadataFrame,
   });
 
   int get end => offset + length;
+}
+
+const List<int> _tagXing = [0x58, 0x69, 0x6E, 0x67]; // 'Xing'
+const List<int> _tagInfo = [0x49, 0x6E, 0x66, 0x6F]; // 'Info'
+const List<int> _tagVbri = [0x56, 0x42, 0x52, 0x49]; // 'VBRI'
+
+bool _hasAsciiAt(Uint8List bytes, int offset, List<int> tag) {
+  if (offset < 0 || offset + tag.length > bytes.length) return false;
+  for (var i = 0; i < tag.length; i++) {
+    if (bytes[offset + i] != tag[i]) return false;
+  }
+  return true;
 }
 
 /// A parsed MPEG audio stream: every audio frame, in order.
@@ -127,6 +151,8 @@ Mp3Stream? parseMp3(Uint8List bytes) {
         samplesPerFrame: header.samplesPerFrame,
         layer: header.layer,
         version: header.version,
+        isMetadataFrame:
+            _isMetadataFrame(bytes, offset, header),
       ),
     );
     offset += header.length;
@@ -276,13 +302,37 @@ class _Header {
   final int layer;
   final int version;
 
+  /// Channel mode bits: 0 stereo, 1 joint stereo, 2 dual channel, 3 mono.
+  final int channelMode;
+
+  /// True when a 16-bit CRC follows the header (protection bit cleared).
+  final bool crcProtected;
+
   const _Header({
     required this.length,
     required this.sampleRate,
     required this.samplesPerFrame,
     required this.layer,
     required this.version,
+    required this.channelMode,
+    required this.crcProtected,
   });
+}
+
+/// Whether the frame at [offset] carries a `Xing`/`Info`/`VBRI` header instead
+/// of audio (see [Mp3Frame.isMetadataFrame]).
+bool _isMetadataFrame(Uint8List bytes, int offset, _Header header) {
+  // "Xing"/"Info" start the frame's main data: header (4) + optional CRC (2) +
+  // side information (17/32 bytes for MPEG-1 mono/stereo, 9/17 for MPEG-2/2.5).
+  final sideInfoBytes = header.version == 1
+      ? (header.channelMode == 3 ? 17 : 32)
+      : (header.channelMode == 3 ? 9 : 17);
+  final mainData =
+      offset + 4 + (header.crcProtected ? 2 : 0) + sideInfoBytes;
+  return _hasAsciiAt(bytes, mainData, _tagXing) ||
+      _hasAsciiAt(bytes, mainData, _tagInfo) ||
+      // VBRI is always 32 bytes after the frame header.
+      _hasAsciiAt(bytes, offset + 4 + 32, _tagVbri);
 }
 
 _Header? _readHeader(Uint8List bytes, int index) {
@@ -305,6 +355,9 @@ _Header? _readHeader(Uint8List bytes, int index) {
   if (layerBits == 0) return null;
   final layer = 4 - layerBits;
 
+  // Protection bit: 0 means a 16-bit CRC follows the header.
+  final crcProtected = (bytes[index + 1] & 0x01) == 0;
+
   // Bitrate index: 0000 = free format (length is unknowable here), 1111 = bad.
   final bitrateIndex = (bytes[index + 2] >> 4) & 0x0F;
   if (bitrateIndex == 0 || bitrateIndex == 15) return null;
@@ -316,6 +369,10 @@ _Header? _readHeader(Uint8List bytes, int index) {
   // Padding bit: one extra slot, which is 1 byte for Layers II/III and 4 bytes
   // for Layer I (the slot size of each layer).
   final padding = (bytes[index + 2] >> 1) & 0x01;
+
+  // Channel mode, needed to find the side information (and therefore whether
+  // this frame is a metadata carrier).
+  final channelMode = (bytes[index + 3] >> 6) & 0x03;
 
   final sampleRate = _sampleRateOf(version, rateIndex);
   final bitrateKbps = _bitrateKbps(version, layer, bitrateIndex);
@@ -337,5 +394,7 @@ _Header? _readHeader(Uint8List bytes, int index) {
     samplesPerFrame: _samplesPerFrameOf(version, layer),
     layer: layer,
     version: version,
+    channelMode: channelMode,
+    crcProtected: crcProtected,
   );
 }

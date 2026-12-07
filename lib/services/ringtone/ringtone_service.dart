@@ -268,6 +268,11 @@ class RingtoneService {
       final ok = await _channel.invokeMethod<bool>('setRingtoneFile', {
         'path': clipFile.path,
         'type': type.name,
+        // The frame-exact length, measured from the bytes that were just
+        // written. Android's own reader only estimates an MP3's duration from
+        // its bitrate, and a cut clip carries no header describing itself, so
+        // this is the only accurate number available to the media store.
+        'durationMs': measured,
       });
       return ok == true ? RingtoneResult.success : RingtoneResult.nativeFailed;
     } catch (_) {
