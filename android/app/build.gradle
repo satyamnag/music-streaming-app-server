@@ -120,21 +120,21 @@ android {
     productFlavors {
         nightly {
             dimension "default"
-            resValue "string", "app_name_en", "Soulful Bhakti Nightly"
+            resValue "string", "app_name_en", "Soulful Bhakti Songs Nightly"
             applicationIdSuffix ".nightly"
             versionNameSuffix "-nightly"
             signingConfig signingConfigs.release
         }
         dev {
             dimension "default"
-            resValue "string", "app_name_en", "Soulful Bhakti Dev"
+            resValue "string", "app_name_en", "Soulful Bhakti Songs Dev"
             applicationIdSuffix ".dev"
             versionNameSuffix "-dev"
             signingConfig signingConfigs.release
         }
         stable {
             dimension "default"
-            resValue "string", "app_name_en", "Soulful Bhakti"
+            resValue "string", "app_name_en", "Soulful Bhakti Songs"
             signingConfig signingConfigs.release
         }
     }

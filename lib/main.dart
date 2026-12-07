@@ -320,7 +320,7 @@ Future<void> main(List<String> rawArgs) async {
     final database = AppDatabase();
 
     if (kIsDesktop) {
-      await localNotifier.setup(appName: "Soulful Bhakti");
+      await localNotifier.setup(appName: "Soulful Bhakti Songs");
       await WindowManagerTools.initialize();
     }
 
@@ -511,7 +511,7 @@ class Sangeet extends HookConsumerWidget {
       ],
       routerConfig: router.config(),
       debugShowCheckedModeBanner: false,
-      title: 'Soulful Bhakti',
+      title: 'Soulful Bhakti Songs',
       builder: (context, child) {
         child = ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(
