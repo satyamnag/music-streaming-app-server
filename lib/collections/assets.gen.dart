@@ -14,6 +14,10 @@ import 'package:flutter/widgets.dart';
 class $AssetsBrandingGen {
   const $AssetsBrandingGen();
 
+  /// File path: assets/branding/app-icon.png
+  AssetGenImage get appIcon =>
+      const AssetGenImage('assets/branding/app-icon.png');
+
   /// File path: assets/branding/sangeet-logo-light.png
   AssetGenImage get sangeetLogoLight =>
       const AssetGenImage('assets/branding/sangeet-logo-light.png');
@@ -35,6 +39,7 @@ class $AssetsBrandingGen {
 
   /// List of all assets
   List<dynamic> get values => [
+        appIcon,
         sangeetLogoLight,
         sangeetLogoIco,
         sangeetLogoPng,

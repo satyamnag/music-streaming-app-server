@@ -4,17 +4,24 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/extensions/context.dart';
-import 'package:sangeet/provider/audio_player/audio_player.dart';
+import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/player/player_ui_metrics.dart';
+import 'package:sangeet/modules/player/ringtone_options.dart';
+import 'package:sangeet/provider/audio_player/audio_player.dart';
 import 'package:sangeet/services/ringtone/ringtone_service.dart';
 
-/// "Set as ringtone" action, shared by the maximised player (via
-/// [PlayerActions]) and the collapsed mini player.
+/// "Ringtone" action, shared by the maximised player (via [PlayerActions]) and
+/// the collapsed mini player.
 ///
-/// Intensity renders nothing when ringtones are unsupported on the platform or
-/// when the active track has no ringtone file, so the player never shows an
-/// action that cannot work. Ringtones require a separate MP3 because Android's
-/// RingtoneManager cannot use the streamed .opus original.
+/// Renders nothing when ringtones are unsupported on the platform or when the
+/// active track has no ringtone file, so the player never shows an action that
+/// cannot work. Ringtones need a separate MP3 because Android's RingtoneManager
+/// cannot use the streamed .opus original.
+///
+/// Tapping opens [openRingtoneOptions], which offers the track's **available**
+/// ringtone and a **custom 25-30 second clip** cut from it. Both are gated by
+/// sign-in and by the track's tier (see `ringtone_access.dart`), and both can be
+/// repeated without any limit.
 ///
 /// ignore: avoid_redundant_argument_values
 class RingtoneActionButton extends HookConsumerWidget {
@@ -25,21 +32,15 @@ class RingtoneActionButton extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, ref) {
     final service = RingtoneService.instance;
-    final playlist = ref.watch(audioPlayerProvider);
-    final track = playlist.activeTrack;
+    final track = ref.watch(audioPlayerProvider.select((s) => s.activeTrack));
 
-    // The metadata model carries the R2 object key under 'ringtoneStoragePath'
+    // The model carries the R2 object key under `ringtoneStoragePath`
     // (populated in supabase_data.dart). Tracks without one hide the action.
     final storagePath = useMemoized(
       () {
-        if (track == null) return null;
-        try {
-          final dynamic t = track;
-          final value = t.ringtoneStoragePath;
-          return value is String && value.trim().isNotEmpty ? value : null;
-        } catch (_) {
-          return null;
-        }
+        if (track is! SangeetFullTrackObject) return null;
+        final value = track.ringtoneStoragePath;
+        return value != null && value.trim().isNotEmpty ? value : null;
       },
       [track],
     );
@@ -58,25 +59,12 @@ class RingtoneActionButton extends HookConsumerWidget {
           SangeetIcons.ringtone,
           size: kPlayerIconSize,
         ),
-        onPressed: () async {
-          // WRITE_SETTINGS is a special permission the user grants on a system
-          // screen, so ask for it first and let the next tap do the work.
-          if (!await service.canWrite()) {
-            await service.requestWrite();
-            return;
-          }
-          final ok = await service.setFromStoragePath(
-            storagePath,
-            RingtoneType.ringtone,
-          );
-          if (!context.mounted) return;
-          final message =
-              ok ? context.l10n.ringtone_set : context.l10n.ringtone_failed;
-          showToast(
-            context: context,
-            builder: (context, _) => Text(message),
-          );
-        },
+        onPressed: () => openRingtoneOptions(
+          context: context,
+          ref: ref,
+          track: track,
+          storagePath: storagePath,
+        ),
       ),
     );
   }

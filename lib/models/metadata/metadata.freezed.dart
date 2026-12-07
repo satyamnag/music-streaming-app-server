@@ -5146,6 +5146,7 @@ mixin _$SangeetTrackObject {
             String? language,
             int? featuredOrder,
             String? karaokeStoragePath,
+            String? ringtoneStoragePath,
             String? plainLyrics,
             String? plainLyricsEn,
             String? plainLyricsHi,
@@ -5182,6 +5183,7 @@ mixin _$SangeetTrackObject {
             String? language,
             int? featuredOrder,
             String? karaokeStoragePath,
+            String? ringtoneStoragePath,
             String? plainLyrics,
             String? plainLyricsEn,
             String? plainLyricsHi,
@@ -5218,6 +5220,7 @@ mixin _$SangeetTrackObject {
             String? language,
             int? featuredOrder,
             String? karaokeStoragePath,
+            String? ringtoneStoragePath,
             String? plainLyrics,
             String? plainLyricsEn,
             String? plainLyricsHi,
@@ -5520,6 +5523,7 @@ class _$SangeetLocalTrackObjectImpl implements SangeetLocalTrackObject {
             String? language,
             int? featuredOrder,
             String? karaokeStoragePath,
+            String? ringtoneStoragePath,
             String? plainLyrics,
             String? plainLyricsEn,
             String? plainLyricsHi,
@@ -5559,6 +5563,7 @@ class _$SangeetLocalTrackObjectImpl implements SangeetLocalTrackObject {
             String? language,
             int? featuredOrder,
             String? karaokeStoragePath,
+            String? ringtoneStoragePath,
             String? plainLyrics,
             String? plainLyricsEn,
             String? plainLyricsHi,
@@ -5598,6 +5603,7 @@ class _$SangeetLocalTrackObjectImpl implements SangeetLocalTrackObject {
             String? language,
             int? featuredOrder,
             String? karaokeStoragePath,
+            String? ringtoneStoragePath,
             String? plainLyrics,
             String? plainLyricsEn,
             String? plainLyricsHi,
@@ -5712,6 +5718,7 @@ abstract class _$$SangeetFullTrackObjectImplCopyWith<$Res>
       String? language,
       int? featuredOrder,
       String? karaokeStoragePath,
+      String? ringtoneStoragePath,
       String? plainLyrics,
       String? plainLyricsEn,
       String? plainLyricsHi,
@@ -5752,6 +5759,7 @@ class __$$SangeetFullTrackObjectImplCopyWithImpl<$Res>
     Object? language = freezed,
     Object? featuredOrder = freezed,
     Object? karaokeStoragePath = freezed,
+    Object? ringtoneStoragePath = freezed,
     Object? plainLyrics = freezed,
     Object? plainLyricsEn = freezed,
     Object? plainLyricsHi = freezed,
@@ -5811,6 +5819,10 @@ class __$$SangeetFullTrackObjectImplCopyWithImpl<$Res>
           ? _value.karaokeStoragePath
           : karaokeStoragePath // ignore: cast_nullable_to_non_nullable
               as String?,
+      ringtoneStoragePath: freezed == ringtoneStoragePath
+          ? _value.ringtoneStoragePath
+          : ringtoneStoragePath // ignore: cast_nullable_to_non_nullable
+              as String?,
       plainLyrics: freezed == plainLyrics
           ? _value.plainLyrics
           : plainLyrics // ignore: cast_nullable_to_non_nullable
@@ -5867,6 +5879,7 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
       this.language,
       this.featuredOrder,
       this.karaokeStoragePath,
+      this.ringtoneStoragePath,
       this.plainLyrics,
       this.plainLyricsEn,
       this.plainLyricsHi,
@@ -5915,6 +5928,20 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
   final int? featuredOrder;
   @override
   final String? karaokeStoragePath;
+
+  /// R2 object key of this track's ringtone MP3 (`tracks.ringtone_storage_path`).
+  ///
+  /// A separate file from [karaokeStoragePath] and from the streamed `.opus`
+  /// original, because Android's `RingtoneManager` cannot use `.opus`. Null
+  /// means the track offers no ringtone, and the player hides the ringtone
+  /// action for it.
+  ///
+  /// THIS FIELD MUST STAY ON THE MODEL. The server payload has carried
+  /// `ringtoneStoragePath` since migration 019, but the model never declared
+  /// it, so `fromJson` silently dropped it and the player's dynamic read threw
+  /// (and was swallowed) - which hid the ringtone action for every track.
+  @override
+  final String? ringtoneStoragePath;
   @override
   final String? plainLyrics;
   @override
@@ -5955,7 +5982,7 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
 
   @override
   String toString() {
-    return 'SangeetTrackObject.full(id: $id, name: $name, externalUri: $externalUri, artists: $artists, album: $album, durationMs: $durationMs, isrc: $isrc, explicit: $explicit, status: $status, language: $language, featuredOrder: $featuredOrder, karaokeStoragePath: $karaokeStoragePath, plainLyrics: $plainLyrics, plainLyricsEn: $plainLyricsEn, plainLyricsHi: $plainLyricsHi, plainLyricsEnTr: $plainLyricsEnTr, plainLyricsHiTr: $plainLyricsHiTr, cardBgColor: $cardBgColor, cardTextColor: $cardTextColor, miniplayerBgColor: $miniplayerBgColor, tags: $tags)';
+    return 'SangeetTrackObject.full(id: $id, name: $name, externalUri: $externalUri, artists: $artists, album: $album, durationMs: $durationMs, isrc: $isrc, explicit: $explicit, status: $status, language: $language, featuredOrder: $featuredOrder, karaokeStoragePath: $karaokeStoragePath, ringtoneStoragePath: $ringtoneStoragePath, plainLyrics: $plainLyrics, plainLyricsEn: $plainLyricsEn, plainLyricsHi: $plainLyricsHi, plainLyricsEnTr: $plainLyricsEnTr, plainLyricsHiTr: $plainLyricsHiTr, cardBgColor: $cardBgColor, cardTextColor: $cardTextColor, miniplayerBgColor: $miniplayerBgColor, tags: $tags)';
   }
 
   @override
@@ -5981,6 +6008,8 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
                 other.featuredOrder == featuredOrder) &&
             (identical(other.karaokeStoragePath, karaokeStoragePath) ||
                 other.karaokeStoragePath == karaokeStoragePath) &&
+            (identical(other.ringtoneStoragePath, ringtoneStoragePath) ||
+                other.ringtoneStoragePath == ringtoneStoragePath) &&
             (identical(other.plainLyrics, plainLyrics) ||
                 other.plainLyrics == plainLyrics) &&
             (identical(other.plainLyricsEn, plainLyricsEn) ||
@@ -6016,6 +6045,7 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
         language,
         featuredOrder,
         karaokeStoragePath,
+        ringtoneStoragePath,
         plainLyrics,
         plainLyricsEn,
         plainLyricsHi,
@@ -6061,6 +6091,7 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
             String? language,
             int? featuredOrder,
             String? karaokeStoragePath,
+            String? ringtoneStoragePath,
             String? plainLyrics,
             String? plainLyricsEn,
             String? plainLyricsHi,
@@ -6085,6 +6116,7 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
         language,
         featuredOrder,
         karaokeStoragePath,
+        ringtoneStoragePath,
         plainLyrics,
         plainLyricsEn,
         plainLyricsHi,
@@ -6121,6 +6153,7 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
             String? language,
             int? featuredOrder,
             String? karaokeStoragePath,
+            String? ringtoneStoragePath,
             String? plainLyrics,
             String? plainLyricsEn,
             String? plainLyricsHi,
@@ -6145,6 +6178,7 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
         language,
         featuredOrder,
         karaokeStoragePath,
+        ringtoneStoragePath,
         plainLyrics,
         plainLyricsEn,
         plainLyricsHi,
@@ -6181,6 +6215,7 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
             String? language,
             int? featuredOrder,
             String? karaokeStoragePath,
+            String? ringtoneStoragePath,
             String? plainLyrics,
             String? plainLyricsEn,
             String? plainLyricsHi,
@@ -6207,6 +6242,7 @@ class _$SangeetFullTrackObjectImpl implements SangeetFullTrackObject {
           language,
           featuredOrder,
           karaokeStoragePath,
+          ringtoneStoragePath,
           plainLyrics,
           plainLyricsEn,
           plainLyricsHi,
@@ -6273,6 +6309,7 @@ abstract class SangeetFullTrackObject implements SangeetTrackObject {
       final String? language,
       final int? featuredOrder,
       final String? karaokeStoragePath,
+      final String? ringtoneStoragePath,
       final String? plainLyrics,
       final String? plainLyricsEn,
       final String? plainLyricsHi,
@@ -6304,6 +6341,19 @@ abstract class SangeetFullTrackObject implements SangeetTrackObject {
   String? get language;
   int? get featuredOrder;
   String? get karaokeStoragePath;
+
+  /// R2 object key of this track's ringtone MP3 (`tracks.ringtone_storage_path`).
+  ///
+  /// A separate file from [karaokeStoragePath] and from the streamed `.opus`
+  /// original, because Android's `RingtoneManager` cannot use `.opus`. Null
+  /// means the track offers no ringtone, and the player hides the ringtone
+  /// action for it.
+  ///
+  /// THIS FIELD MUST STAY ON THE MODEL. The server payload has carried
+  /// `ringtoneStoragePath` since migration 019, but the model never declared
+  /// it, so `fromJson` silently dropped it and the player's dynamic read threw
+  /// (and was swallowed) - which hid the ringtone action for every track.
+  String? get ringtoneStoragePath;
   String? get plainLyrics;
   String? get plainLyricsEn;
   String? get plainLyricsHi;

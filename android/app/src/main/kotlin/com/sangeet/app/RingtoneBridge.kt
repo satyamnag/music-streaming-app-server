@@ -2,7 +2,9 @@ package com.sangeet.app
 
 import android.app.Activity
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.media.MediaMetadataRetriever
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -14,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -41,6 +44,27 @@ class RingtoneBridge(
 ) {
     companion object {
         const val CHANNEL = "com.soulfulbhakti.app/ringtone"
+
+        /**
+         * The custom-ringtone length rule, mirrored from `RingtoneRules` in Dart.
+         *
+         * Dart enforces it before any bytes are written; this copy exists so a
+         * file that is obviously not a 25-30 s clip is never adopted into the
+         * system's ringtone list, even if the Dart side is wrong or bypassed.
+         *
+         * [CUSTOM_TOLERANCE_MS] is not slack in the rule: the authoritative
+         * check is frame-exact in Dart. Android's own duration reader estimates
+         * from the file rather than counting frames (a frame-counted 25.025 s
+         * clip is ~24.97 s by byte rate), so a millisecond-exact refusal here
+         * would reject clips that Dart has already proven to be in range.
+         */
+        private const val CUSTOM_MIN_MS = 25_000L
+        private const val CUSTOM_MAX_MS = 30_000L
+        private const val CUSTOM_TOLERANCE_MS = 500L
+
+        /** Where the last custom clip we inserted is remembered, for cleanup. */
+        private const val PREFS = "ringtone_bridge"
+        private const val KEY_LAST_CUSTOM_CLIP = "last_custom_clip_uri"
     }
 
     fun register(channel: MethodChannel) {
@@ -78,6 +102,24 @@ class RingtoneBridge(
                     }
                 }
 
+                // A custom clip that Dart already cut and verified. The bytes
+                // never leave the device: Dart writes them to its own cache and
+                // this side copies that file into the shared media store.
+                "setRingtoneFile" -> {
+                    val path = call.argument<String>("path")
+                    val type = call.argument<String>("type") ?: "ringtone"
+                    if (path.isNullOrBlank()) {
+                        result.error("bad_args", "path is required", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) {
+                            applyRingtoneFile(path, type)
+                        }
+                        result.success(ok)
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -88,15 +130,157 @@ class RingtoneBridge(
         if (!Settings.System.canWrite(activity)) return false
         return try {
             val contentUri = downloadToMediaStore(url) ?: return false
-            val ringtoneType = when (type) {
-                "notification" -> RingtoneManager.TYPE_NOTIFICATION
-                "alarm" -> RingtoneManager.TYPE_ALARM
-                else -> RingtoneManager.TYPE_RINGTONE
-            }
-            RingtoneManager.setActualDefaultRingtoneUri(activity, ringtoneType, contentUri)
+            RingtoneManager.setActualDefaultRingtoneUri(
+                activity,
+                ringtoneType(type),
+                contentUri,
+            )
             true
         } catch (t: Throwable) {
             false
+        }
+    }
+
+    /**
+     * Adopts a clip Dart already cut and verified, as the chosen system sound.
+     *
+     * The 25-30 second rule is enforced in Dart before the clip is written, and
+     * again by [durationMsOf] here, so an out-of-range file is refused rather
+     * than installed. Every custom clip is repeatable with no limit; this method
+     * keeps no counter.
+     */
+    private fun applyRingtoneFile(path: String, type: String): Boolean {
+        if (!Settings.System.canWrite(activity)) return false
+
+        val file = File(path)
+        if (!file.isFile || file.length() <= 0L) return false
+
+        val durationMs = durationMsOf(file)
+        if (durationMs != null &&
+            (durationMs < CUSTOM_MIN_MS - CUSTOM_TOLERANCE_MS ||
+                durationMs > CUSTOM_MAX_MS + CUSTOM_TOLERANCE_MS)
+        ) {
+            return false
+        }
+
+        val contentUri = copyFileToMediaStore(file) ?: return false
+        return try {
+            RingtoneManager.setActualDefaultRingtoneUri(
+                activity,
+                ringtoneType(type),
+                contentUri,
+            )
+            rememberCustomClip(contentUri)
+            true
+        } catch (t: Throwable) {
+            // A row that could not be made the default is useless; drop it.
+            try {
+                activity.contentResolver.delete(contentUri, null, null)
+            } catch (_: Throwable) {
+            }
+            false
+        }
+    }
+
+    /** Which `RingtoneManager` default [type] names. */
+    private fun ringtoneType(type: String): Int = when (type) {
+        "notification" -> RingtoneManager.TYPE_NOTIFICATION
+        "alarm" -> RingtoneManager.TYPE_ALARM
+        else -> RingtoneManager.TYPE_RINGTONE
+    }
+
+    /**
+     * Duration of [file] in milliseconds, or null when the platform cannot
+     * report one.
+     *
+     * Null is deliberately NOT a refusal: an unreadable duration must not block
+     * a clip Dart has already measured frame by frame. A duration that IS
+     * reported and is outside 25-30 s is a refusal.
+     */
+    private fun durationMsOf(file: File): Long? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            retriever
+                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+        } catch (t: Throwable) {
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** Copies [file] into the shared media store and returns its content URI. */
+    private fun copyFileToMediaStore(file: File): Uri? {
+        val displayName =
+            "soulfulbhakti-custom-ringtone-${System.currentTimeMillis()}.mp3"
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
+            put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+            put(MediaStore.Audio.Media.IS_RINGTONE, true)
+            put(MediaStore.Audio.Media.IS_NOTIFICATION, true)
+            put(MediaStore.Audio.Media.IS_ALARM, true)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_RINGTONES)
+            }
+        }
+
+        val resolver = activity.contentResolver
+        val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        } else {
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        }
+
+        val uri = resolver.insert(collection, values) ?: return null
+        try {
+            val out = resolver.openOutputStream(uri)
+                ?: throw IllegalStateException("no output stream")
+            out.use { sink -> file.inputStream().use { it.copyTo(sink) } }
+        } catch (t: Throwable) {
+            // A partial file would be unusable as a ringtone; remove it.
+            try {
+                resolver.delete(uri, null, null)
+            } catch (_: Throwable) {
+            }
+            return null
+        }
+        return uri
+    }
+
+    /**
+     * Remembers the clip just installed and removes the previous one.
+     *
+     * Setting a custom ringtone any number of times would otherwise leave one
+     * ~half-megabyte MP3 behind per attempt. Only the clip this bridge created
+     * is ever considered, and only when the platform is no longer using it as a
+     * default sound - deleting the sound that is currently set would silence
+     * the phone instead of tidying it.
+     */
+    private fun rememberCustomClip(uri: Uri) {
+        try {
+            val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val previous = prefs.getString(KEY_LAST_CUSTOM_CLIP, null)
+            prefs.edit().putString(KEY_LAST_CUSTOM_CLIP, uri.toString()).apply()
+
+            if (previous == null || previous == uri.toString()) return
+
+            val types = intArrayOf(
+                RingtoneManager.TYPE_RINGTONE,
+                RingtoneManager.TYPE_NOTIFICATION,
+                RingtoneManager.TYPE_ALARM,
+            )
+            for (type in types) {
+                val current = RingtoneManager.getActualDefaultRingtoneUri(activity, type)
+                if (current != null && current.toString() == previous) return
+            }
+            activity.contentResolver.delete(Uri.parse(previous), null, null)
+        } catch (t: Throwable) {
+            // Storage hygiene only: cleanup must never fail a successful set.
         }
     }
 

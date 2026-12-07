@@ -25,6 +25,18 @@ class SangeetTrackObject with _$SangeetTrackObject {
     String? language,
     int? featuredOrder,
     String? karaokeStoragePath,
+    /// R2 object key of this track's ringtone MP3 (`tracks.ringtone_storage_path`).
+    ///
+    /// A separate file from [karaokeStoragePath] and from the streamed `.opus`
+    /// original, because Android's `RingtoneManager` cannot use `.opus`. Null
+    /// means the track offers no ringtone, and the player hides the ringtone
+    /// action for it.
+    ///
+    /// THIS FIELD MUST STAY ON THE MODEL. The server payload has carried
+    /// `ringtoneStoragePath` since migration 019, but the model never declared
+    /// it, so `fromJson` silently dropped it and the player's dynamic read threw
+    /// (and was swallowed) - which hid the ringtone action for every track.
+    String? ringtoneStoragePath,
     String? plainLyrics,
     String? plainLyricsEn,
     String? plainLyricsHi,

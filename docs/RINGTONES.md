@@ -1,0 +1,167 @@
+# Ringtones: entitlements and custom 25-30 second clips
+
+This document records what the ringtone feature does, who may use it, how the
+25-30 second rule is guaranteed, and what was verified. It is the reference for
+anyone changing `lib/services/ringtone/**`, `lib/modules/player/ringtone_*`,
+`lib/modules/monetization/ringtone_access.dart`, or
+`android/app/src/main/kotlin/com/sangeet/app/RingtoneBridge.kt`.
+
+## 1. The product rule
+
+Both ringtone actions - "use the track's available ringtone" and "create a
+custom 25-30 second ringtone" - follow the **same** entitlement:
+
+| Listener             | Free track         | Paid track             |
+| -------------------- | ------------------ | ---------------------- |
+| Signed out           | no - sign in first | no - sign in first     |
+| Signed in, free plan | yes, unlimited     | no - paid plan needed  |
+| Signed in, paid plan | yes, unlimited     | yes, unlimited         |
+
+**"Unlimited" is literal.** There is no counter, no daily cap, no once-per-track
+restriction and no rate limit anywhere in the Dart service, the native bridge or
+the screens. Repeating the action - even on the same track with the same window -
+always starts from the same state.
+
+The rule lives in exactly one place: `canUseTrackForRingtone` in
+`lib/modules/monetization/ringtone_access.dart`. `RingtoneAccess.isPremiumUser`
+comes from the app's existing `PremiumAccess` (Superwall OR the Razorpay web
+rail, both ANDed with a signed-in account), so ringtones agree with playback:
+a free listener cannot play a paid track, and cannot set its ringtone either.
+
+## 2. The 25-30 second rule, and why it cannot drift
+
+A custom ringtone is a contiguous run of **MPEG audio frames** cut out of the
+track's ringtone MP3. Nothing is decoded or re-encoded:
+
+* `lib/services/ringtone/mp3_frames.dart` parses the frame stream (frame sync,
+  MPEG version, layer, bitrate/samplerate indices, padding, ID3v2 tags).
+* `lib/services/ringtone/ringtone_clip.dart` converts the requested window into
+  a **frame count**, verifies that count's own duration is inside 25 000-30 000
+  ms, and copies those frames.
+
+Because a frame is a fixed number of samples, the duration of the result is
+exactly `frames x samplesPerFrame / sampleRate` - it is computed, not measured
+after the fact. `RingtoneRules.minDurationMs` / `maxDurationMs` are the only
+place the numbers appear, and every plan is re-checked against them.
+
+Three independent gates stand between a listener and a non-compliant ringtone:
+
+1. **Plan** - `planRingtoneClip` returns null when no window fits (for example a
+   source shorter than 25 s), so nothing is cut.
+2. **Verify** - the finished bytes are re-parsed in Dart before they leave the
+   process; a clip whose frames do not add up to 25-30 s is never sent.
+3. **Native re-check** - `RingtoneBridge.applyRingtoneFile` asks
+   `MediaMetadataRetriever` for the duration and refuses a file that is not
+   plausibly 25-30 s (with a documented 500 ms tolerance, because Android
+   estimates from the file rather than counting frames; the authoritative check
+   is the frame-exact one in Dart).
+
+### Bit-reservoir pre-roll
+
+Layer III frames are not fully independent: the reference warns that "in the
+worst case, 9 input frames may be needed before being able to decode one single
+frame" (MP3'Tech, *MPEG Audio Layer I/II/III frame header*, from ISO/IEC
+11172-3 / 13818-3). A cut therefore keeps up to 9 extra frames **in front of**
+the chosen start - inside the 25-30 s budget, never added to it - so a decoder
+has the reservoir it needs when the audible window begins.
+
+## 3. What the listener sees
+
+The player's ringtone icon is unchanged until the track offers a ringtone file.
+Tapping it now opens a small chooser:
+
+* **Use available ringtone** - the exact previous behaviour: the track's
+  ringtone MP3 is downloaded and set as the device ringtone.
+* **Create custom ringtone** - measures the track's ringtone MP3, offers a
+  25-30 s length slider and a start slider, then cuts and sets that window.
+
+The chooser is one extra tap compared with the old immediate-set button, which
+is unavoidable once there are two actions. Everything else - the glyph, the
+tooltip, where the icon appears (max player and mini player) - is unchanged.
+
+New UI copy is literal English, matching
+`lib/modules/player/wallpaper_action_button.dart`: the generated localizations
+are per-locale classes and adding keys would regenerate ~30 of them for a
+handful of strings. Result toasts reuse the existing localized
+`ringtone_set` / `ringtone_failed` strings.
+
+## 4. Fixed in passing: the ringtone action was hidden for every track
+
+`lib/provider/server/routes/supabase_data.dart` has carried
+`ringtoneStoragePath` since migration 019, but `SangeetFullTrackObject` never
+declared the field, so `fromJson` silently dropped it and the player's dynamic
+read threw and was swallowed. The action was therefore hidden for every track.
+
+`lib/models/metadata/track.dart` now declares `ringtoneStoragePath`, the code
+was regenerated (`dart run build_runner build`), and
+`test/models/metadata/ringtone_storage_path_test.dart` guards it.
+
+## 5. Storage hygiene
+
+Each set writes a new file into the shared `Ringtones` collection. Setting a
+custom ringtone repeatedly would otherwise leave one ~0.5 MB MP3 per attempt, so
+the bridge remembers the previous **custom** clip it inserted and deletes it once
+it is no longer the platform default for ringtone, notification or alarm. It
+never deletes a sound the system is still using, and it never touches files it
+did not create. A failed cleanup can never fail a successful set.
+
+## 6. Source material and its limit
+
+A custom clip is cut from the track's ringtone MP3 (`ringtone_storage_path`),
+not from the streamed `.opus` original: `RingtoneManager` cannot use `.opus`,
+and transcoding it on device would mean a decoder/encoder pipeline on every
+Android version instead of a lossless frame copy.
+
+Consequence, stated plainly: **a track whose ringtone MP3 is shorter than 25 s
+cannot produce a custom ringtone.** The dialog says so and offers the available
+ringtone instead. The operator guide already asks for 20-40 s ringtone clips; to
+allow a custom window at any offset, the uploaded ringtone MP3 should be at
+least 30 s long.
+
+Devices on API 28 and below need `WRITE_EXTERNAL_STORAGE` to insert into the
+media store, which this app does not declare. That is pre-existing behaviour of
+the feature (and unchanged by this work), so setting a ringtone can fail on
+those devices; API 29+ is unaffected.
+
+## 7. Verification performed
+
+* `flutter analyze` on every touched Dart file: **No issues found**.
+* `flutter test test/services/ringtone/ test/modules/monetization/ringtone_access_test.dart test/models/metadata/ringtone_storage_path_test.dart`:
+  **all pass**, covering:
+  * frame geometry for Layer I/II/III, MPEG-1/2, 44.1 kHz and 48 kHz;
+  * ID3v2 (including a v2.4 footer), junk prefixes, ID3v1 trailers;
+  * rejection of non-MPEG data, free-format/reserved headers, and a lone frame;
+  * a plan inside 25-30 s for every requested length and every start position;
+  * a source shorter than 25 s never producing a plan;
+  * the cut clip re-parsing to the planned duration;
+  * the full entitlement matrix, including repeated use;
+  * the service refusing too-short, unmeasurable and unpermitted input, mapping
+    native refusal, never throwing, and repeating use with no counter;
+  * the model carrying `ringtoneStoragePath` through `fromJson`/`toJson`.
+* The full `flutter test` suite was run to check for regressions.
+
+Not verified locally, and why: this machine has no JDK on `PATH` and the
+project path contains `&`, which the repository's own `AGENTS.md` records as
+breaking the local Gradle/Flutter build. The Kotlin change is therefore
+compile-checked by the GitHub Actions release build, per the repository rule
+that every release artifact is produced there:
+
+```
+gh workflow run android-release.yml --repo satyamnag/music-streaming-app-server \
+  --ref main -f channel=stable -f format=apk -f flavor=stable
+```
+
+## 8. On-device check list
+
+1. Sign in with a free account, play a **free** track that has a ringtone, tap
+   the ringtone icon, grant "modify system settings" when asked, tap again.
+2. Choose **Use available ringtone** - the device ringtone changes; repeat it
+   several times.
+3. Choose **Create custom ringtone** - the length slider is limited to 25-30 s,
+   the start slider stops where the window would overrun the file. Set it, then
+   check `Settings > Sound > Phone ringtone` and confirm the clip plays and is
+   between 25 and 30 seconds.
+4. With a paid plan, repeat on a **paid** track. With a free account, the paid
+   track's ringtone action reports that a paid plan is required.
+5. Confirm the previous custom clip disappears from `Ringtones` once a new one
+   is set (the platform's own default is never deleted).
