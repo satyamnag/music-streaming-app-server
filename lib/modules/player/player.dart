@@ -219,13 +219,9 @@ class PlayerView extends HookConsumerWidget {
                     children: [
                       Expanded(
                         flex: 4,
-                        child: OutlineButton(
-                          leading: const PlayerGlyph(SangeetIcons.queue),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.center,
-                            child: Text(context.l10n.queue),
-                          ),
+                        child: _PlayerTextAction(
+                          icon: SangeetIcons.queue,
+                          label: context.l10n.queue,
                           onPressed: () {
                             if (!context.mounted) return;
                             context.pushRoute(const PlayerQueueRoute());
@@ -250,13 +246,9 @@ class PlayerView extends HookConsumerWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         flex: 4,
-                        child: OutlineButton(
-                          leading: const PlayerGlyph(SangeetIcons.music),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.center,
-                            child: Text(context.l10n.lyrics),
-                          ),
+                        child: _PlayerTextAction(
+                          icon: SangeetIcons.music,
+                          label: context.l10n.lyrics,
                           onPressed: () {
                             if (!context.mounted) return;
                             context.pushRoute(const PlayerLyricsRoute());
@@ -279,7 +271,11 @@ class PlayerView extends HookConsumerWidget {
                       );
                     }),
                   ),
-                  const Gap(16),
+                  // Extra breathing room under the volume slider so it never sits
+                  // flush against the bottom edge (owner's round-5 item 28). The page
+                  // is already inside a SafeArea, so the system inset is handled; this
+                  // is the visual gap on top of it.
+                  const Gap(24),
                 ],
               ),
             ),
@@ -293,6 +289,47 @@ class PlayerView extends HookConsumerWidget {
 /// Original / Karaoke switch shown between the cover art and the track name.
 /// A rectangle to anchor the share sheet popover to, from [context]'s own box.
 ///
+/// A labelled action on the full player's third line, drawn WITHOUT a box.
+///
+/// Owner's round-5 item 28. The three boxed buttons (Queue / Add Ringtone / Lyrics)
+/// each carried a border plus filled padding, which made the row taller than it needed
+/// to be and pushed the volume slider down against the bottom edge of the screen. A
+/// ghost button keeps the same icon, the same label and the same tap target, without
+/// the border - so the row is shorter, the volume slider lifts clear, and the two
+/// neighbouring surfaces stay visually quiet next to the artwork.
+class _PlayerTextAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  const _PlayerTextAction({
+    required this.icon,
+    required this.label,
+    this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Button.ghost(
+      // Vertical padding keeps a comfortable tap target now that the box is gone;
+      // without it the row would shrink to the glyph's own height.
+      style: ButtonVariance.ghost.copyWith(
+        padding: (context, _, __) => const EdgeInsets.symmetric(vertical: 8),
+      ),
+      leading: PlayerGlyph(icon),
+      onPressed: onPressed,
+      // Scales down rather than wrapping, exactly like the boxed version did, so a
+      // longer locale can never make the label three lines tall (measured: "Add
+      // Ringtone" wrapped to 3 lines before this rule existed).
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: Text(label),
+      ),
+    );
+  }
+}
+
 /// "Original" is the default (current playback, unchanged). "Karaoke" replays
 /// the track's karaoke variant when one exists; otherwise it is disabled.
 class _OriginalKaraokeToggle extends HookConsumerWidget {

@@ -61,7 +61,13 @@ class RingtoneActionButton extends HookConsumerWidget {
     final available = service.isSupported && storagePath != null;
 
     if (showLabel) {
-      return OutlineButton(
+      // Borderless, matching the two buttons beside it (owner's round-5 item 28):
+      // the boxed row was taller than necessary and pushed the volume slider against
+      // the bottom edge of the screen.
+      return Button.ghost(
+        style: ButtonVariance.ghost.copyWith(
+          padding: (context, _, __) => const EdgeInsets.symmetric(vertical: 8),
+        ),
         enabled: available,
         leading: const PlayerGlyph(
           SangeetIcons.ringtone,
@@ -79,8 +85,7 @@ class RingtoneActionButton extends HookConsumerWidget {
         // 720 px-wide phone the row's three equal slots gave it ~100 px of text
         // space: it wrapped onto THREE lines ("Add Ri / ngton / e") and grew to
         // 144 px tall beside neighbours of 80. FittedBox(scaleDown) keeps the full
-        // wording on one line by shrinking it to the space available, instead of
-        // truncating to "Add Ringt…" or letting the button tower over the row.
+        // wording on one line by shrinking it to the space available.
         child: const FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.center,
