@@ -3715,7 +3715,7 @@ function isMissingTrackInfoColumn(error) {
 // Create track
 app.post('/api/admin/tracks', requireAdmin, async (req, res, next) => {
   try {
-    const { title, artist_names, album, album_id, album_ids, duration, thumbnail, storage_path, karaoke_storage_path, ringtone_storage_path, status, lyrics, synced_lyrics, synced_lyrics_en, synced_lyrics_hi, synced_lyrics_en_tr, synced_lyrics_hi_tr, plain_lyrics, plain_lyrics_en, plain_lyrics_hi, plain_lyrics_en_tr, plain_lyrics_hi_tr, language, tags, featured_order } = req.body || {}
+    const { title, artist_names, album, album_id, album_ids, duration, thumbnail, storage_path, karaoke_storage_path, ringtone_storage_path, status, lyrics, synced_lyrics, synced_lyrics_en, synced_lyrics_hi, synced_lyrics_en_tr, synced_lyrics_hi_tr, plain_lyrics, plain_lyrics_en, plain_lyrics_hi, plain_lyrics_en_tr, plain_lyrics_hi_tr, language, tags, featured_order, trending_bonus } = req.body || {}
     if (typeof title !== 'string' || !title.trim()) return res.status(400).json({ error: 'title is required' })
     if (typeof storage_path !== 'string' || !storage_path.trim()) return res.status(400).json({ error: 'storage_path is required' })
     const createLyricsError = syncedLyricsRejection(req.body || {})
@@ -3763,6 +3763,12 @@ app.post('/api/admin/tracks', requireAdmin, async (req, res, next) => {
       language: typeof language === 'string' && language.trim() ? language.trim() : null,
       tags: cleanTags(tags),
       featured_order: cleanFeatured,
+      // Extra play count for Top Trending (migration 064). Optional on create: an
+      // absent/invalid value simply inserts 0, which is the column default, so a
+      // create that knows nothing about trending bonuses behaves exactly as before.
+      trending_bonus: Number.isInteger(Number(trending_bonus)) && Number(trending_bonus) >= 0
+        ? Math.min(Math.floor(Number(trending_bonus)), 1000000)
+        : 0,
       ...readTrackInfo(req.body || {}),
     }
     let { data, error } = await supabase.from('tracks').insert(insertPayload).select().single()
@@ -3796,7 +3802,7 @@ app.post('/api/admin/tracks', requireAdmin, async (req, res, next) => {
 // Update track
 app.put('/api/admin/tracks/:id', requireAdmin, async (req, res, next) => {
   try {
-    const { title, artist_names, album, album_id, album_ids, duration, thumbnail, storage_path, karaoke_storage_path, ringtone_storage_path, status, lyrics, synced_lyrics, synced_lyrics_en, synced_lyrics_hi, synced_lyrics_en_tr, synced_lyrics_hi_tr, plain_lyrics, plain_lyrics_en, plain_lyrics_hi, plain_lyrics_en_tr, plain_lyrics_hi_tr, language, tags, featured_order } = req.body || {}
+    const { title, artist_names, album, album_id, album_ids, duration, thumbnail, storage_path, karaoke_storage_path, ringtone_storage_path, status, lyrics, synced_lyrics, synced_lyrics_en, synced_lyrics_hi, synced_lyrics_en_tr, synced_lyrics_hi_tr, plain_lyrics, plain_lyrics_en, plain_lyrics_hi, plain_lyrics_en_tr, plain_lyrics_hi_tr, language, tags, featured_order, trending_bonus } = req.body || {}
     // Refuse non-SRT timed lyrics before anything is read or written: this is
     // the same contract the admin page enforces, now enforced for every caller.
     const updateLyricsError = syncedLyricsRejection(req.body || {})
@@ -3862,6 +3868,28 @@ app.put('/api/admin/tracks/:id', requireAdmin, async (req, res, next) => {
     if (featured_order !== undefined) {
       updates.featured_order = featured_order == null ? null
         : (Number.isInteger(Number(featured_order)) && Number(featured_order) > 0 ? Math.floor(Number(featured_order)) : null)
+    }
+    if (trending_bonus !== undefined) {
+      // How much EXTRA play count the admin adds to this track for Top Trending
+      // (migration 064), replacing pinning as the way to influence that list.
+      // Only a non-negative integer is accepted: a negative value would be a
+      // DEMOTION, which is a different feature nobody asked for, so it is refused
+      // rather than silently clamped to 0. The upper bound stops a typo like
+      // "1000000" from permanently dominating the list.
+      if (trending_bonus == null) {
+        updates.trending_bonus = 0
+      } else {
+        const bonus = Number(trending_bonus)
+        if (!Number.isInteger(bonus) || bonus < 0) {
+          return res.status(400).json({
+            error: 'trending_bonus must be a non-negative integer',
+          })
+        }
+        if (bonus > 1000000) {
+          return res.status(400).json({ error: 'trending_bonus is too large' })
+        }
+        updates.trending_bonus = bonus
+      }
     }
     // The (i)-dialog fields (migration 059). Only the keys the request actually
     // mentions are assigned, so a save that changes the title cannot blank the

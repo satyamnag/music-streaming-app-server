@@ -223,6 +223,32 @@ class ServerSupabaseDataRoutes {
             if (id == null || id.isEmpty) continue;
             counts[id] = (counts[id] ?? 0) + 1;
           }
+
+          // Admin "trending bonus" (migration 064, owner's round-5 item 10).
+          //
+          // The owner replaced PINNING with "add extra play count to a track so it
+          // ranks higher". The bonus therefore belongs in THIS map: it is the one
+          // number the app ranks Top Trending by AND shows as the play count, so
+          // doing it here keeps the order and the displayed number consistent
+          // instead of sorting by a value the listener cannot see.
+          //
+          // Defensive by design: if the column does not exist yet (migration not
+          // run) the read throws, is caught, and ranking falls back to real plays
+          // alone - exactly the behaviour before this change.
+          try {
+            final trackRows =
+                await sb.from('tracks').select('id, trending_bonus');
+            for (final row in trackRows) {
+              final bonus = (row['trending_bonus'] as num?)?.toInt() ?? 0;
+              if (bonus <= 0) continue;
+              final id = row['id']?.toString();
+              if (id == null || id.isEmpty) continue;
+              counts[id] = (counts[id] ?? 0) + bonus;
+            }
+          } catch (_) {
+            // Migration 064 not applied: rank by real play count only.
+          }
+
           return counts;
         },
       );
