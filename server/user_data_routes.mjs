@@ -38,18 +38,21 @@ async function requireConsent(supabase, userId, res) {
 }
 
 /**
- * True when PostgREST says `user_profiles.content_language` does not exist,
- * i.e. migration 061 has not been run yet. Answered with a named 503 instead of
- * a raw database error, matching the codebase's convention for unrun
- * migrations.
+ * True when PostgREST says `user_content_preferences` does not exist, i.e.
+ * migration 062 has not been run yet. Answered with a named 503 instead of a raw
+ * database error, matching the codebase's convention for unrun migrations.
  */
-function isMissingContentLanguageColumn(error) {
+function isMissingContentLanguageTable(error) {
   const message = String((error && error.message) || '')
-  return (error && error.code === '42703') || message.includes('content_language')
+  return (
+    (error && error.code === '42P01') ||
+    message.includes('user_content_preferences') ||
+    message.includes('does not exist')
+  )
 }
 
 const CONTENT_LANGUAGE_MIGRATION_HINT =
-  'Content language is not available yet: run server/migrations/061_content_language.sql in Supabase once.'
+  'Content language is not available yet: run server/migrations/062_user_content_preferences.sql in Supabase once.'
 
 /** Bounded list of ids from an untrusted body. */
 function trackIds(value, limit = 500) {
@@ -254,18 +257,22 @@ export function registerUserDataRoutes(app, { supabase, requireClerkUser }) {
   // fact as their display name, so a listener who declined analytics must still
   // keep their chosen language on their account.
   //
-  // Stored in its own column (`user_profiles.content_language`, migration 061)
-  // rather than in the preferences blob, so it cannot be wiped by a consent
-  // withdrawal or by another client replacing the blob.
+  // Stored in the dedicated `user_content_preferences` table (migration 062),
+  // keyed by the CLERK user id, so it cannot be wiped by a consent withdrawal or
+  // by another client replacing the preferences blob.
+  //
+  // Why not `user_profiles` (which migration 061 extended): that table's `id` is
+  // a UUID, and Clerk ids look like `user_3HyLFq...`, so an upsert there fails
+  // with `invalid input syntax for type uuid` for every real account.
   app.get('/api/me/content-language', requireClerkUser, async (req, res, next) => {
     try {
       const { data, error } = await supabase
-        .from('user_profiles')
+        .from('user_content_preferences')
         .select('content_language')
-        .eq('id', req.clerkUserId)
+        .eq('user_id', req.clerkUserId)
         .maybeSingle()
       if (error) {
-        if (isMissingContentLanguageColumn(error)) {
+        if (isMissingContentLanguageTable(error)) {
           return res.status(503).json({ error: CONTENT_LANGUAGE_MIGRATION_HINT })
         }
         return res.status(500).json({ error: error.message })
@@ -283,12 +290,16 @@ export function registerUserDataRoutes(app, { supabase, requireClerkUser }) {
       if (value === undefined) {
         return res.status(400).json({ error: 'invalid contentLanguage' })
       }
-      const { error } = await supabase.from('user_profiles').upsert(
-        { id: req.clerkUserId, content_language: value },
-        { onConflict: 'id' },
+      const { error } = await supabase.from('user_content_preferences').upsert(
+        {
+          user_id: req.clerkUserId,
+          content_language: value,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' },
       )
       if (error) {
-        if (isMissingContentLanguageColumn(error)) {
+        if (isMissingContentLanguageTable(error)) {
           return res.status(503).json({ error: CONTENT_LANGUAGE_MIGRATION_HINT })
         }
         return res.status(500).json({ error: error.message })

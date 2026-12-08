@@ -6663,6 +6663,40 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
   }
 })
 
+// The content language stored on ONE account (admin diagnostic).
+//
+// Reads `user_content_preferences` with the service role, so support can answer
+// "which catalogue language is this account on?" without database access - and
+// so the save path can be verified end to end (the app never displays the stored
+// value). Keyed by the Clerk user id (text), which is why this is not
+// `user_profiles` (uuid) - see migrations 061/062.
+app.get('/api/admin/users/:userId/content-language', requireAdmin, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase
+      .from('user_content_preferences')
+      .select('content_language, updated_at')
+      .eq('user_id', req.params.userId)
+      .maybeSingle()
+    if (error) {
+      const message = String(error.message || '')
+      // Migration 062 not applied yet: say so by name instead of leaking a
+      // PostgREST error.
+      if (error.code === '42P01' || message.includes('does not exist')) {
+        return res.status(503).json({
+          error: 'run server/migrations/062_user_content_preferences.sql in Supabase once',
+        })
+      }
+      return res.status(500).json({ error: message })
+    }
+    res.set('Cache-Control', 'no-store')
+    res.json({
+      userId: req.params.userId,
+      contentLanguage: data?.content_language ?? null,
+      updatedAt: data?.updated_at ?? null,
+    })
+  } catch (err) { next(err) }
+})
+
 app.get('/api/admin/referrals', requireAdmin, async (req, res, next) => {
   try {
     // v2 adds the per-rail split (Play vs web). A commission's rail is decided by
