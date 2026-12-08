@@ -104,35 +104,48 @@ class AboutSangeetPage extends HookConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                // Both policies, on the same screen: they are the two documents
-                // Play and the app stores expect a listener to be able to reach,
-                // and linking only the privacy policy left the terms reachable
-                // from nowhere inside the app.
-                Wrap(
+                // Both policies, side by side (owner's round-5 request: they must
+                // be HORIZONTAL, not one above the other). A `Wrap` was used here
+                // and it stacked them vertically whenever the two buttons did not
+                // fit on one line - which is every phone. A Row of two Expanded
+                // buttons keeps them on one line at any width: each takes half the
+                // space and the label ellipsises rather than the layout breaking.
+                Row(
                   spacing: 8,
-                  runSpacing: 8,
                   children: [
-                    Button(
-                      style: const ButtonStyle.outline(),
-                      leading: const Icon(SangeetIcons.connect),
-                      onPressed: () {
-                        launchUrlString(
-                          "https://www.soulfulbhakti.com/privacy",
-                          mode: LaunchMode.externalApplication,
-                        );
-                      },
-                      child: const Text("Privacy Policy"),
+                    Expanded(
+                      child: Button(
+                        style: const ButtonStyle.outline(),
+                        leading: const Icon(SangeetIcons.connect),
+                        onPressed: () {
+                          launchUrlString(
+                            "https://www.soulfulbhakti.com/privacy",
+                            mode: LaunchMode.externalApplication,
+                          );
+                        },
+                        child: const Text(
+                          "Privacy Policy",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                    Button(
-                      style: const ButtonStyle.outline(),
-                      leading: const Icon(SangeetIcons.clipboard),
-                      onPressed: () {
-                        launchUrlString(
-                          "https://www.soulfulbhakti.com/terms",
-                          mode: LaunchMode.externalApplication,
-                        );
-                      },
-                      child: const Text("Terms & Conditions"),
+                    Expanded(
+                      child: Button(
+                        style: const ButtonStyle.outline(),
+                        leading: const Icon(SangeetIcons.clipboard),
+                        onPressed: () {
+                          launchUrlString(
+                            "https://www.soulfulbhakti.com/terms",
+                            mode: LaunchMode.externalApplication,
+                          );
+                        },
+                        child: const Text(
+                          "Terms & Conditions",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
                   ],
                 ),

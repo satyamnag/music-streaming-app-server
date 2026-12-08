@@ -7,7 +7,6 @@ import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/track_card/card_colors.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/player/player_track_details.dart';
-import 'package:sangeet/modules/player/ringtone_action_button.dart';
 import 'package:sangeet/modules/player/timeline_bar.dart';
 import 'package:sangeet/modules/root/spotube_navigation_bar.dart';
 import 'package:sangeet/provider/audio_player/audio_player.dart';
@@ -187,11 +186,10 @@ class PlayerOverlayCollapsedSection extends HookConsumerWidget {
                                     ? null
                                     : audioPlayer.skipToNext,
                               ),
-                              // 4th action: hidden unless the platform supports
-                              // ringtones and this track has a ringtone file.
-                              const RingtoneActionButton(
-                                size: ButtonSize.xSmall,
-                              ),
+                              // Ringtone creation lives ONLY on the full player
+                              // (owner's round-5 request). The mini player is a
+                              // transport strip: play/pause and skip, nothing that
+                              // opens another flow.
                               const Gap(5),
                             ],
                           ),

@@ -328,23 +328,26 @@ class HomePage extends HookConsumerWidget {
                 const SliverGap(2),
                 // Collapses to nothing when no chip has matching tracks.
                 const FeaturedPlaylistChips(),
-                // Recently Played sits right under the chips when the listener
-                // has history; Albums is ALWAYS rendered beneath it — below
-                // Recently Played when there is history, directly under Featured
-                // Playlists when there is not. Albums is the catalogue's front
-                // shelf and must never vanish, so the condition only decides
-                // whether Recently Played takes the slot above it.
-                if (recentlyPlayed.isNotEmpty)
-                  const HomeRecentlyPlayedTracksSection(),
+                // SECTION ORDER (owner's round-5 request, verbatim):
+                //   Top Trending -> Albums -> Language Specific Songs ->
+                //   Newest Arrivals -> Recently Played.
+                // The carousel and the featured-playlist chips stay attached to
+                // the artwork above them, and the listener's own playlists follow
+                // the five named sections, so they cannot disturb this order.
                 ...switch (sectionsAsync) {
                   AsyncData(value: final sections) => [
+                      HomeTrackSection(
+                        title: context.l10n.top_trending,
+                        tracks: sections.topTrending,
+                        onSeeAll: () {
+                          context.navigateTo(
+                            HomeSeeAllRoute(
+                              kind: HomeSeeAllKind.topTrending,
+                            ),
+                          );
+                        },
+                      ),
                       HomeAlbumsSection(albums: sections.albums),
-                    ],
-                  _ => [const HomeAlbumsSection(albums: [])],
-                },
-                const HomePlaylistsSection(),
-                ...switch (sectionsAsync) {
-                  AsyncData(value: final sections) => [
                       HomeLanguageSongsSections(languages: sections.languages),
                       HomeTrackSection(
                         title: context.l10n.newest_arrivals,
@@ -357,19 +360,14 @@ class HomePage extends HookConsumerWidget {
                           );
                         },
                       ),
-                      HomeTrackSection(
-                        title: context.l10n.top_trending,
-                        tracks: sections.topTrending,
-                        onSeeAll: () {
-                          context.navigateTo(
-                            HomeSeeAllRoute(
-                              kind: HomeSeeAllKind.topTrending,
-                            ),
-                          );
-                        },
-                      ),
                     ],
                   AsyncLoading() => [
+                      HomeTrackSection(
+                        title: context.l10n.top_trending,
+                        tracks: const [],
+                        isLoading: true,
+                      ),
+                      const HomeAlbumsSection(albums: []),
                       const HomeLanguageSongsSections(languages: []),
                       HomeTrackSection(
                         title: context.l10n.newest_arrivals,
@@ -394,6 +392,12 @@ class HomePage extends HookConsumerWidget {
                       ),
                     ],
                   _ => [
+                      HomeTrackSection(
+                        title: context.l10n.top_trending,
+                        tracks: const [],
+                        isLoading: true,
+                      ),
+                      const HomeAlbumsSection(albums: []),
                       const HomeLanguageSongsSections(languages: []),
                       HomeTrackSection(
                         title: context.l10n.newest_arrivals,
@@ -402,6 +406,13 @@ class HomePage extends HookConsumerWidget {
                       ),
                     ],
                 },
+                // Recently Played closes the five named shelves, and only when
+                // there is history to show.
+                if (recentlyPlayed.isNotEmpty)
+                  const HomeRecentlyPlayedTracksSection(),
+                // The listener's own playlists are not one of the five named
+                // shelves, so they sit after them rather than splitting the order.
+                const HomePlaylistsSection(),
                 SliverToBoxAdapter(
                   // Reserve the floating footer. This deliberately uses the
                   // shared `context.bottomPlayerReserve` (which has a floor of
@@ -530,32 +541,41 @@ class _HomeHeaderRow extends StatelessWidget {
           // A Spacer (not an Expanded wordmark) pushes the two actions to the
           // trailing edge, exactly where they were.
           const Spacer(),
-          // Actions: search, then the account avatar. Search moved into this
-          // header when the bottom bar became Home / Library / My Bhakti /
-          // Profile — the reference design puts search at the top right — so it
-          // keeps a one-tap entry from the home screen.
-          const Gap(10),
-          IconButton.ghost(
-            icon: Icon(
-              SangeetIcons.search,
-              size: 20,
-              color: color,
-              shadows: shadows,
+          // Actions: search, then the bell (the account entry point lives in the
+          // bottom bar's Profile tab).
+          //
+          // The pair is nudged up by 8dp (owner's round-5 request: "place the
+          // search icon and bell icon on the top right corner ... little bit
+          // upper"). The header row grew to 96dp for the larger brand lockup, and
+          // centring the two 40dp icon buttons in that row left them visibly low;
+          // a Transform moves the paint AND the hit area together, so the tap
+          // targets stay exactly under the glyphs - unlike padding/margin hacks,
+          // which would move one and not the other.
+          Transform.translate(
+            offset: const Offset(0, -8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Gap(10),
+                IconButton.ghost(
+                  icon: Icon(
+                    SangeetIcons.search,
+                    size: 20,
+                    color: color,
+                    shadows: shadows,
+                  ),
+                  onPressed: () {
+                    context.navigateTo(const SearchRoute());
+                  },
+                ),
+                const Gap(10),
+                // Notifications: the OneSignal push + in-app-message inbox, with
+                // the unseen count on the bell. Sits right of search.
+                NotificationBell(color: color, shadows: shadows),
+                const Gap(10),
+              ],
             ),
-            onPressed: () {
-              context.navigateTo(const SearchRoute());
-            },
           ),
-          const Gap(10),
-          // Notifications: the OneSignal push + in-app-message inbox, with the
-          // unseen count on the bell. Sits right of search, as in the reference.
-          NotificationBell(color: color, shadows: shadows),
-          // The account entry point lives ONLY in the bottom bar's Profile tab
-          // now (which shows the listener's photo once signed in). The avatar
-          // that used to sit here opened a profile popup, and the popup is gone:
-          // the profile is a full screen, so a second, smaller doorway to the
-          // same account next to the brand mark was redundant.
-          const Gap(10),
         ],
       ),
     );
