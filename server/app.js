@@ -6680,8 +6680,16 @@ app.get('/api/admin/users/:userId/content-language', requireAdmin, async (req, r
     if (error) {
       const message = String(error.message || '')
       // Migration 062 not applied yet: say so by name instead of leaking a
-      // PostgREST error.
-      if (error.code === '42P01' || message.includes('does not exist')) {
+      // PostgREST error. PostgREST reports a missing table as
+      // `PGRST205` / "Could not find the table 'public.…' in the schema cache"
+      // (NOT as 42P01, which is what a raw Postgres error looks like), so all
+      // three shapes are matched.
+      if (
+        error.code === '42P01' ||
+        error.code === 'PGRST205' ||
+        message.includes('schema cache') ||
+        message.includes('does not exist')
+      ) {
         return res.status(503).json({
           error: 'run server/migrations/062_user_content_preferences.sql in Supabase once',
         })

@@ -41,11 +41,17 @@ async function requireConsent(supabase, userId, res) {
  * True when PostgREST says `user_content_preferences` does not exist, i.e.
  * migration 062 has not been run yet. Answered with a named 503 instead of a raw
  * database error, matching the codebase's convention for unrun migrations.
+ *
+ * PostgREST reports a missing table as `PGRST205` /
+ * "Could not find the table 'public.…' in the schema cache", not as the raw
+ * Postgres `42P01`, so every shape is matched.
  */
 function isMissingContentLanguageTable(error) {
   const message = String((error && error.message) || '')
   return (
     (error && error.code === '42P01') ||
+    (error && error.code === 'PGRST205') ||
+    message.includes('schema cache') ||
     message.includes('user_content_preferences') ||
     message.includes('does not exist')
   )
