@@ -27,6 +27,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/metadata/metadata.dart';
 import '../audio_player/audio_player.dart';
+import '../ringtone/ringtone_service.dart';
 import 'downloaded_track.dart';
 import 'downloads_store.dart';
 
@@ -152,6 +153,28 @@ class DownloadsService {
       await temp.rename(audioPath);
 
       final coverPath = await _downloadCover(dir, safeId, track);
+
+      // Warm the RINGTONE cache as part of the download (owner's round-5 item 19:
+      // a downloaded track must offer "set as ringtone" while COMPLETELY offline).
+      //
+      // `RingtoneService.inspectSource` downloads the track's ringtone MP3 and caches
+      // it on disk, and `_loadSourceBytes` reads that same cache file first. So doing
+      // it now is what makes the ringtone action work with no network later, instead
+      // of failing on a fresh install that never opened the ringtone sheet while
+      // online.
+      //
+      // Best-effort by design: no ringtone file for this track, no write permission or
+      // a network blip must never fail the AUDIO download the listener asked for.
+      final ringtonePath = track is SangeetFullTrackObject
+          ? (track.ringtoneStoragePath?.trim() ?? '')
+          : '';
+      if (ringtonePath.isNotEmpty) {
+        try {
+          await RingtoneService.instance.inspectSource(ringtonePath);
+        } catch (error) {
+          debugPrint('[downloads] ringtone not cached: $error');
+        }
+      }
 
       await DownloadsStore.instance.upsert(
         DownloadedTrack(
