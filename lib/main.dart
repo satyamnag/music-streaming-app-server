@@ -723,47 +723,34 @@ void _registerOneSignalListeners() {
 /// Records a push notification in the app's notifications inbox.
 ///
 /// Best-effort and fire-and-forget: recording must never delay or break the
-/// deep-link handling that follows it.
+/// deep-link handling that follows it. The event → entry mapping lives in
+/// [AppNotification.fromPush] so it is unit-tested.
 void _recordPush(OSNotification notification) {
-  final rawTitle = notification.title?.trim();
-  final rawLink = notification.launchUrl ??
-      (notification.additionalData?['deeplink'] is String
-          ? notification.additionalData!['deeplink'] as String
-          : null);
-  unawaited(
-    NotificationsStore.instance.add(
-      AppNotification(
-        id: notification.notificationId,
-        kind: AppNotificationKind.push,
-        title: (rawTitle == null || rawTitle.isEmpty)
-            ? 'Soulful Bhakti'
-            : rawTitle,
-        body: notification.body,
-        deepLink: (rawLink == null || rawLink.isEmpty) ? null : rawLink,
-        receivedAt: DateTime.now(),
-      ),
-    ),
+  final entry = AppNotification.fromPush(
+    notificationId: notification.notificationId,
+    title: notification.title,
+    body: notification.body,
+    launchUrl: notification.launchUrl,
+    deepLinkData: notification.additionalData?['deeplink'],
+    receivedAt: DateTime.now(),
   );
+  if (entry == null) return;
+  unawaited(NotificationsStore.instance.add(entry));
 }
 
 /// Records an in-app message in the notifications inbox.
 ///
 /// The SDK's `OSInAppMessage` exposes ONLY its id (onesignal_flutter 5.5.2,
 /// `src/inappmessage.dart`), so no title or body can be shown — the entry is
-/// deliberately generic rather than invented. The id in the entry id is what
+/// deliberately generic rather than invented. [AppNotification.fromInAppMessage]
 /// keeps two displays of the same message as two separate rows.
 void _recordInAppMessage(String? messageId) {
-  if (messageId == null || messageId.isEmpty) return;
-  unawaited(
-    NotificationsStore.instance.add(
-      AppNotification(
-        id: 'iam-$messageId-${DateTime.now().millisecondsSinceEpoch}',
-        kind: AppNotificationKind.inApp,
-        title: 'In-app message',
-        receivedAt: DateTime.now(),
-      ),
-    ),
+  final entry = AppNotification.fromInAppMessage(
+    messageId: messageId,
+    receivedAt: DateTime.now(),
   );
+  if (entry == null) return;
+  unawaited(NotificationsStore.instance.add(entry));
 }
 
 /// Reports an in-app message lifecycle event, in a verification build only.
