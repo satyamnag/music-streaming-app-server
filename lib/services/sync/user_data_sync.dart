@@ -165,6 +165,24 @@ class UserDataSync {
     }
   }
 
+  /// The account's listening detail for the My Bhakti screen, or null when it cannot
+  /// be read (consent off, signed out, offline).
+  ///
+  /// Consent-gated for the same reason as every other read of listening data: with
+  /// analytics off nothing was ever stored, so there is nothing to return.
+  Future<AccountListeningDetail?> fetchStatsDetail() async {
+    if (!_consent) return null;
+    try {
+      final client = await api();
+      if (client == null) return null;
+      if (!await client.setConsent(true)) return null;
+      return await client.myStatsDetail();
+    } catch (error) {
+      debugPrint('[sync] stats detail not readable: $error');
+      return null;
+    }
+  }
+
   /// Uploads a batch of likes so the account catches up with likes made while the
   /// listener had analytics OFF.
   ///

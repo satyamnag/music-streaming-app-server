@@ -130,6 +130,13 @@ class UserDataApi {
     return res.ok;
   }
 
+  /// The account's listening detail for the My Bhakti screen (item 20).
+  Future<AccountListeningDetail?> myStatsDetail() async {
+    final res = await _send('GET', '/api/me/stats/detail', null);
+    if (!res.ok) return null;
+    return parseStatsDetail(res.body);
+  }
+
   /// Uploads the whole playlist set in one replace.
   Future<bool> replacePlaylists(List<Map<String, dynamic>> playlists) async {
     final res = await _send('PUT', '/api/me/playlists', {'playlists': playlists});
@@ -168,6 +175,90 @@ List<String> parseLikedTrackIds(Object? body) {
     if (out.length >= 2000) break;
   }
   return out;
+}
+
+/// One day's listening, as the account reports it.
+typedef AccountListeningDay = ({String date, int plays, int seconds});
+
+/// One track's listening, as the account reports it.
+typedef AccountListeningTrack = ({String trackId, int plays, int seconds});
+
+/// The account's listening detail, aggregated server-side from `track_plays`.
+///
+/// Owner's round-5 item 20: the My Bhakti screen must show the ACCOUNT's data for
+/// the signed-in listener, not only what this device happens to remember.
+class AccountListeningDetail {
+  final int totalPlays;
+  final int totalSeconds;
+  final int distinctTracks;
+  final int activeDays;
+  final List<AccountListeningDay> daily;
+  final List<AccountListeningTrack> topTracks;
+
+  const AccountListeningDetail({
+    required this.totalPlays,
+    required this.totalSeconds,
+    required this.distinctTracks,
+    required this.activeDays,
+    required this.daily,
+    required this.topTracks,
+  });
+}
+
+/// Parses `/api/me/stats/detail`.
+///
+/// Pure and defensive: this feeds a screen that must never break, so anything
+/// missing becomes a zero/an empty list and a body that is not a map returns null
+/// (meaning "the account has nothing to contribute", not "error"). Negative numbers
+/// are clamped to 0 rather than shown as a negative count.
+AccountListeningDetail? parseStatsDetail(Object? body) {
+  if (body is! Map) return null;
+
+  int asInt(Object? value) {
+    final n = value is num ? value.toInt() : int.tryParse('${value ?? ''}');
+    return (n ?? 0) < 0 ? 0 : (n ?? 0);
+  }
+
+  String asKey(Object? value) => value?.toString().trim() ?? '';
+
+  final daily = <AccountListeningDay>[];
+  final rawDaily = body['daily'];
+  if (rawDaily is List) {
+    for (final row in rawDaily) {
+      if (row is! Map) continue;
+      final date = asKey(row['date']);
+      if (date.isEmpty) continue;
+      daily.add((
+        date: date,
+        plays: asInt(row['plays']),
+        seconds: asInt(row['seconds']),
+      ));
+    }
+  }
+
+  final topTracks = <AccountListeningTrack>[];
+  final rawTop = body['topTracks'];
+  if (rawTop is List) {
+    for (final row in rawTop) {
+      if (row is! Map) continue;
+      final trackId = asKey(row['trackId']);
+      if (trackId.isEmpty) continue;
+      topTracks.add((
+        trackId: trackId,
+        plays: asInt(row['plays']),
+        seconds: asInt(row['seconds']),
+      ));
+    }
+  }
+
+  return AccountListeningDetail(
+    totalPlays: asInt(body['totalPlays']),
+    totalSeconds: asInt(body['totalSeconds']),
+    distinctTracks: asInt(body['distinctTracks']),
+    activeDays: asInt(body['activeDays']),
+    daily: daily,
+    topTracks: topTracks,
+  );
 }
 
 /// Decodes a JSON body without throwing.

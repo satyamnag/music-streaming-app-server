@@ -429,6 +429,87 @@ export function registerUserDataRoutes(app, { supabase, requireClerkUser }) {
   })
 
   // ----- My Bhakti aggregates -----
+  // ----- My Bhakti: the account's OWN detail, not just totals -----
+  //
+  // The My Bhakti screen ("My Bhakti Journey") is built from playback history. That
+  // history is already recorded per user (`track_plays`, written by `user_record_play`
+  // with consent), but the screen reads the DEVICE's local history, so a second
+  // device or a reinstall showed an empty journey while the account held the plays.
+  //
+  // This returns the per-day and per-track detail the screen needs, aggregated from
+  // the account's own rows. Consent-gated like every other reading of that data: with
+  // analytics off nothing was ever stored, so there is nothing to return.
+  //
+  // Reads rows with a bounded window (last 180 days, at most 20000 rows) rather than
+  // aggregating in SQL, so it needs NO migration and cannot be slow for a heavy
+  // listener. All aggregation happens here, which keeps the app's parsing trivial.
+  app.get('/api/me/stats/detail', requireClerkUser, async (req, res, next) => {
+    try {
+      if (!(await requireConsent(supabase, req.clerkUserId, res))) return
+      const since = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString()
+      const { data, error } = await supabase
+        .from('track_plays')
+        .select('track_id, played_at, seconds')
+        .eq('user_id', req.clerkUserId)
+        .gte('played_at', since)
+        .order('played_at', { ascending: false })
+        .limit(20000)
+      if (error) return res.status(500).json({ error: error.message })
+
+      const daily = new Map() // 'YYYY-MM-DD' -> {plays, seconds}
+      const perTrack = new Map() // trackId -> {plays, seconds}
+      const days = new Set()
+      let totalPlays = 0
+      let totalSeconds = 0
+
+      for (const row of Array.isArray(data) ? data : []) {
+        const trackId = String(row.track_id ?? '').trim()
+        if (!trackId) continue
+        const seconds = Number(row.seconds) || 0
+        const playedAt = row.played_at ? new Date(row.played_at) : null
+        totalPlays++
+        totalSeconds += seconds
+
+        if (playedAt && !Number.isNaN(playedAt.getTime())) {
+          const day = playedAt.toISOString().slice(0, 10)
+          days.add(day)
+          const d = daily.get(day) || { plays: 0, seconds: 0 }
+          d.plays++
+          d.seconds += seconds
+          daily.set(day, d)
+        }
+
+        const t = perTrack.get(trackId) || { plays: 0, seconds: 0 }
+        t.plays++
+        t.seconds += seconds
+        perTrack.set(trackId, t)
+      }
+
+      const dailyRows = [...daily.entries()]
+        .map(([date, v]) => ({ date, plays: v.plays, seconds: Math.round(v.seconds) }))
+        .sort((a, b) => a.date.localeCompare(b.date))
+
+      const topTracks = [...perTrack.entries()]
+        .map(([trackId, v]) => ({
+          trackId,
+          plays: v.plays,
+          seconds: Math.round(v.seconds),
+        }))
+        .sort((a, b) => b.plays - a.plays || a.trackId.localeCompare(b.trackId))
+        .slice(0, 50)
+
+      res.set('Cache-Control', 'no-store')
+      res.json({
+        totalPlays,
+        totalSeconds: Math.round(totalSeconds),
+        distinctTracks: perTrack.size,
+        activeDays: days.size,
+        daily: dailyRows,
+        topTracks,
+      })
+    } catch (err) { next(err) }
+  })
+
   app.get('/api/me/stats', requireClerkUser, async (req, res, next) => {
     try {
       if (!(await requireConsent(supabase, req.clerkUserId, res))) return
