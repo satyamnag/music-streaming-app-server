@@ -839,6 +839,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     <div class="sidebar-divider"></div>
     <button class="sidebar-item" id="nav-arrangeAlbums" title="Arrange Albums" onclick="showView('arrangeAlbums')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h13M3 12h13M3 16h13M20 8v8M20 16l-2-2M20 16l2-2"/></svg></span><span class="label">Arrange Albums</span></button>
     <button class="sidebar-item" id="nav-arrangeTrending" title="Arrange Top Trending" onclick="showView('arrangeTrending')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 5-7 4 4"/><path d="M3 21h18"/></svg></span><span class="label">Arrange Top Trending</span></button>
+    <button class="sidebar-item" id="nav-languageSongs" title="Language Songs order" onclick="showView('languageSongs')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/></svg></span><span class="label">Language Songs</span></button>
     <div class="sidebar-divider"></div>
     <button class="sidebar-item" id="nav-specials" title="Specials" onclick="showView('specials')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h6M6 14h4"/><circle cx="17" cy="12" r="2"/></svg></span><span class="label">Specials</span></button>
     <div class="sidebar-divider"></div>
@@ -965,6 +966,24 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
       <input id="trendingSearch" type="text" placeholder="Search by title, artist, album or tag..." oninput="renderTrendingSearchResults()">
     </div>
     <div id="trendingResults"></div>
+  </div>
+</div>
+
+<div id="languageSongsPanel" class="view">
+  <h2 style="margin-bottom:4px;">Language Songs — track order</h2>
+  <p style="font-size:13px;color:#666;margin-bottom:14px;">
+    The home screen shows one shelf per language ("Telugu Songs", "Sanskrit Songs",
+    ...), built from each track's <b>Language</b> field. By default a shelf lists its
+    tracks in play-count order. Here you can set the exact sequence for any language:
+    the tracks you order come first, and any track you leave out keeps the play-count
+    order after them, so a partly ordered shelf still shows every song.
+    <br><br>
+    This is independent of Top Trending, Albums and Featured Playlists — re-ordering a
+    language does not move a song anywhere else.
+  </p>
+  <div style="background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;">
+    <h3 style="margin-bottom:8px;">Languages in the catalogue <span id="languageCount" style="font-size:12px;color:#888;"></span></h3>
+    <div id="languageList"></div>
   </div>
 </div>
 
@@ -2031,6 +2050,27 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 </div>
 
 <!--
+  "<Language> Songs" track ORDER (migration 065, owner's round-5 item 9).
+
+  Same interaction as the album order modal above, because it is the same idea: the
+  arrows produce a sequence and Save writes it. The difference is that a language's
+  MEMBERSHIP comes from each track's Language field, not from this table, so leaving
+  a track out here only means "keep the play-count order" - it never removes a song
+  from the shelf.
+-->
+<div id="languageOrderModal" class="modal" onclick="if(event.target===this)closeLanguageOrder()">
+  <div class="modal-content" style="max-width:620px;">
+    <h2 id="languageOrderTitle">Language track order</h2>
+    <p id="languageOrderHint" style="color:#555;font-size:13px;"></p>
+    <div id="languageOrderList" style="max-height:60vh;overflow:auto;border:1px solid #eee;border-radius:8px;padding:4px 8px;"></div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="closeLanguageOrder()">Cancel</button>
+      <button class="btn btn-primary" id="languageOrderSaveBtn" onclick="saveLanguageOrder()">Save order</button>
+    </div>
+  </div>
+</div>
+
+<!--
   Credential hand-off.
 
   WHY THIS MODAL EXISTS. The portal sends no automatic email, so the credential
@@ -2989,6 +3029,7 @@ function showView(view) {
   else if (view === 'albums') loadAlbums();
   else if (view === 'arrangeAlbums') { loadArrangeAlbums(); }
   else if (view === 'arrangeTrending') { loadArrangeTrending(); }
+  else if (view === 'languageSongs') { loadLanguageSongs(); }
   else if (view === 'specials') { loadSpecials(); }
   else if (view === 'featured') { loadFeaturedChips(); }
   else if (view === 'appearance') { loadWallpaper(); }
@@ -3005,6 +3046,7 @@ function refreshCurrent() {
   else if (currentView === 'albums') loadAlbums();
   else if (currentView === 'arrangeAlbums') { loadArrangeAlbums(); }
   else if (currentView === 'arrangeTrending') { loadArrangeTrending(); }
+  else if (currentView === 'languageSongs') { loadLanguageSongs(); }
   else if (currentView === 'specials') { loadSpecials(); }
   else if (currentView === 'featured') { loadFeaturedChips(); }
   else if (currentView === 'appearance') { loadWallpaper(); }
@@ -4763,6 +4805,176 @@ async function saveAlbumOrder() {
     toast('Album track order saved');
     closeAlbumOrder();
     await loadAlbums();
+  } catch (e) {
+    toast('Error: ' + e.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// "<Language> Songs" track order (migration 065, owner's round-5 item 9)
+//
+// Same interaction as the album order modal: the arrows produce a sequence and
+// Save writes it. A language's MEMBERSHIP comes from each track's Language field,
+// not from this table, so leaving a track out of the sequence only means "keep the
+// play-count order" - it can never remove a song from the shelf.
+// ---------------------------------------------------------------------------
+let languageOrderState = null;
+let languageOrders = {};
+
+function languageMembers(language) {
+  const want = String(language || '').trim().toLowerCase();
+  if (!want || !tracks) return [];
+  return tracks.filter((t) => String(t.language || '').trim().toLowerCase() === want);
+}
+
+function catalogueLanguages() {
+  const seen = new Map();
+  for (const t of tracks || []) {
+    const raw = String(t.language || '').trim();
+    if (!raw) continue;
+    const key = raw.toLowerCase();
+    if (seen.has(key)) {
+      seen.get(key).count += 1;
+      continue;
+    }
+    seen.set(key, { name: raw, count: 1 });
+  }
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function loadLanguageSongs() {
+  try {
+    showLoading(true);
+    if (!tracks || !tracks.length) {
+      const res = await authedFetch('/api/admin/tracks', { credentials: 'same-origin' });
+      tracks = await res.json();
+      populateTrackFilterDropdowns();
+    }
+    // Saved orders. A 503 means migration 065 has not been applied yet: say so once
+    // and carry on showing the catalogue's own order.
+    try {
+      const r = await authedFetch('/api/admin/language-orders', { credentials: 'same-origin' });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        languageOrders = data.orders || {};
+      } else {
+        languageOrders = {};
+        if (r.status === 503 && data.error) toast(data.error);
+      }
+    } catch (_) {
+      languageOrders = {};
+    }
+    renderLanguageList();
+  } catch (e) {
+    toast('Failed to load languages: ' + e.message);
+  } finally { showLoading(false); }
+}
+
+function renderLanguageList() {
+  const el = document.getElementById('languageList');
+  const countEl = document.getElementById('languageCount');
+  if (!el) return;
+  const langs = catalogueLanguages();
+  if (countEl) countEl.textContent = langs.length ? '(' + langs.length + ')' : '';
+  if (!langs.length) {
+    el.innerHTML = '<span class="empty-state" style="color:#999;">No song has a Language set yet. Set it on the Tracks tab first.</span>';
+    return;
+  }
+  el.innerHTML = langs.map((l) => {
+    const ordered = (languageOrders[l.name] || []).length;
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f3f4f6;">
+      <div style="flex:1;min-width:0;"><b style="font-size:13px;">${esc(l.name)}</b>
+        <div style="font-size:12px;color:#666;">${l.count} song(s)${ordered ? ' · ' + ordered + ' ordered' : ''}</div></div>
+      <button class="btn btn-secondary btn-sm" data-language="${esc(l.name)}" onclick="openLanguageOrder(this.dataset.language)">Track order</button>
+    </div>`;
+  }).join('');
+}
+
+function openLanguageOrder(language) {
+  const members = languageMembers(language);
+  const byId = {};
+  members.forEach((t) => { byId[t.id] = t; });
+
+  // Saved ids that still belong to the language lead, in their saved order; every
+  // other member follows, so no song is ever invisible in this list.
+  const saved = (languageOrders[language] || []).filter((id) => byId[id]);
+  const order = saved.slice();
+  members.forEach((t) => { if (order.indexOf(t.id) === -1) order.push(t.id); });
+
+  languageOrderState = { language: language, order: order, byId: byId };
+
+  const title = document.getElementById('languageOrderTitle');
+  if (title) title.textContent = language + ' — track order';
+  const hint = document.getElementById('languageOrderHint');
+  if (hint) {
+    hint.textContent = members.length +
+      ' song(s) in this language. Use the arrows; Save makes this the order the app plays. Songs you leave at the end keep the play-count order.';
+  }
+  document.getElementById('languageOrderModal').style.display = 'block';
+  renderLanguageOrder();
+}
+
+function closeLanguageOrder() {
+  languageOrderState = null;
+  const modal = document.getElementById('languageOrderModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function renderLanguageOrder() {
+  const box = document.getElementById('languageOrderList');
+  if (!box) return;
+  if (!languageOrderState || languageOrderState.order.length === 0) {
+    box.innerHTML = '<div class="empty-state">This language has no songs yet.</div>';
+    return;
+  }
+  const last = languageOrderState.order.length - 1;
+  box.innerHTML = languageOrderState.order.map(function (id, i) {
+    const t = languageOrderState.byId[id] || {};
+    return '<div style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid #f1f1f1;">'
+      + '<strong style="width:26px;color:#999;">' + (i + 1) + '.</strong>'
+      + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(t.title || id) + '</span>'
+      + '<button class="btn btn-secondary btn-sm" title="Move up" ' + (i === 0 ? 'disabled' : '')
+      + ' onclick="moveLanguageOrder(' + i + ',-1)">&#9650;</button>'
+      + '<button class="btn btn-secondary btn-sm" title="Move down" ' + (i === last ? 'disabled' : '')
+      + ' onclick="moveLanguageOrder(' + i + ',1)">&#9660;</button>'
+      + '</div>';
+  }).join('');
+}
+
+function moveLanguageOrder(index, direction) {
+  if (!languageOrderState) return;
+  const order = languageOrderState.order;
+  const next = index + direction;
+  if (next < 0 || next >= order.length) return;
+  const swap = order[index];
+  order[index] = order[next];
+  order[next] = swap;
+  renderLanguageOrder();
+}
+
+async function saveLanguageOrder() {
+  if (!languageOrderState) return;
+  const btn = document.getElementById('languageOrderSaveBtn');
+  if (btn) btn.disabled = true;
+  const language = languageOrderState.language;
+  try {
+    const res = await authedFetch(
+      '/api/admin/language-orders/' + encodeURIComponent(language) + '/tracks',
+      {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trackIds: languageOrderState.order }),
+      },
+    );
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error(data.error || 'Could not save the order');
+    languageOrders[language] = languageOrderState.order.slice();
+    toast(language + ' track order saved');
+    closeLanguageOrder();
+    renderLanguageList();
   } catch (e) {
     toast('Error: ' + e.message);
   } finally {
