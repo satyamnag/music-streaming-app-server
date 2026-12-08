@@ -46,7 +46,7 @@ class AboutSangeetPage extends HookConsumerWidget {
                   //
                   // This was a `ClipOval`, which suited the previous round emblem
                   // but crops the wordmark of the current master (monogram + flame
-                  // + "Soulful Bhakti / Songs") at all four corners. The asset now
+                  // + "Soulful Bhakti Songs / Songs") at all four corners. The asset now
                   // carries a transparent canvas, so it sits directly on the page
                   // surface and needs no clip at all.
                   child: Assets.branding.sangeetLogoPng.image(
@@ -67,7 +67,7 @@ class AboutSangeetPage extends HookConsumerWidget {
                 const SizedBox(height: 20),
                 Center(
                   child: Text(
-                    "Welcome to Soulful Bhakti - a new era of devotional music.\n\n"
+                    "Welcome to Soulful Bhakti Songs - a new era of devotional music.\n\n"
                     "We blend the serenity of traditional ragas with modern "
                     "instrumentation to create soulful devotional songs that "
                     "bring peace, devotion and spiritual comfort.\n\n"
@@ -94,12 +94,12 @@ class AboutSangeetPage extends HookConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     "All rights, title, and interest in and to all tracks released "
-                    "by Soulful Bhakti are owned and/or controlled by Soulful Bhakti, "
+                    "by Soulful Bhakti Songs are owned and/or controlled by Soulful Bhakti Songs, "
                     "to the extent applicable. Unauthorized copying, reproduction, "
                     "duplication, distribution, modification, or other use of any "
                     "track, in whole or in part, is strictly prohibited without prior "
                     "written authorization from the applicable rights holder.\n\n"
-                    "Soulful Bhakti is operated by FAMERELAY PRIVATE LIMITED.",
+                    "Soulful Bhakti Songs is operated by FAMERELAY PRIVATE LIMITED.",
                     textAlign: TextAlign.justify,
                   ),
                 ),

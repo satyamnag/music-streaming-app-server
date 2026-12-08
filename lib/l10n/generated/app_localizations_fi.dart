@@ -27,7 +27,7 @@ class AppLocalizationsFi extends AppLocalizations {
   String get settings => 'Asetukset';
 
   @override
-  String get settings_subtitle => 'Muokkaa Soulful Bhakti mieleiseksesi';
+  String get settings_subtitle => 'Muokkaa Soulful Bhakti Songs mieleiseksesi';
 
   @override
   String get genre_categories_filter => 'Suodata kategorioita tai genrejÃ¤';
@@ -497,13 +497,13 @@ class AppLocalizationsFi extends AppLocalizations {
   String get about => 'Tietoa';
 
   @override
-  String get u_love_spotube => 'TiedÃ¤mme ettÃ¤ rakastat Soulful Bhaktia';
+  String get u_love_spotube => 'TiedÃ¤mme ettÃ¤ rakastat Soulful Bhakti Songsa';
 
   @override
   String get check_for_updates => 'Tarkista pÃ¤ivitykset';
 
   @override
-  String get about_spotube => 'Tietoa Soulful Bhakti:sta';
+  String get about_spotube => 'Tietoa Soulful Bhakti Songs:sta';
 
   @override
   String get blacklist => 'Mustalista';
@@ -513,7 +513,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get spotube_description =>
-      'Soulful Bhakti, kevyt, cross-platform, vapaa-kaikille spotify clientti';
+      'Soulful Bhakti Songs, kevyt, cross-platform, vapaa-kaikille spotify clientti';
 
   @override
   String get version => 'Versio';
@@ -803,7 +803,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get encryption_failed_warning =>
-      'Soulful Bhakti kÃ¤yttÃ¤Ã¤ salausta tallentaakseen tietosi, mutta epÃ¤onnistui, joten se palaa epÃ¤turvalliseen tallennukseen\nJos kÃ¤ytÃ¤t Linuxia, varmista ettÃ¤ sinulla on turvallisuuspalvelu (gnome-keyring, kde-wallet, keepassxc jne) asennettu';
+      'Soulful Bhakti Songs kÃ¤yttÃ¤Ã¤ salausta tallentaakseen tietosi, mutta epÃ¤onnistui, joten se palaa epÃ¤turvalliseen tallennukseen\nJos kÃ¤ytÃ¤t Linuxia, varmista ettÃ¤ sinulla on turvallisuuspalvelu (gnome-keyring, kde-wallet, keepassxc jne) asennettu';
 
   @override
   String get querying_info => 'Hankitaan tietoa...';
@@ -1003,7 +1003,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get choose_your_region_description =>
-      'TÃ¤mÃ¤ auttaa Soulful Bhakti nÃ¤yttÃ¤mÃ¤Ã¤n sinulle oikeaa sisÃ¤ltÃ¶Ã¤\nsijaintiasi varten.';
+      'TÃ¤mÃ¤ auttaa Soulful Bhakti Songs nÃ¤yttÃ¤mÃ¤Ã¤n sinulle oikeaa sisÃ¤ltÃ¶Ã¤\nsijaintiasi varten.';
 
   @override
   String get choose_your_language => 'Valitse kielesi';
@@ -1013,7 +1013,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get help_project_grow_description =>
-      'Soulful Bhakti projekti minkÃ¤ lÃ¤hdekoodi on julkisesti saatavilla. Voit autta tÃ¤tÃ¤ projektia kasvamaan muutoksilla, ilmoittamalla bugeista, tai ehdottamalla uusia ominaisuuksia.';
+      'Soulful Bhakti Songs projekti minkÃ¤ lÃ¤hdekoodi on julkisesti saatavilla. Voit autta tÃ¤tÃ¤ projektia kasvamaan muutoksilla, ilmoittamalla bugeista, tai ehdottamalla uusia ominaisuuksia.';
 
   @override
   String get contribute_on_github => 'Auta GitHub:ssa';
@@ -1029,7 +1029,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get enable_connect_description =>
-      'Ohjaa Soulful Bhaktia toiselta laitteelta';
+      'Ohjaa Soulful Bhakti Songsa toiselta laitteelta';
 
   @override
   String get devices => 'Laitteet';
@@ -1077,19 +1077,19 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
-  String get spotube_has_an_update => 'Soulful Bhaktilla on pÃ¤ivitys';
+  String get spotube_has_an_update => 'Soulful Bhakti Songslla on pÃ¤ivitys';
 
   @override
   String get download_now => 'Lataa nyt';
 
   @override
   String nightly_version(Object nightlyBuildNum) {
-    return 'Soulful Bhakti Nightly $nightlyBuildNum on julkaistu';
+    return 'Soulful Bhakti Songs Nightly $nightlyBuildNum on julkaistu';
   }
 
   @override
   String release_version(Object version) {
-    return 'Soulful Bhakti v$version on julkaistu';
+    return 'Soulful Bhakti Songs v$version on julkaistu';
   }
 
   @override
@@ -1567,7 +1567,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get third_party_plugin_dmca_notice =>
-      'Soulful Bhakti-tiimi ei ota mitÃ¤Ã¤n vastuuta (mukaan lukien oikeudellinen) mistÃ¤Ã¤n \"kolmannen osapuolen\" lisÃ¤osista.\nKÃ¤ytÃ¤ niitÃ¤ omalla vastuullasi. Ilmoita kaikista virheistÃ¤/ongelmista lisÃ¤osan arkistoon.\n\nJos jokin \"kolmannen osapuolen\" lisÃ¤osa rikkoo jonkin palvelun/oikeushenkilÃ¶n kÃ¤yttÃ¶ehtoja/DMCA:ta, pyydÃ¤ \"kolmannen osapuolen\" lisÃ¤osan tekijÃ¤Ã¤ tai isÃ¤nnÃ¶intialustaa, esim. GitHubia/CodebergiÃ¤, ryhtymÃ¤Ã¤n toimiin. YllÃ¤ luetellut (\"kolmannen osapuolen\" merkityt) ovat kaikki julkisia/yhteisÃ¶n yllÃ¤pitÃ¤miÃ¤ lisÃ¤osia. Emme kuratoi niitÃ¤, joten emme voi ryhtyÃ¤ niihin toimiin.\n\n';
+      'Soulful Bhakti Songs-tiimi ei ota mitÃ¤Ã¤n vastuuta (mukaan lukien oikeudellinen) mistÃ¤Ã¤n \"kolmannen osapuolen\" lisÃ¤osista.\nKÃ¤ytÃ¤ niitÃ¤ omalla vastuullasi. Ilmoita kaikista virheistÃ¤/ongelmista lisÃ¤osan arkistoon.\n\nJos jokin \"kolmannen osapuolen\" lisÃ¤osa rikkoo jonkin palvelun/oikeushenkilÃ¶n kÃ¤yttÃ¶ehtoja/DMCA:ta, pyydÃ¤ \"kolmannen osapuolen\" lisÃ¤osan tekijÃ¤Ã¤ tai isÃ¤nnÃ¶intialustaa, esim. GitHubia/CodebergiÃ¤, ryhtymÃ¤Ã¤n toimiin. YllÃ¤ luetellut (\"kolmannen osapuolen\" merkityt) ovat kaikki julkisia/yhteisÃ¶n yllÃ¤pitÃ¤miÃ¤ lisÃ¤osia. Emme kuratoi niitÃ¤, joten emme voi ryhtyÃ¤ niihin toimiin.\n\n';
 
   @override
   String get input_does_not_match_format => 'SyÃ¶te ei vastaa vaadittua muotoa';

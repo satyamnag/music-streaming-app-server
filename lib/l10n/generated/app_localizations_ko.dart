@@ -28,7 +28,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settings_subtitle =>
-      'Soulful Bhaktië¥¼ ì›í•˜ëŠ” ëŒ€ë¡œ ë§žì¶¤ ì„¤ì •í•˜ì„¸ìš”';
+      'Soulful Bhakti Songsë¥¼ ì›í•˜ëŠ” ëŒ€ë¡œ ë§žì¶¤ ì„¤ì •í•˜ì„¸ìš”';
 
   @override
   String get genre_categories_filter =>
@@ -504,13 +504,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get about => 'ì•± ì •ë³´';
 
   @override
-  String get u_love_spotube => 'Soulful Bhakti... ì‚¬ëž‘í•˜ì‹œì£ ?';
+  String get u_love_spotube => 'Soulful Bhakti Songs... ì‚¬ëž‘í•˜ì‹œì£ ?';
 
   @override
   String get check_for_updates => 'ì—…ë°ì´íŠ¸ í™•ì¸';
 
   @override
-  String get about_spotube => 'Soulful Bhaktiì— ê´€í•´';
+  String get about_spotube => 'Soulful Bhakti Songsì— ê´€í•´';
 
   @override
   String get blacklist => 'ë¸”ëž™ë¦¬ìŠ¤íŠ¸';
@@ -520,7 +520,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get spotube_description =>
-      'Soulful BhaktiëŠ”, ê²½ëŸ‰ì— í¬ë¡œìŠ¤í”Œëž«í¼ì¸ë°ë‹¤ ë¬´ë£Œì´ê¸°ê¹Œì§€í•œ ìŠ¤í¬í‹°íŒŒì´ í´ë¼ì´ì–¸íŠ¸ìž…ë‹ˆë‹¤';
+      'Soulful Bhakti SongsëŠ”, ê²½ëŸ‰ì— í¬ë¡œìŠ¤í”Œëž«í¼ì¸ë°ë‹¤ ë¬´ë£Œì´ê¸°ê¹Œì§€í•œ ìŠ¤í¬í‹°íŒŒì´ í´ë¼ì´ì–¸íŠ¸ìž…ë‹ˆë‹¤';
 
   @override
   String get version => 'ë²„ì „';
@@ -813,7 +813,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get encryption_failed_warning =>
-      'Soulful BhaktiëŠ” ì•”í˜¸í™”ë¥¼ ì‚¬ìš©í•˜ì—¬ ë°ì´í„°ë¥¼ ì•ˆì „í•˜ê²Œ ì €ìž¥í•©ë‹ˆë‹¤. í•˜ì§€ë§Œ ê·¸ë ‡ê²Œ í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤. ë”°ë¼ì„œ ì•ˆì „í•˜ì§€ ì•Šì€ ì €ìž¥ì†Œë¡œ ëŒ€ì²´ë©ë‹ˆë‹¤.\në¦¬ëˆ…ìŠ¤ë¥¼ ì‚¬ìš©í•˜ëŠ” ê²½ìš°, ë¹„ë°€ ì„œë¹„ìŠ¤(gnome-keyring, kde-wallet, keepassxc ë“±)ê°€ ì„¤ì¹˜ë˜ì–´ ìžˆëŠ”ì§€ í™•ì¸í•˜ì„¸ìš”.';
+      'Soulful Bhakti SongsëŠ” ì•”í˜¸í™”ë¥¼ ì‚¬ìš©í•˜ì—¬ ë°ì´í„°ë¥¼ ì•ˆì „í•˜ê²Œ ì €ìž¥í•©ë‹ˆë‹¤. í•˜ì§€ë§Œ ê·¸ë ‡ê²Œ í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤. ë”°ë¼ì„œ ì•ˆì „í•˜ì§€ ì•Šì€ ì €ìž¥ì†Œë¡œ ëŒ€ì²´ë©ë‹ˆë‹¤.\në¦¬ëˆ…ìŠ¤ë¥¼ ì‚¬ìš©í•˜ëŠ” ê²½ìš°, ë¹„ë°€ ì„œë¹„ìŠ¤(gnome-keyring, kde-wallet, keepassxc ë“±)ê°€ ì„¤ì¹˜ë˜ì–´ ìžˆëŠ”ì§€ í™•ì¸í•˜ì„¸ìš”.';
 
   @override
   String get querying_info => 'ì •ë³´ë¥¼ ì–»ëŠ” ì¤‘...';
@@ -1020,7 +1020,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get choose_your_region_description =>
-      'ì´ê²ƒì€ Soulful Bhaktiê°€ ìœ„ì¹˜ì— ë§žëŠ” ì½˜í…ì¸ ë¥¼ í‘œì‹œí•˜ëŠ” ë° ë„ì›€ì´ ë©ë‹ˆë‹¤.';
+      'ì´ê²ƒì€ Soulful Bhakti Songsê°€ ìœ„ì¹˜ì— ë§žëŠ” ì½˜í…ì¸ ë¥¼ í‘œì‹œí•˜ëŠ” ë° ë„ì›€ì´ ë©ë‹ˆë‹¤.';
 
   @override
   String get choose_your_language => 'ì–¸ì–´ ì„ íƒ';
@@ -1031,7 +1031,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get help_project_grow_description =>
-      'Soulful BhaktiëŠ” ì˜¤í”ˆ ì†ŒìŠ¤ í”„ë¡œì íŠ¸ìž…ë‹ˆë‹¤. í”„ë¡œì íŠ¸ì— ê¸°ì—¬í•˜ê±°ë‚˜ ë²„ê·¸ë¥¼ ë³´ê³ í•˜ê±°ë‚˜ ìƒˆë¡œìš´ ê¸°ëŠ¥ì„ ì œì•ˆí•˜ì—¬ì´ í”„ë¡œì íŠ¸ì˜ ì„±ìž¥ì— ë„ì›€ì„ ì¤„ ìˆ˜ ìžˆìŠµë‹ˆë‹¤.';
+      'Soulful Bhakti SongsëŠ” ì˜¤í”ˆ ì†ŒìŠ¤ í”„ë¡œì íŠ¸ìž…ë‹ˆë‹¤. í”„ë¡œì íŠ¸ì— ê¸°ì—¬í•˜ê±°ë‚˜ ë²„ê·¸ë¥¼ ë³´ê³ í•˜ê±°ë‚˜ ìƒˆë¡œìš´ ê¸°ëŠ¥ì„ ì œì•ˆí•˜ì—¬ì´ í”„ë¡œì íŠ¸ì˜ ì„±ìž¥ì— ë„ì›€ì„ ì¤„ ìˆ˜ ìžˆìŠµë‹ˆë‹¤.';
 
   @override
   String get contribute_on_github => 'GitHubì—ì„œ ê¸°ì—¬í•˜ê¸°';
@@ -1047,7 +1047,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get enable_connect_description =>
-      'ë‹¤ë¥¸ ìž¥ì¹˜ì—ì„œ Soulful Bhakti ì œì–´';
+      'ë‹¤ë¥¸ ìž¥ì¹˜ì—ì„œ Soulful Bhakti Songs ì œì–´';
 
   @override
   String get devices => 'ìž¥ì¹˜';
@@ -1096,19 +1096,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get spotube_has_an_update =>
-      'Soulful Bhaktiì— ì—…ë°ì´íŠ¸ê°€ ìžˆìŠµë‹ˆë‹¤';
+      'Soulful Bhakti Songsì— ì—…ë°ì´íŠ¸ê°€ ìžˆìŠµë‹ˆë‹¤';
 
   @override
   String get download_now => 'ì§€ê¸ˆ ë‹¤ìš´ë¡œë“œ';
 
   @override
   String nightly_version(Object nightlyBuildNum) {
-    return 'Soulful Bhakti Nightly $nightlyBuildNumì´ ì¶œì‹œë˜ì—ˆìŠµë‹ˆë‹¤';
+    return 'Soulful Bhakti Songs Nightly $nightlyBuildNumì´ ì¶œì‹œë˜ì—ˆìŠµë‹ˆë‹¤';
   }
 
   @override
   String release_version(Object version) {
-    return 'Soulful Bhakti v$versionì´ ì¶œì‹œë˜ì—ˆìŠµë‹ˆë‹¤';
+    return 'Soulful Bhakti Songs v$versionì´ ì¶œì‹œë˜ì—ˆìŠµë‹ˆë‹¤';
   }
 
   @override
@@ -1590,7 +1590,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get third_party_plugin_dmca_notice =>
-      'Soulful Bhakti íŒ€ì€ ì–´ë– í•œ \"íƒ€ì‚¬\" í”ŒëŸ¬ê·¸ì¸ì— ëŒ€í•´ì„œë„ (ë²•ì  í¬í•¨) ì–´ë– í•œ ì±…ìž„ë„ ì§€ì§€ ì•ŠìŠµë‹ˆë‹¤.\nì‚¬ìš©ìž ìžì‹ ì˜ ì±…ìž„í•˜ì— ì‚¬ìš©í•˜ì‹œê¸° ë°”ëžë‹ˆë‹¤. ë²„ê·¸/ë¬¸ì œì— ëŒ€í•´ì„œëŠ” í”ŒëŸ¬ê·¸ì¸ ë¦¬í¬ì§€í† ë¦¬ì— ë³´ê³ í•´ ì£¼ì„¸ìš”.\n\në§Œì•½ \"íƒ€ì‚¬\" í”ŒëŸ¬ê·¸ì¸ì´ ì„œë¹„ìŠ¤/ë²•ì¸ì˜ ToS/DMCAë¥¼ ìœ„ë°˜í•˜ëŠ” ê²½ìš°, \"íƒ€ì‚¬\" í”ŒëŸ¬ê·¸ì¸ ì €ìž ë˜ëŠ” í˜¸ìŠ¤íŒ… í”Œëž«í¼(ì˜ˆ: GitHub/Codeberg)ì— ì¡°ì¹˜ë¥¼ ì·¨í•˜ë„ë¡ ìš”ì²­í•´ ì£¼ì„¸ìš”. ìœ„ì— ë‚˜ì—´ëœ (\"íƒ€ì‚¬\"ë¡œ í‘œì‹œëœ) í”ŒëŸ¬ê·¸ì¸ì€ ëª¨ë‘ ê³µê°œ/ì»¤ë®¤ë‹ˆí‹°ì—ì„œ ìœ ì§€ ê´€ë¦¬í•˜ëŠ” í”ŒëŸ¬ê·¸ì¸ìž…ë‹ˆë‹¤. ì €í¬ëŠ” ì´ë¥¼ íë ˆì´ì…˜í•˜ì§€ ì•Šìœ¼ë¯€ë¡œ ì–´ë– í•œ ì¡°ì¹˜ë„ ì·¨í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤.\n\n';
+      'Soulful Bhakti Songs íŒ€ì€ ì–´ë– í•œ \"íƒ€ì‚¬\" í”ŒëŸ¬ê·¸ì¸ì— ëŒ€í•´ì„œë„ (ë²•ì  í¬í•¨) ì–´ë– í•œ ì±…ìž„ë„ ì§€ì§€ ì•ŠìŠµë‹ˆë‹¤.\nì‚¬ìš©ìž ìžì‹ ì˜ ì±…ìž„í•˜ì— ì‚¬ìš©í•˜ì‹œê¸° ë°”ëžë‹ˆë‹¤. ë²„ê·¸/ë¬¸ì œì— ëŒ€í•´ì„œëŠ” í”ŒëŸ¬ê·¸ì¸ ë¦¬í¬ì§€í† ë¦¬ì— ë³´ê³ í•´ ì£¼ì„¸ìš”.\n\në§Œì•½ \"íƒ€ì‚¬\" í”ŒëŸ¬ê·¸ì¸ì´ ì„œë¹„ìŠ¤/ë²•ì¸ì˜ ToS/DMCAë¥¼ ìœ„ë°˜í•˜ëŠ” ê²½ìš°, \"íƒ€ì‚¬\" í”ŒëŸ¬ê·¸ì¸ ì €ìž ë˜ëŠ” í˜¸ìŠ¤íŒ… í”Œëž«í¼(ì˜ˆ: GitHub/Codeberg)ì— ì¡°ì¹˜ë¥¼ ì·¨í•˜ë„ë¡ ìš”ì²­í•´ ì£¼ì„¸ìš”. ìœ„ì— ë‚˜ì—´ëœ (\"íƒ€ì‚¬\"ë¡œ í‘œì‹œëœ) í”ŒëŸ¬ê·¸ì¸ì€ ëª¨ë‘ ê³µê°œ/ì»¤ë®¤ë‹ˆí‹°ì—ì„œ ìœ ì§€ ê´€ë¦¬í•˜ëŠ” í”ŒëŸ¬ê·¸ì¸ìž…ë‹ˆë‹¤. ì €í¬ëŠ” ì´ë¥¼ íë ˆì´ì…˜í•˜ì§€ ì•Šìœ¼ë¯€ë¡œ ì–´ë– í•œ ì¡°ì¹˜ë„ ì·¨í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤.\n\n';
 
   @override
   String get input_does_not_match_format =>

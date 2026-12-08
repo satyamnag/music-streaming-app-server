@@ -28,7 +28,7 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String get settings_subtitle =>
-      'Soulful Bhakti à¤²à¤¾à¤ˆ à¤†à¤«à¥à¤¨à¥‹ à¤°à¥à¤šà¤¿ à¤…à¤¨à¥à¤¸à¤¾à¤° à¤…à¤¨à¥à¤•à¥‚à¤²à¤¿à¤¤ à¤—à¤°à¥à¤¨à¥à¤¹à¥‹à¤¸à¥';
+      'Soulful Bhakti Songs à¤²à¤¾à¤ˆ à¤†à¤«à¥à¤¨à¥‹ à¤°à¥à¤šà¤¿ à¤…à¤¨à¥à¤¸à¤¾à¤° à¤…à¤¨à¥à¤•à¥‚à¤²à¤¿à¤¤ à¤—à¤°à¥à¤¨à¥à¤¹à¥‹à¤¸à¥';
 
   @override
   String get genre_categories_filter =>
@@ -548,14 +548,14 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String get u_love_spotube =>
-      'à¤¹à¤¾à¤®à¥€à¤²à¥‡ à¤¥à¤¾à¤¹à¤¾ à¤ªà¤¾à¤°à¥‡à¤•à¤¾ à¤›à¥Œà¤‚ à¤¤à¤ªà¤¾à¤ˆà¤‚à¤²à¤¾à¤ˆ Soulful Bhakti à¤®à¤¨ à¤ªà¤°à¥à¤›';
+      'à¤¹à¤¾à¤®à¥€à¤²à¥‡ à¤¥à¤¾à¤¹à¤¾ à¤ªà¤¾à¤°à¥‡à¤•à¤¾ à¤›à¥Œà¤‚ à¤¤à¤ªà¤¾à¤ˆà¤‚à¤²à¤¾à¤ˆ Soulful Bhakti Songs à¤®à¤¨ à¤ªà¤°à¥à¤›';
 
   @override
   String get check_for_updates =>
       'à¤…à¤ªà¤¡à¥‡à¤Ÿà¤¹à¤°à¥‚à¤•à¥‹ à¤²à¤¾à¤—à¤¿ à¤œà¤¾à¤à¤š à¤—à¤°à¥à¤¨à¥à¤¹à¥‹à¤¸à¥';
 
   @override
-  String get about_spotube => 'Soulful Bhakti à¤•à¥‹ à¤¬à¤¾à¤°à¥‡à¤®à¤¾';
+  String get about_spotube => 'Soulful Bhakti Songs à¤•à¥‹ à¤¬à¤¾à¤°à¥‡à¤®à¤¾';
 
   @override
   String get blacklist => 'à¤•à¤¾à¤²à¥‹à¤¸à¥‚à¤šà¥€';
@@ -566,7 +566,7 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String get spotube_description =>
-      'Soulful Bhakti, à¤à¤• à¤¹à¤²à¥à¤•à¤¾, à¤¸à¤®à¥ƒà¤¦à¥à¤§, à¤¸à¥à¤µà¤¤à¤¨à¥à¤¤à¥à¤° Spotify à¤•à¥à¤²à¤¾à¤‡à¤¯à¤¨';
+      'Soulful Bhakti Songs, à¤à¤• à¤¹à¤²à¥à¤•à¤¾, à¤¸à¤®à¥ƒà¤¦à¥à¤§, à¤¸à¥à¤µà¤¤à¤¨à¥à¤¤à¥à¤° Spotify à¤•à¥à¤²à¤¾à¤‡à¤¯à¤¨';
 
   @override
   String get version => 'à¤¸à¤‚à¤¸à¥à¤•à¤°à¤£';
@@ -1102,7 +1102,7 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String get choose_your_region_description =>
-      'à¤¯à¥‹ Soulful Bhaktià¤²à¤¾à¤ˆ à¤¤à¤ªà¤¾à¤ˆà¤‚à¤•à¥‹ à¤¸à¥à¤¥à¤¾à¤¨à¤•à¤¾ à¤²à¤¾à¤—à¤¿ à¤¸à¤¹à¤¿ à¤¸à¤¾à¤®à¤—à¥à¤°à¥€ à¤¦à¥‡à¤–à¤¾à¤‰à¤¨à¥‡ à¤®à¤¦à¥à¤¦à¤¤ à¤—à¤°à¥à¤¨à¥‡à¤›à¥¤';
+      'à¤¯à¥‹ Soulful Bhakti Songsà¤²à¤¾à¤ˆ à¤¤à¤ªà¤¾à¤ˆà¤‚à¤•à¥‹ à¤¸à¥à¤¥à¤¾à¤¨à¤•à¤¾ à¤²à¤¾à¤—à¤¿ à¤¸à¤¹à¤¿ à¤¸à¤¾à¤®à¤—à¥à¤°à¥€ à¤¦à¥‡à¤–à¤¾à¤‰à¤¨à¥‡ à¤®à¤¦à¥à¤¦à¤¤ à¤—à¤°à¥à¤¨à¥‡à¤›à¥¤';
 
   @override
   String get choose_your_language =>
@@ -1114,7 +1114,7 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String get help_project_grow_description =>
-      'Soulful Bhakti à¤à¤• à¤–à¥à¤²à¤¾ à¤¸à¥à¤°à¥‹à¤¤à¤•à¥‹ à¤ªà¤°à¤¿à¤¯à¥‹à¤œà¤¨à¤¾ à¤¹à¥‹à¥¤ à¤¤à¤ªà¤¾à¤ˆà¤‚ à¤ªà¤°à¤¿à¤¯à¥‹à¤œà¤¨à¤¾à¤®à¤¾ à¤¯à¥‹à¤—à¤¦à¤¾à¤¨ à¤—à¤°à¥‡à¤°, à¤¤à¥à¤°à¥à¤Ÿà¤¿à¤¹à¤°à¥‚ à¤¸à¥‚à¤šà¤¿à¤•à¥ˆ, à¤µà¤¾ à¤¨à¤¯à¤¾à¤ à¤¸à¥à¤µà¤¿à¤§à¤¾à¤¹à¤°à¥‚ à¤¸à¥à¤à¤¾à¤µ à¤¦à¤¿à¤à¤° à¤¯à¤¸ à¤ªà¤°à¤¿à¤¯à¥‹à¤œà¤¨à¤¾à¤®à¤¾ à¤µà¥ƒà¤¦à¥à¤§à¤¿ à¤—à¤°à¥à¤¨ à¤¸à¤•à¥à¤¨à¥à¤¹à¥à¤¨à¥à¤›à¥¤';
+      'Soulful Bhakti Songs à¤à¤• à¤–à¥à¤²à¤¾ à¤¸à¥à¤°à¥‹à¤¤à¤•à¥‹ à¤ªà¤°à¤¿à¤¯à¥‹à¤œà¤¨à¤¾ à¤¹à¥‹à¥¤ à¤¤à¤ªà¤¾à¤ˆà¤‚ à¤ªà¤°à¤¿à¤¯à¥‹à¤œà¤¨à¤¾à¤®à¤¾ à¤¯à¥‹à¤—à¤¦à¤¾à¤¨ à¤—à¤°à¥‡à¤°, à¤¤à¥à¤°à¥à¤Ÿà¤¿à¤¹à¤°à¥‚ à¤¸à¥‚à¤šà¤¿à¤•à¥ˆ, à¤µà¤¾ à¤¨à¤¯à¤¾à¤ à¤¸à¥à¤µà¤¿à¤§à¤¾à¤¹à¤°à¥‚ à¤¸à¥à¤à¤¾à¤µ à¤¦à¤¿à¤à¤° à¤¯à¤¸ à¤ªà¤°à¤¿à¤¯à¥‹à¤œà¤¨à¤¾à¤®à¤¾ à¤µà¥ƒà¤¦à¥à¤§à¤¿ à¤—à¤°à¥à¤¨ à¤¸à¤•à¥à¤¨à¥à¤¹à¥à¤¨à¥à¤›à¥¤';
 
   @override
   String get contribute_on_github =>
@@ -1134,7 +1134,7 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String get enable_connect_description =>
-      'à¤…à¤¨à¥à¤¯ à¤‰à¤ªà¤•à¤°à¤£à¤¹à¤°à¥‚à¤¬à¤¾à¤Ÿ Soulful Bhakti à¤•à¤¨à¥à¤Ÿà¥à¤°à¥‹à¤² à¤—à¤°à¥à¤¨à¥à¤¹à¥‹à¤¸à¥';
+      'à¤…à¤¨à¥à¤¯ à¤‰à¤ªà¤•à¤°à¤£à¤¹à¤°à¥‚à¤¬à¤¾à¤Ÿ Soulful Bhakti Songs à¤•à¤¨à¥à¤Ÿà¥à¤°à¥‹à¤² à¤—à¤°à¥à¤¨à¥à¤¹à¥‹à¤¸à¥';
 
   @override
   String get devices => 'à¤‰à¤ªà¤•à¤°à¤£à¤¹à¤°à¥‚';
@@ -1183,7 +1183,7 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String get spotube_has_an_update =>
-      'Soulful Bhakti à¤®à¤¾ à¤…à¤ªà¤¡à¥‡à¤Ÿ à¤›';
+      'Soulful Bhakti Songs à¤®à¤¾ à¤…à¤ªà¤¡à¥‡à¤Ÿ à¤›';
 
   @override
   String get download_now =>
@@ -1191,12 +1191,12 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String nightly_version(Object nightlyBuildNum) {
-    return 'Soulful Bhakti Nightly $nightlyBuildNum à¤°à¤¿à¤²à¤¿à¤œ à¤—à¤°à¤¿à¤à¤•à¥‹ à¤›';
+    return 'Soulful Bhakti Songs Nightly $nightlyBuildNum à¤°à¤¿à¤²à¤¿à¤œ à¤—à¤°à¤¿à¤à¤•à¥‹ à¤›';
   }
 
   @override
   String release_version(Object version) {
-    return 'Soulful Bhakti v$version à¤°à¤¿à¤²à¤¿à¤œ à¤—à¤°à¤¿à¤à¤•à¥‹ à¤›';
+    return 'Soulful Bhakti Songs v$version à¤°à¤¿à¤²à¤¿à¤œ à¤—à¤°à¤¿à¤à¤•à¥‹ à¤›';
   }
 
   @override

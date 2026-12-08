@@ -28,7 +28,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get settings_subtitle =>
-      'Soulful Bhakti Ø±Ø§ Ù…Ø·Ø§Ø¨Ù‚ Ø³Ù„ÛŒÙ‚Ù‡ Ø®ÙˆØ¯ Ø³ÙØ§Ø±Ø´ÛŒ Ú©Ù†ÛŒØ¯';
+      'Soulful Bhakti Songs Ø±Ø§ Ù…Ø·Ø§Ø¨Ù‚ Ø³Ù„ÛŒÙ‚Ù‡ Ø®ÙˆØ¯ Ø³ÙØ§Ø±Ø´ÛŒ Ú©Ù†ÛŒØ¯';
 
   @override
   String get genre_categories_filter =>
@@ -512,13 +512,13 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get u_love_spotube =>
-      'Ø¯ÙˆØ³Øª Ø¯Ø§Ø±ÛŒØ¯Soulful BhaktiÙ…Ø§ Ù…ÛŒØ¯Ø§Ù†ÛŒÙ… Ø´Ù…Ø§ ';
+      'Ø¯ÙˆØ³Øª Ø¯Ø§Ø±ÛŒØ¯Soulful Bhakti SongsÙ…Ø§ Ù…ÛŒØ¯Ø§Ù†ÛŒÙ… Ø´Ù…Ø§ ';
 
   @override
   String get check_for_updates => 'Ø¨Ø±ÙˆØ²Ø±Ø³Ø§Ù†ÛŒ Ø±Ø§ Ø¨Ø±Ø±Ø³ÛŒ Ú©Ù†ÛŒØ¯';
 
   @override
-  String get about_spotube => 'Soulful Bhakti Ø¯Ø±Ø¨Ø§Ø±Ù‡';
+  String get about_spotube => 'Soulful Bhakti Songs Ø¯Ø±Ø¨Ø§Ø±Ù‡';
 
   @override
   String get blacklist => 'Ù„ÛŒØ³Øª Ø³ÛŒØ§Ù‡';
@@ -528,7 +528,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get spotube_description =>
-      'ÛŒÚ© Ø¨Ø±Ù†Ø§Ù…Ù‡ Ø³Ø¨Ú© Ùˆ Ù…ÙˆÙ„ØªÛŒ Ù¾Ù„ØªÙØ±Ù… Ùˆ Ø±Ø§ÛŒÚ¯Ø§Ù† Ø¨Ø±Ø§ÛŒ Ù‡Ù…Ù‡ Ø§Ø³ØªSoulful Bhakti';
+      'ÛŒÚ© Ø¨Ø±Ù†Ø§Ù…Ù‡ Ø³Ø¨Ú© Ùˆ Ù…ÙˆÙ„ØªÛŒ Ù¾Ù„ØªÙØ±Ù… Ùˆ Ø±Ø§ÛŒÚ¯Ø§Ù† Ø¨Ø±Ø§ÛŒ Ù‡Ù…Ù‡ Ø§Ø³ØªSoulful Bhakti Songs';
 
   @override
   String get version => 'Ù†Ø³Ø®Ù‡';
@@ -826,7 +826,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get encryption_failed_warning =>
-      'Soulful Bhakti Ø§Ø² Ø±Ù…Ø²Ú¯Ø°Ø§Ø±ÛŒ Ø¨Ø±Ø§ÛŒ Ø°Ø®ÛŒØ±Ù‡ Ø§ÛŒÙ…Ù† Ø¯Ø§Ø¯Ù‡ Ù‡Ø§ÛŒ Ø´Ù…Ø§ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ù…ÛŒ Ú©Ù†Ø¯. Ø§Ù…Ø§ Ù…ÙˆÙÙ‚ Ø¨Ù‡ Ø§Ù†Ø¬Ø§Ù… Ø§ÛŒÙ† Ú©Ø§Ø± Ù†Ø´Ø¯. Ø¨Ù†Ø§Ø¨Ø±Ø§ÛŒÙ† Ø¨Ù‡ ÙØ¶Ø§ÛŒ Ø°Ø®ÛŒØ±Ù‡â€ŒØ³Ø§Ø²ÛŒ Ù†Ø§Ø§Ù…Ù† ØªØ¨Ø¯ÛŒÙ„ Ù…ÛŒâ€ŒØ´ÙˆØ¯\nØ§Ú¯Ø± Ø§Ø² Ù„ÛŒÙ†ÙˆÚ©Ø³ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ù…ÛŒâ€ŒÚ©Ù†ÛŒØ¯ØŒ Ù„Ø·ÙØ§Ù‹ Ù…Ø·Ù…Ø¦Ù† Ø´ÙˆÛŒØ¯ Ú©Ù‡ Ø³Ø±ÙˆÛŒØ³ Ù…Ø®ÙÛŒ (gnome-keyringØŒ kde-walletØŒ keepassxc Ùˆ ØºÛŒØ±Ù‡) Ø±Ø§ Ù†ØµØ¨ Ú©Ø±Ø¯Ù‡â€ŒØ§ÛŒØ¯.';
+      'Soulful Bhakti Songs Ø§Ø² Ø±Ù…Ø²Ú¯Ø°Ø§Ø±ÛŒ Ø¨Ø±Ø§ÛŒ Ø°Ø®ÛŒØ±Ù‡ Ø§ÛŒÙ…Ù† Ø¯Ø§Ø¯Ù‡ Ù‡Ø§ÛŒ Ø´Ù…Ø§ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ù…ÛŒ Ú©Ù†Ø¯. Ø§Ù…Ø§ Ù…ÙˆÙÙ‚ Ø¨Ù‡ Ø§Ù†Ø¬Ø§Ù… Ø§ÛŒÙ† Ú©Ø§Ø± Ù†Ø´Ø¯. Ø¨Ù†Ø§Ø¨Ø±Ø§ÛŒÙ† Ø¨Ù‡ ÙØ¶Ø§ÛŒ Ø°Ø®ÛŒØ±Ù‡â€ŒØ³Ø§Ø²ÛŒ Ù†Ø§Ø§Ù…Ù† ØªØ¨Ø¯ÛŒÙ„ Ù…ÛŒâ€ŒØ´ÙˆØ¯\nØ§Ú¯Ø± Ø§Ø² Ù„ÛŒÙ†ÙˆÚ©Ø³ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ù…ÛŒâ€ŒÚ©Ù†ÛŒØ¯ØŒ Ù„Ø·ÙØ§Ù‹ Ù…Ø·Ù…Ø¦Ù† Ø´ÙˆÛŒØ¯ Ú©Ù‡ Ø³Ø±ÙˆÛŒØ³ Ù…Ø®ÙÛŒ (gnome-keyringØŒ kde-walletØŒ keepassxc Ùˆ ØºÛŒØ±Ù‡) Ø±Ø§ Ù†ØµØ¨ Ú©Ø±Ø¯Ù‡â€ŒØ§ÛŒØ¯.';
 
   @override
   String get querying_info => 'Ø¬Ø³ØªØ¬Ùˆ Ø¯Ø±Ø¨Ø§Ø±Ù‡ ';
@@ -1042,7 +1042,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get choose_your_region_description =>
-      'Ø§ÛŒÙ† Ø¨Ù‡ Soulful Bhakti Ú©Ù…Ú© Ù…ÛŒâ€ŒÚ©Ù†Ø¯ ØªØ§ Ù…Ø­ØªÙˆØ§ÛŒ Ù…Ù†Ø§Ø³Ø¨ÛŒ Ø±Ø§ Ø¨Ø±Ø§ÛŒ Ù…ÙˆÙ‚Ø¹ÛŒØª Ø´Ù…Ø§ Ù†Ø´Ø§Ù† Ø¯Ù‡Ø¯.';
+      'Ø§ÛŒÙ† Ø¨Ù‡ Soulful Bhakti Songs Ú©Ù…Ú© Ù…ÛŒâ€ŒÚ©Ù†Ø¯ ØªØ§ Ù…Ø­ØªÙˆØ§ÛŒ Ù…Ù†Ø§Ø³Ø¨ÛŒ Ø±Ø§ Ø¨Ø±Ø§ÛŒ Ù…ÙˆÙ‚Ø¹ÛŒØª Ø´Ù…Ø§ Ù†Ø´Ø§Ù† Ø¯Ù‡Ø¯.';
 
   @override
   String get choose_your_language =>
@@ -1053,7 +1053,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get help_project_grow_description =>
-      'Soulful Bhakti ÛŒÚ© Ù¾Ø±ÙˆÚ˜Ù‡ Ù…ØªÙ† Ø¨Ø§Ø² Ø§Ø³Øª. Ø´Ù…Ø§ Ù…ÛŒâ€ŒØªÙˆØ§Ù†ÛŒØ¯ Ø¨Ø§ Ø¨Ù‡ Ù¾Ø±ÙˆÚ˜Ù‡ Ú©Ù…Ú© Ú©Ø±Ø¯Ù†ØŒ Ú¯Ø²Ø§Ø±Ø´ Ø¯Ø§Ø¯Ù† Ø§Ø´Ú©Ø§Ù„Ø§Øª ÛŒØ§ Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯ ÙˆÛŒÚ˜Ú¯ÛŒâ€ŒÙ‡Ø§ÛŒ Ø¬Ø¯ÛŒØ¯ØŒ Ø¨Ù‡ Ø§ÛŒÙ† Ù¾Ø±ÙˆÚ˜Ù‡ Ú©Ù…Ú© Ú©Ù†ÛŒØ¯.';
+      'Soulful Bhakti Songs ÛŒÚ© Ù¾Ø±ÙˆÚ˜Ù‡ Ù…ØªÙ† Ø¨Ø§Ø² Ø§Ø³Øª. Ø´Ù…Ø§ Ù…ÛŒâ€ŒØªÙˆØ§Ù†ÛŒØ¯ Ø¨Ø§ Ø¨Ù‡ Ù¾Ø±ÙˆÚ˜Ù‡ Ú©Ù…Ú© Ú©Ø±Ø¯Ù†ØŒ Ú¯Ø²Ø§Ø±Ø´ Ø¯Ø§Ø¯Ù† Ø§Ø´Ú©Ø§Ù„Ø§Øª ÛŒØ§ Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯ ÙˆÛŒÚ˜Ú¯ÛŒâ€ŒÙ‡Ø§ÛŒ Ø¬Ø¯ÛŒØ¯ØŒ Ø¨Ù‡ Ø§ÛŒÙ† Ù¾Ø±ÙˆÚ˜Ù‡ Ú©Ù…Ú© Ú©Ù†ÛŒØ¯.';
 
   @override
   String get contribute_on_github => 'Ù…Ø´Ø§Ø±Ú©Øª Ø¯Ø± GitHub';
@@ -1070,7 +1070,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get enable_connect_description =>
-      'Ú©Ù†ØªØ±Ù„ Soulful Bhakti Ø§Ø² Ø¯ÛŒÚ¯Ø± Ø¯Ø³ØªÚ¯Ø§Ù‡â€ŒÙ‡Ø§';
+      'Ú©Ù†ØªØ±Ù„ Soulful Bhakti Songs Ø§Ø² Ø¯ÛŒÚ¯Ø± Ø¯Ø³ØªÚ¯Ø§Ù‡â€ŒÙ‡Ø§';
 
   @override
   String get devices => 'Ø¯Ø³ØªÚ¯Ø§Ù‡â€ŒÙ‡Ø§';
@@ -1119,19 +1119,19 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get spotube_has_an_update =>
-      'Soulful Bhakti ÛŒÚ© Ø¨Ø±ÙˆØ²Ø±Ø³Ø§Ù†ÛŒ Ø¯Ø§Ø±Ø¯';
+      'Soulful Bhakti Songs ÛŒÚ© Ø¨Ø±ÙˆØ²Ø±Ø³Ø§Ù†ÛŒ Ø¯Ø§Ø±Ø¯';
 
   @override
   String get download_now => 'Ø§Ú©Ù†ÙˆÙ† Ø¯Ø§Ù†Ù„ÙˆØ¯ Ú©Ù†ÛŒØ¯';
 
   @override
   String nightly_version(Object nightlyBuildNum) {
-    return 'Ù†Ø³Ø®Ù‡ Ø´Ø¨Ø§Ù†Ù‡ Soulful Bhakti $nightlyBuildNum Ù…Ù†ØªØ´Ø± Ø´Ø¯';
+    return 'Ù†Ø³Ø®Ù‡ Ø´Ø¨Ø§Ù†Ù‡ Soulful Bhakti Songs $nightlyBuildNum Ù…Ù†ØªØ´Ø± Ø´Ø¯';
   }
 
   @override
   String release_version(Object version) {
-    return 'Ù†Ø³Ø®Ù‡ Soulful Bhakti v$version Ù…Ù†ØªØ´Ø± Ø´Ø¯';
+    return 'Ù†Ø³Ø®Ù‡ Soulful Bhakti Songs v$version Ù…Ù†ØªØ´Ø± Ø´Ø¯';
   }
 
   @override
@@ -1629,7 +1629,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get third_party_plugin_dmca_notice =>
-      'ØªÛŒÙ… Soulful Bhakti Ù‡ÛŒÚ† Ù…Ø³Ø¦ÙˆÙ„ÛŒØªÛŒ (Ø­ØªÛŒ Ù‚Ø§Ù†ÙˆÙ†ÛŒ) Ø¯Ø± Ù‚Ø¨Ø§Ù„ Ø§ÙØ²ÙˆÙ†Ù‡â€ŒÙ‡Ø§ÛŒ \"Ø´Ø®Øµ Ø«Ø§Ù„Ø«\" Ù†Ø¯Ø§Ø±Ø¯. Ø§Ø² Ø¢Ù†â€ŒÙ‡Ø§ Ø¨Ù‡â€ŒØ®Ø§Ø·Ø± Ø®ÙˆØ¯ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ú©Ù†ÛŒØ¯. Ø¨Ø±Ø§ÛŒ Ø®Ø·Ø§Ù‡Ø§/Ù…Ø´Ú©Ù„Ø§ØªØŒ Ù„Ø·ÙØ§Ù‹ Ø¯Ø± Ù…Ø®Ø²Ù† Ø§ÙØ²ÙˆÙ†Ù‡ Ú¯Ø²Ø§Ø±Ø´ Ø¯Ù‡ÛŒØ¯.\n\nØ§Ú¯Ø± Ù‡Ø± Ø§ÙØ²ÙˆÙ†Ù‡Ù” \"Ø´Ø®Øµ Ø«Ø§Ù„Ø«\" Ù‚ÙˆØ§Ù†ÛŒÙ† ToS/DMCA Ø³Ø±ÙˆÛŒØ³ ÛŒØ§ Ù†Ù‡Ø§Ø¯ Ù‚Ø§Ù†ÙˆÙ†ÛŒ Ø±Ø§ Ù†Ù‚Ø¶ Ú©Ù†Ø¯ØŒ Ù„Ø·ÙØ§Ù‹ Ø§Ø² Ù†ÙˆÛŒØ³Ù†Ø¯Ù‡Ù” Ø§ÙØ²ÙˆÙ†Ù‡ ÛŒØ§ Ù¾Ù„ØªÙØ±Ù… Ù…ÛŒØ²Ø¨Ø§Ù†ÛŒ (Ù…Ø«Ù„ GitHub/Codeberg) Ø¯Ø±Ø®ÙˆØ§Ø³Øª Ø§Ù‚Ø¯Ø§Ù… Ú©Ù†ÛŒØ¯. Ø§ÙØ²ÙˆÙ†Ù‡â€ŒÙ‡Ø§ÛŒÛŒ Ú©Ù‡ Ø¨Ø§ Ø¨Ø±Ú†Ø³Ø¨ \"Ø´Ø®Øµ Ø«Ø§Ù„Ø«\" Ù…Ø´Ø®Øµ Ø´Ø¯Ù‡â€ŒØ§Ù†Ø¯ØŒ Ø¹Ù…ÙˆÙ…ÛŒ Ù‡Ø³ØªÙ†Ø¯ Ùˆ ØªÙˆØ³Ø· Ø¬Ø§Ù…Ø¹Ù‡ Ù†Ú¯Ù‡Ø¯Ø§Ø±ÛŒ Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯Ø› Ù…Ø§ Ø¢Ù†â€ŒÙ‡Ø§ Ø±Ø§ ØªØºÛŒÛŒØ± ÛŒØ§ Ù…Ø¯ÛŒØ±ÛŒØª Ù†Ù…ÛŒâ€ŒÚ©Ù†ÛŒÙ… Ùˆ Ù†Ù…ÛŒâ€ŒØªÙˆØ§Ù†ÛŒÙ… Ø¯Ø®Ø§Ù„Øª Ú©Ù†ÛŒÙ….\n\n';
+      'ØªÛŒÙ… Soulful Bhakti Songs Ù‡ÛŒÚ† Ù…Ø³Ø¦ÙˆÙ„ÛŒØªÛŒ (Ø­ØªÛŒ Ù‚Ø§Ù†ÙˆÙ†ÛŒ) Ø¯Ø± Ù‚Ø¨Ø§Ù„ Ø§ÙØ²ÙˆÙ†Ù‡â€ŒÙ‡Ø§ÛŒ \"Ø´Ø®Øµ Ø«Ø§Ù„Ø«\" Ù†Ø¯Ø§Ø±Ø¯. Ø§Ø² Ø¢Ù†â€ŒÙ‡Ø§ Ø¨Ù‡â€ŒØ®Ø§Ø·Ø± Ø®ÙˆØ¯ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ú©Ù†ÛŒØ¯. Ø¨Ø±Ø§ÛŒ Ø®Ø·Ø§Ù‡Ø§/Ù…Ø´Ú©Ù„Ø§ØªØŒ Ù„Ø·ÙØ§Ù‹ Ø¯Ø± Ù…Ø®Ø²Ù† Ø§ÙØ²ÙˆÙ†Ù‡ Ú¯Ø²Ø§Ø±Ø´ Ø¯Ù‡ÛŒØ¯.\n\nØ§Ú¯Ø± Ù‡Ø± Ø§ÙØ²ÙˆÙ†Ù‡Ù” \"Ø´Ø®Øµ Ø«Ø§Ù„Ø«\" Ù‚ÙˆØ§Ù†ÛŒÙ† ToS/DMCA Ø³Ø±ÙˆÛŒØ³ ÛŒØ§ Ù†Ù‡Ø§Ø¯ Ù‚Ø§Ù†ÙˆÙ†ÛŒ Ø±Ø§ Ù†Ù‚Ø¶ Ú©Ù†Ø¯ØŒ Ù„Ø·ÙØ§Ù‹ Ø§Ø² Ù†ÙˆÛŒØ³Ù†Ø¯Ù‡Ù” Ø§ÙØ²ÙˆÙ†Ù‡ ÛŒØ§ Ù¾Ù„ØªÙØ±Ù… Ù…ÛŒØ²Ø¨Ø§Ù†ÛŒ (Ù…Ø«Ù„ GitHub/Codeberg) Ø¯Ø±Ø®ÙˆØ§Ø³Øª Ø§Ù‚Ø¯Ø§Ù… Ú©Ù†ÛŒØ¯. Ø§ÙØ²ÙˆÙ†Ù‡â€ŒÙ‡Ø§ÛŒÛŒ Ú©Ù‡ Ø¨Ø§ Ø¨Ø±Ú†Ø³Ø¨ \"Ø´Ø®Øµ Ø«Ø§Ù„Ø«\" Ù…Ø´Ø®Øµ Ø´Ø¯Ù‡â€ŒØ§Ù†Ø¯ØŒ Ø¹Ù…ÙˆÙ…ÛŒ Ù‡Ø³ØªÙ†Ø¯ Ùˆ ØªÙˆØ³Ø· Ø¬Ø§Ù…Ø¹Ù‡ Ù†Ú¯Ù‡Ø¯Ø§Ø±ÛŒ Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯Ø› Ù…Ø§ Ø¢Ù†â€ŒÙ‡Ø§ Ø±Ø§ ØªØºÛŒÛŒØ± ÛŒØ§ Ù…Ø¯ÛŒØ±ÛŒØª Ù†Ù…ÛŒâ€ŒÚ©Ù†ÛŒÙ… Ùˆ Ù†Ù…ÛŒâ€ŒØªÙˆØ§Ù†ÛŒÙ… Ø¯Ø®Ø§Ù„Øª Ú©Ù†ÛŒÙ….\n\n';
 
   @override
   String get input_does_not_match_format =>

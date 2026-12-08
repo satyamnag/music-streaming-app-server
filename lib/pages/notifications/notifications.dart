@@ -158,7 +158,7 @@ class _EmptyState extends StatelessWidget {
             ),
             const Gap(4),
             Text(
-              'Push notifications and in-app messages from Soulful Bhakti '
+              'Push notifications and in-app messages from Soulful Bhakti Songs '
               'will appear here.',
               textAlign: TextAlign.center,
               style: theme.typography.small.copyWith(

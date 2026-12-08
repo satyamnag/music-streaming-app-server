@@ -190,7 +190,7 @@ class ClerkAuthView extends HookConsumerWidget {
                   ),
                   const Gap(10),
                   Text(
-                    'Soulful Bhakti',
+                    'Soulful Bhakti Songs',
                     style: theme.typography.h3.copyWith(
                       color: theme.colorScheme.foreground,
                     ),

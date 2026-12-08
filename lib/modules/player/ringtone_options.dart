@@ -67,7 +67,7 @@ Future<void> openRingtoneOptions({
     if (!context.mounted) return;
     _showMessage(
       context,
-      'Allow "modify system settings" for Soulful Bhakti, then tap the '
+      'Allow "modify system settings" for Soulful Bhakti Songs, then tap the '
       'ringtone icon again.',
     );
     return;
@@ -108,7 +108,7 @@ String _messageFor(BuildContext context, RingtoneResult result) =>
     switch (result) {
       RingtoneResult.success => context.l10n.ringtone_set,
       RingtoneResult.noPermission =>
-        'Allow "modify system settings" for Soulful Bhakti, then try again.',
+        'Allow "modify system settings" for Soulful Bhakti Songs, then try again.',
       RingtoneResult.downloadFailed =>
         'Could not load this track\'s ringtone. Check your connection and try '
             'again.',

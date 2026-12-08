@@ -28,7 +28,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get settings_subtitle =>
-      'Sesuaikan Soulful Bhakti sesuai keinginan Anda';
+      'Sesuaikan Soulful Bhakti Songs sesuai keinginan Anda';
 
   @override
   String get genre_categories_filter => 'Urutkan kategori atau genre...';
@@ -499,13 +499,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get about => 'Tentang';
 
   @override
-  String get u_love_spotube => 'Kami tahu Anda menyukai Soulful Bhakti';
+  String get u_love_spotube => 'Kami tahu Anda menyukai Soulful Bhakti Songs';
 
   @override
   String get check_for_updates => 'Periksa pembaruan';
 
   @override
-  String get about_spotube => 'Tentang Soulful Bhakti';
+  String get about_spotube => 'Tentang Soulful Bhakti Songs';
 
   @override
   String get blacklist => 'Daftar Hitam';
@@ -515,7 +515,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get spotube_description =>
-      'Soulful Bhakti, klien Spotify yang ringan, lintas platform, dan gratis untuk semua';
+      'Soulful Bhakti Songs, klien Spotify yang ringan, lintas platform, dan gratis untuk semua';
 
   @override
   String get version => 'Versi';
@@ -805,7 +805,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get encryption_failed_warning =>
-      'Soulful Bhakti menggunakan enkripsi untuk menyimpan data Anda dengan aman. Namun gagal melakukannya. Jadi itu akan kembali ke penyimpanan yang tidak aman\nJika Anda menggunakan linux, pastikan Anda telah menginstal layanan rahasia (gnome-keyring, kde-wallet, keepassxc, dll)';
+      'Soulful Bhakti Songs menggunakan enkripsi untuk menyimpan data Anda dengan aman. Namun gagal melakukannya. Jadi itu akan kembali ke penyimpanan yang tidak aman\nJika Anda menggunakan linux, pastikan Anda telah menginstal layanan rahasia (gnome-keyring, kde-wallet, keepassxc, dll)';
 
   @override
   String get querying_info => 'Mencari informasi...';
@@ -1009,7 +1009,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get choose_your_region_description =>
-      'Ini akan membantu Soulful Bhakti menampilkan konten yang tepat\nuntuk lokasi Anda.';
+      'Ini akan membantu Soulful Bhakti Songs menampilkan konten yang tepat\nuntuk lokasi Anda.';
 
   @override
   String get choose_your_language => 'Pilih bahasa Anda';
@@ -1019,7 +1019,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get help_project_grow_description =>
-      'Soulful Bhakti adalah proyek sumber terbuka. Anda dapat membantu proyek ini berkembang dengan berkontribusi pada proyek, melaporkan bug, atau menyarankan fitur baru.';
+      'Soulful Bhakti Songs adalah proyek sumber terbuka. Anda dapat membantu proyek ini berkembang dengan berkontribusi pada proyek, melaporkan bug, atau menyarankan fitur baru.';
 
   @override
   String get contribute_on_github => 'Berkontribusi di GitHub';
@@ -1035,7 +1035,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get enable_connect_description =>
-      'Kontrol Soulful Bhakti dari perangkat lain';
+      'Kontrol Soulful Bhakti Songs dari perangkat lain';
 
   @override
   String get devices => 'Perangkat';
@@ -1083,19 +1083,19 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get spotube_has_an_update => 'Soulful Bhakti memiliki pembaruan';
+  String get spotube_has_an_update => 'Soulful Bhakti Songs memiliki pembaruan';
 
   @override
   String get download_now => 'Unduh sekarang';
 
   @override
   String nightly_version(Object nightlyBuildNum) {
-    return 'Soulful Bhakti Nightly $nightlyBuildNum telah dirilis';
+    return 'Soulful Bhakti Songs Nightly $nightlyBuildNum telah dirilis';
   }
 
   @override
   String release_version(Object version) {
-    return 'Soulful Bhakti v$version telah dirilis';
+    return 'Soulful Bhakti Songs v$version telah dirilis';
   }
 
   @override
@@ -1571,7 +1571,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get third_party_plugin_dmca_notice =>
-      'Tim Soulful Bhakti tidak bertanggung jawab (termasuk hukum) atas plugin \"Pihak ketiga\" mana pun.\nSilakan gunakan dengan risiko Anda sendiri. Untuk bug/masalah apa pun, silakan laporkan ke repositori plugin.\n\nJika ada plugin \"Pihak ketiga\" yang melanggar ToS/DMCA dari layanan/entitas hukum mana pun, silakan minta penulis plugin \"Pihak ketiga\" atau platform hosting, mis. GitHub/Codeberg, untuk mengambil tindakan. Yang tercantum di atas (berlabel \"Pihak ketiga\") adalah semua plugin publik/yang dikelola oleh komunitas. Kami tidak mengkurasi mereka, jadi kami tidak dapat mengambil tindakan apa pun terhadap mereka.\n\n';
+      'Tim Soulful Bhakti Songs tidak bertanggung jawab (termasuk hukum) atas plugin \"Pihak ketiga\" mana pun.\nSilakan gunakan dengan risiko Anda sendiri. Untuk bug/masalah apa pun, silakan laporkan ke repositori plugin.\n\nJika ada plugin \"Pihak ketiga\" yang melanggar ToS/DMCA dari layanan/entitas hukum mana pun, silakan minta penulis plugin \"Pihak ketiga\" atau platform hosting, mis. GitHub/Codeberg, untuk mengambil tindakan. Yang tercantum di atas (berlabel \"Pihak ketiga\") adalah semua plugin publik/yang dikelola oleh komunitas. Kami tidak mengkurasi mereka, jadi kami tidak dapat mengambil tindakan apa pun terhadap mereka.\n\n';
 
   @override
   String get input_does_not_match_format =>

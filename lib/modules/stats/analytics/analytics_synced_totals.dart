@@ -105,7 +105,7 @@ class AnalyticsSyncedTotals extends HookConsumerWidget {
             ),
             const Gap(6),
             Text(
-              'Synced from your Soulful Bhakti account, across your devices.',
+              'Synced from your Soulful Bhakti Songs account, across your devices.',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.typography.xSmall.copyWith(

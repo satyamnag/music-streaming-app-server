@@ -91,7 +91,7 @@ class AppNotification {
     required String? launchUrl,
     required Object? deepLinkData,
     required DateTime receivedAt,
-    String fallbackTitle = 'Soulful Bhakti',
+    String fallbackTitle = 'Soulful Bhakti Songs',
   }) {
     final id = (notificationId ?? '').trim();
     if (id.isEmpty) return null;

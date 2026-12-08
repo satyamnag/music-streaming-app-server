@@ -37,7 +37,7 @@ class AudioServices with WidgetsBindingObserver {
               androidNotificationChannelName: 'Sangeet',
               androidNotificationOngoing: false,
               androidStopForegroundOnPause: false,
-              androidNotificationChannelDescription: "Soulful Bhakti Media Controls",
+              androidNotificationChannelDescription: "Soulful Bhakti Songs Media Controls",
             ),
           )
         : null;

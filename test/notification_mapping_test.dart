@@ -39,7 +39,7 @@ void main() {
         deepLinkData: null,
         receivedAt: at,
       )!;
-      expect(entry.title, 'Soulful Bhakti');
+      expect(entry.title, 'Soulful Bhakti Songs');
     });
 
     test('the dashboard deeplink is used when the push has no launch URL', () {

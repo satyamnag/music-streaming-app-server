@@ -91,7 +91,12 @@ void main() {
     });
 
     test('it mentions the app by name', () {
-      expect(TrackShare.messageFor(track()).contains('Soulful Bhakti'), isTrue);
+      // Rebranded to the product name (round-5 item 26): a share that says only
+      // "Soulful Bhakti" names something the store listing does not.
+      expect(
+        TrackShare.messageFor(track()).contains('Soulful Bhakti Songs'),
+        isTrue,
+      );
     });
   });
 

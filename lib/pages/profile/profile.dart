@@ -195,7 +195,7 @@ class _IdentityHeader extends StatelessWidget {
         Gap(14 * scale),
         Text(
           isSignedIn
-              ? (state.displayName ?? 'Soulful Bhakti listener')
+              ? (state.displayName ?? 'Soulful Bhakti Songs listener')
               : 'You are not signed in',
           textAlign: TextAlign.center,
           style: theme.typography.h4.copyWith(
@@ -359,7 +359,7 @@ class _AccountActions extends ConsumerWidget {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Sign out?'),
           content: const Text(
-            'You will be signed out of Soulful Bhakti. Signed-in '
+            'You will be signed out of Soulful Bhakti Songs. Signed-in '
             'features (like your paid plan) will be locked until you sign in '
             'again.',
           ),

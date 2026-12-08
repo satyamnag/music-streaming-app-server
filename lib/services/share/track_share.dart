@@ -68,7 +68,7 @@ class TrackShare {
 
   /// Shown in place of an artist we do not actually know, so a shared track
   /// reads as a recommendation from the app instead of "— Unknown Artist".
-  static const String brandName = 'Soulful Bhakti';
+  static const String brandName = 'Soulful Bhakti Songs';
 
   /// The placeholder `lib/models/metadata/track.dart` synthesises for a local
   /// file with no artist tag: `SangeetSimpleArtistObject(id: "unknown", name:
@@ -103,7 +103,7 @@ class TrackShare {
     final buffer = StringBuffer()
       ..writeln('🎵 $title${artist.isEmpty ? '' : ' — $artist'}')
       ..writeln()
-      ..writeln('Listen on Soulful Bhakti:')
+      ..writeln('Listen on Soulful Bhakti Songs:')
       // The web page works for everyone, and hands off to the app when it is
       // installed.
       ..writeln(webUrlFor(track))
@@ -129,8 +129,8 @@ class TrackShare {
       ShareParams(
         text: messageFor(track),
         subject: track.name.trim().isEmpty
-            ? 'Listen on Soulful Bhakti'
-            : '${track.name.trim()} on Soulful Bhakti',
+            ? 'Listen on Soulful Bhakti Songs'
+            : '${track.name.trim()} on Soulful Bhakti Songs',
         sharePositionOrigin: sharePositionOrigin,
       ),
     );

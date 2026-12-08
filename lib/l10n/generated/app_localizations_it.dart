@@ -28,7 +28,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settings_subtitle =>
-      'Personalizza Soulful Bhakti a tuo piacimento';
+      'Personalizza Soulful Bhakti Songs a tuo piacimento';
 
   @override
   String get genre_categories_filter => 'Filtra categorie e generi...';
@@ -498,13 +498,13 @@ class AppLocalizationsIt extends AppLocalizations {
   String get about => 'A proposito di';
 
   @override
-  String get u_love_spotube => 'Sappiamo che ami Soulful Bhakti';
+  String get u_love_spotube => 'Sappiamo che ami Soulful Bhakti Songs';
 
   @override
   String get check_for_updates => 'Controlla aggiornamenti';
 
   @override
-  String get about_spotube => 'A proposito di Soulful Bhakti';
+  String get about_spotube => 'A proposito di Soulful Bhakti Songs';
 
   @override
   String get blacklist => 'Blacklist';
@@ -514,7 +514,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get spotube_description =>
-      'Soulful Bhakti, un client spotify gratis per tutti, multipiattaforma e leggero';
+      'Soulful Bhakti Songs, un client spotify gratis per tutti, multipiattaforma e leggero';
 
   @override
   String get version => 'Versione';
@@ -804,7 +804,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get encryption_failed_warning =>
-      'Soulful Bhakti usa la criptazione per memorizzare in modo sicuro i dati. Ma ha fallito a farlo. PasserÃ  quindi in ripiego alla memorizzazione non siscura\nSe stai usando Linux assicurati di avere un servizio di segretezza installato (gnome-keyring, kde-wallet, keepassxc etc)';
+      'Soulful Bhakti Songs usa la criptazione per memorizzare in modo sicuro i dati. Ma ha fallito a farlo. PasserÃ  quindi in ripiego alla memorizzazione non siscura\nSe stai usando Linux assicurati di avere un servizio di segretezza installato (gnome-keyring, kde-wallet, keepassxc etc)';
 
   @override
   String get querying_info => 'Richiesta informazioni...';
@@ -1008,7 +1008,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get choose_your_region_description =>
-      'Questo aiuterÃ  Soulful Bhakti a mostrarti il contenuto giusto per la tua posizione.';
+      'Questo aiuterÃ  Soulful Bhakti Songs a mostrarti il contenuto giusto per la tua posizione.';
 
   @override
   String get choose_your_language => 'Scegli la tua lingua';
@@ -1018,7 +1018,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get help_project_grow_description =>
-      'Soulful Bhakti Ã¨ un progetto open-source. Puoi aiutare questo progetto a crescere contribuendo al progetto, segnalando bug o suggerendo nuove funzionalitÃ .';
+      'Soulful Bhakti Songs Ã¨ un progetto open-source. Puoi aiutare questo progetto a crescere contribuendo al progetto, segnalando bug o suggerendo nuove funzionalitÃ .';
 
   @override
   String get contribute_on_github => 'Contribuisci su GitHub';
@@ -1034,7 +1034,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get enable_connect_description =>
-      'Controlla Soulful Bhakti da altri dispositivi';
+      'Controlla Soulful Bhakti Songs da altri dispositivi';
 
   @override
   String get devices => 'Dispositivi';
@@ -1082,19 +1082,20 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get spotube_has_an_update => 'Soulful Bhakti ha un aggiornamento';
+  String get spotube_has_an_update =>
+      'Soulful Bhakti Songs ha un aggiornamento';
 
   @override
   String get download_now => 'Scarica ora';
 
   @override
   String nightly_version(Object nightlyBuildNum) {
-    return 'Soulful Bhakti Nightly $nightlyBuildNum Ã¨ stato rilasciato';
+    return 'Soulful Bhakti Songs Nightly $nightlyBuildNum Ã¨ stato rilasciato';
   }
 
   @override
   String release_version(Object version) {
-    return 'Soulful Bhakti v$version Ã¨ stato rilasciato';
+    return 'Soulful Bhakti Songs v$version Ã¨ stato rilasciato';
   }
 
   @override
@@ -1571,7 +1572,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get third_party_plugin_dmca_notice =>
-      'Il team di Soulful Bhakti non si assume alcuna responsabilitÃ  (anche legale) per i plugin di \"terze parti\".\nUsali a tuo rischio e pericolo. Per eventuali bug/problemi, segnalali al repository del plugin.\n\nSe un plugin di \"terze parti\" sta violando i ToS/DMCA di un servizio/entitÃ  legale, per favore chiedi all\'autore del plugin \"terzo\" o alla piattaforma di hosting, ad esempio GitHub/Codeberg, di agire. Quelli elencati sopra (etichettati come \"terze parti\") sono tutti plugin pubblici/mantenuti dalla comunitÃ . Non li curiamo, quindi non possiamo intraprendere alcuna azione su di essi.\n\n';
+      'Il team di Soulful Bhakti Songs non si assume alcuna responsabilitÃ  (anche legale) per i plugin di \"terze parti\".\nUsali a tuo rischio e pericolo. Per eventuali bug/problemi, segnalali al repository del plugin.\n\nSe un plugin di \"terze parti\" sta violando i ToS/DMCA di un servizio/entitÃ  legale, per favore chiedi all\'autore del plugin \"terzo\" o alla piattaforma di hosting, ad esempio GitHub/Codeberg, di agire. Quelli elencati sopra (etichettati come \"terze parti\") sono tutti plugin pubblici/mantenuti dalla comunitÃ . Non li curiamo, quindi non possiamo intraprendere alcuna azione su di essi.\n\n';
 
   @override
   String get input_does_not_match_format =>

@@ -192,7 +192,7 @@ abstract class AppLocalizations {
   /// No description provided for @settings_subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Customize Soulful Bhakti to your liking'**
+  /// **'Customize Soulful Bhakti Songs to your liking'**
   String get settings_subtitle;
 
   /// No description provided for @genre_categories_filter.
@@ -1062,7 +1062,7 @@ abstract class AppLocalizations {
   /// No description provided for @u_love_spotube.
   ///
   /// In en, this message translates to:
-  /// **'We know you love Soulful Bhakti'**
+  /// **'We know you love Soulful Bhakti Songs'**
   String get u_love_spotube;
 
   /// No description provided for @check_for_updates.
@@ -1074,7 +1074,7 @@ abstract class AppLocalizations {
   /// No description provided for @about_spotube.
   ///
   /// In en, this message translates to:
-  /// **'About Soulful Bhakti'**
+  /// **'About Soulful Bhakti Songs'**
   String get about_spotube;
 
   /// No description provided for @blacklist.
@@ -1626,7 +1626,7 @@ abstract class AppLocalizations {
   /// No description provided for @encryption_failed_warning.
   ///
   /// In en, this message translates to:
-  /// **'Soulful Bhakti uses encryption to securely store your data. But failed to do so. So it\'ll fallback to insecure storage\nIf you\'re using linux, please make sure you\'ve any secret-service (gnome-keyring, kde-wallet, keepassxc etc) installed'**
+  /// **'Soulful Bhakti Songs uses encryption to securely store your data. But failed to do so. So it\'ll fallback to insecure storage\nIf you\'re using linux, please make sure you\'ve any secret-service (gnome-keyring, kde-wallet, keepassxc etc) installed'**
   String get encryption_failed_warning;
 
   /// No description provided for @querying_info.
@@ -1998,7 +1998,7 @@ abstract class AppLocalizations {
   /// No description provided for @choose_your_region_description.
   ///
   /// In en, this message translates to:
-  /// **'This will help Soulful Bhakti show you the right content\nfor your location.'**
+  /// **'This will help Soulful Bhakti Songs show you the right content\nfor your location.'**
   String get choose_your_region_description;
 
   /// No description provided for @choose_your_language.
@@ -2016,7 +2016,7 @@ abstract class AppLocalizations {
   /// No description provided for @help_project_grow_description.
   ///
   /// In en, this message translates to:
-  /// **'Soulful Bhakti is an open-source project. You can help this project grow by contributing to the project, reporting bugs, or suggesting new features.'**
+  /// **'Soulful Bhakti Songs is an open-source project. You can help this project grow by contributing to the project, reporting bugs, or suggesting new features.'**
   String get help_project_grow_description;
 
   /// No description provided for @contribute_on_github.
@@ -2046,7 +2046,7 @@ abstract class AppLocalizations {
   /// No description provided for @enable_connect_description.
   ///
   /// In en, this message translates to:
-  /// **'Control Soulful Bhakti from other devices'**
+  /// **'Control Soulful Bhakti Songs from other devices'**
   String get enable_connect_description;
 
   /// No description provided for @devices.
@@ -2130,7 +2130,7 @@ abstract class AppLocalizations {
   /// No description provided for @spotube_has_an_update.
   ///
   /// In en, this message translates to:
-  /// **'Soulful Bhakti has an update'**
+  /// **'Soulful Bhakti Songs has an update'**
   String get spotube_has_an_update;
 
   /// No description provided for @download_now.
@@ -2142,13 +2142,13 @@ abstract class AppLocalizations {
   /// No description provided for @nightly_version.
   ///
   /// In en, this message translates to:
-  /// **'Soulful Bhakti Nightly {nightlyBuildNum} has been released'**
+  /// **'Soulful Bhakti Songs Nightly {nightlyBuildNum} has been released'**
   String nightly_version(Object nightlyBuildNum);
 
   /// No description provided for @release_version.
   ///
   /// In en, this message translates to:
-  /// **'Soulful Bhakti v{version} has been released'**
+  /// **'Soulful Bhakti Songs v{version} has been released'**
   String release_version(Object version);
 
   /// No description provided for @read_the_latest.
@@ -2994,7 +2994,7 @@ abstract class AppLocalizations {
   /// No description provided for @third_party_plugin_dmca_notice.
   ///
   /// In en, this message translates to:
-  /// **'The Soulful Bhakti team does not hold any responsibility (including legal) for any \"Third-party\" plugins.\nPlease use them at your own risk. For any bugs/issues, please report them to the plugin repository.\n\nIf any \"Third-party\" plugin is breaking ToS/DMCA of any service/legal entity, please ask the \"Third-party\" plugin author or the hosting platform .e.g GitHub/Codeberg to take action. Above listed (\"Third-party\" labelled) are all public/community maintained plugins. We\'re not curating them, so we cannot take any action on them.\n\n'**
+  /// **'The Soulful Bhakti Songs team does not hold any responsibility (including legal) for any \"Third-party\" plugins.\nPlease use them at your own risk. For any bugs/issues, please report them to the plugin repository.\n\nIf any \"Third-party\" plugin is breaking ToS/DMCA of any service/legal entity, please ask the \"Third-party\" plugin author or the hosting platform .e.g GitHub/Codeberg to take action. Above listed (\"Third-party\" labelled) are all public/community maintained plugins. We\'re not curating them, so we cannot take any action on them.\n\n'**
   String get third_party_plugin_dmca_notice;
 
   /// No description provided for @input_does_not_match_format.

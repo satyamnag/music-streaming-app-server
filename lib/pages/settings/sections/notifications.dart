@@ -90,7 +90,7 @@ class SettingsNotificationsSection extends HookConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Notifications are managed by Android'),
         content: const Text(
-          'Turn Soulful Bhakti notifications off in the notification settings '
+          'Turn Soulful Bhakti Songs notifications off in the notification settings '
           'this screen just opened.',
         ),
         actions: [

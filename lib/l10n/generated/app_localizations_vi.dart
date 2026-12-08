@@ -28,7 +28,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settings_subtitle =>
-      'TÃ¹y chá»‰nh Soulful Bhakti theo Ã½ thÃ­ch cá»§a báº¡n';
+      'TÃ¹y chá»‰nh Soulful Bhakti Songs theo Ã½ thÃ­ch cá»§a báº¡n';
 
   @override
   String get genre_categories_filter => 'Lá»c theo thá»ƒ loáº¡i nháº¡c...';
@@ -502,13 +502,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get about => 'Vá» chÃºng tÃ´i';
 
   @override
-  String get u_love_spotube => 'ChÃºng tÃ´i biáº¿t báº¡n yÃªu Soulful Bhakti';
+  String get u_love_spotube =>
+      'ChÃºng tÃ´i biáº¿t báº¡n yÃªu Soulful Bhakti Songs';
 
   @override
   String get check_for_updates => 'Kiá»ƒm tra cáº­p nháº­t';
 
   @override
-  String get about_spotube => 'Vá» Soulful Bhakti';
+  String get about_spotube => 'Vá» Soulful Bhakti Songs';
 
   @override
   String get blacklist => 'blacklist';
@@ -518,7 +519,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get spotube_description =>
-      'Soulful Bhakti, má»™t á»©ng dá»¥ng Spotify nháº¹, Ä‘a ná»n táº£ng vÃ  miá»…n phÃ­';
+      'Soulful Bhakti Songs, má»™t á»©ng dá»¥ng Spotify nháº¹, Ä‘a ná»n táº£ng vÃ  miá»…n phÃ­';
 
   @override
   String get version => 'PhiÃªn báº£n';
@@ -811,7 +812,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get encryption_failed_warning =>
-      'Soulful Bhakti khÃ´ng thÃ nh cÃ´ng trong viá»‡c mÃ£ hÃ³a nháº±m lÆ°u trá»¯ dá»¯ liÃªu an toÃ n. váº­y nÃªn sáº½ chuyá»ƒn vá» lÆ°u trá»¯ khÃ´ng an toÃ n\nNáº¿u báº¡n Ä‘ang sá»­ dá»¥ng Linux, Ä‘áº£m báº£o ráº±ng báº¡n cÃ³ sá»­ dá»¥ng dá»‹ch vá»¥ báº£o máº­t (gnome-keyring, kde-wallet, keepassxc, v.v.)';
+      'Soulful Bhakti Songs khÃ´ng thÃ nh cÃ´ng trong viá»‡c mÃ£ hÃ³a nháº±m lÆ°u trá»¯ dá»¯ liÃªu an toÃ n. váº­y nÃªn sáº½ chuyá»ƒn vá» lÆ°u trá»¯ khÃ´ng an toÃ n\nNáº¿u báº¡n Ä‘ang sá»­ dá»¥ng Linux, Ä‘áº£m báº£o ráº±ng báº¡n cÃ³ sá»­ dá»¥ng dá»‹ch vá»¥ báº£o máº­t (gnome-keyring, kde-wallet, keepassxc, v.v.)';
 
   @override
   String get querying_info => 'Äang truy váº¥n thÃ´ng tin...';
@@ -1021,7 +1022,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get choose_your_region_description =>
-      'Äiá»u nÃ y sáº½ giÃºp Soulful Bhakti hiá»ƒn thá»‹ ná»™i dung phÃ¹ há»£p cho vá»‹ trÃ­ cá»§a báº¡n.';
+      'Äiá»u nÃ y sáº½ giÃºp Soulful Bhakti Songs hiá»ƒn thá»‹ ná»™i dung phÃ¹ há»£p cho vá»‹ trÃ­ cá»§a báº¡n.';
 
   @override
   String get choose_your_language => 'Chá»n ngÃ´n ngá»¯ cá»§a báº¡n';
@@ -1031,7 +1032,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get help_project_grow_description =>
-      'Soulful Bhakti lÃ  má»™t dá»± Ã¡n mÃ£ nguá»“n má»Ÿ. Báº¡n cÃ³ thá»ƒ giÃºp dá»± Ã¡n nÃ y phÃ¡t triá»ƒn báº±ng cÃ¡ch Ä‘Ã³ng gÃ³p vÃ o dá»± Ã¡n, bÃ¡o cÃ¡o lá»—i hoáº·c Ä‘á» xuáº¥t tÃ­nh nÄƒng má»›i.';
+      'Soulful Bhakti Songs lÃ  má»™t dá»± Ã¡n mÃ£ nguá»“n má»Ÿ. Báº¡n cÃ³ thá»ƒ giÃºp dá»± Ã¡n nÃ y phÃ¡t triá»ƒn báº±ng cÃ¡ch Ä‘Ã³ng gÃ³p vÃ o dá»± Ã¡n, bÃ¡o cÃ¡o lá»—i hoáº·c Ä‘á» xuáº¥t tÃ­nh nÄƒng má»›i.';
 
   @override
   String get contribute_on_github => 'ÄÃ³ng gÃ³p trÃªn GitHub';
@@ -1047,7 +1048,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get enable_connect_description =>
-      'Äiá»u khiá»ƒn Soulful Bhakti tá»« cÃ¡c thiáº¿t bá»‹ khÃ¡c';
+      'Äiá»u khiá»ƒn Soulful Bhakti Songs tá»« cÃ¡c thiáº¿t bá»‹ khÃ¡c';
 
   @override
   String get devices => 'Thiáº¿t bá»‹';
@@ -1095,19 +1096,20 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get spotube_has_an_update => 'Soulful Bhakti cÃ³ báº£n cáº­p nháº­t';
+  String get spotube_has_an_update =>
+      'Soulful Bhakti Songs cÃ³ báº£n cáº­p nháº­t';
 
   @override
   String get download_now => 'Táº£i vá» ngay';
 
   @override
   String nightly_version(Object nightlyBuildNum) {
-    return 'Soulful Bhakti Nightly $nightlyBuildNum Ä‘Ã£ Ä‘Æ°á»£c phÃ¡t hÃ nh';
+    return 'Soulful Bhakti Songs Nightly $nightlyBuildNum Ä‘Ã£ Ä‘Æ°á»£c phÃ¡t hÃ nh';
   }
 
   @override
   String release_version(Object version) {
-    return 'Soulful Bhakti v$version Ä‘Ã£ Ä‘Æ°á»£c phÃ¡t hÃ nh';
+    return 'Soulful Bhakti Songs v$version Ä‘Ã£ Ä‘Æ°á»£c phÃ¡t hÃ nh';
   }
 
   @override
@@ -1592,7 +1594,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get third_party_plugin_dmca_notice =>
-      'NhÃ³m Soulful Bhakti khÃ´ng chá»‹u báº¥t ká»³ trÃ¡ch nhiá»‡m nÃ o (bao gá»“m cáº£ phÃ¡p lÃ½) Ä‘á»‘i vá»›i báº¥t ká»³ plugin \"BÃªn thá»© ba\" nÃ o.\nVui lÃ²ng sá»­ dá»¥ng chÃºng vá»›i rá»§i ro cá»§a riÃªng báº¡n. Äá»‘i vá»›i báº¥t ká»³ lá»—i/váº¥n Ä‘á» nÃ o, vui lÃ²ng bÃ¡o cÃ¡o chÃºng cho kho lÆ°u trá»¯ plugin.\n\nNáº¿u báº¥t ká»³ plugin \"BÃªn thá»© ba\" nÃ o vi pháº¡m ToS/DMCA cá»§a báº¥t ká»³ dá»‹ch vá»¥/thá»±c thá»ƒ phÃ¡p lÃ½ nÃ o, vui lÃ²ng yÃªu cáº§u tÃ¡c giáº£ plugin \"BÃªn thá»© ba\" hoáº·c ná»n táº£ng lÆ°u trá»¯, vÃ­ dá»¥: GitHub/Codeberg, thá»±c hiá»‡n hÃ nh Ä‘á»™ng. Táº¥t cáº£ cÃ¡c plugin Ä‘Æ°á»£c liá»‡t kÃª á»Ÿ trÃªn (Ä‘Æ°á»£c gáº¯n nhÃ£n \"BÃªn thá»© ba\") Ä‘á»u lÃ  cÃ¡c plugin cÃ´ng cá»™ng/do cá»™ng Ä‘á»“ng duy trÃ¬. ChÃºng tÃ´i khÃ´ng quáº£n lÃ½ chÃºng, vÃ¬ váº­y chÃºng tÃ´i khÃ´ng thá»ƒ thá»±c hiá»‡n báº¥t ká»³ hÃ nh Ä‘á»™ng nÃ o Ä‘á»‘i vá»›i chÃºng.\n\n';
+      'NhÃ³m Soulful Bhakti Songs khÃ´ng chá»‹u báº¥t ká»³ trÃ¡ch nhiá»‡m nÃ o (bao gá»“m cáº£ phÃ¡p lÃ½) Ä‘á»‘i vá»›i báº¥t ká»³ plugin \"BÃªn thá»© ba\" nÃ o.\nVui lÃ²ng sá»­ dá»¥ng chÃºng vá»›i rá»§i ro cá»§a riÃªng báº¡n. Äá»‘i vá»›i báº¥t ká»³ lá»—i/váº¥n Ä‘á» nÃ o, vui lÃ²ng bÃ¡o cÃ¡o chÃºng cho kho lÆ°u trá»¯ plugin.\n\nNáº¿u báº¥t ká»³ plugin \"BÃªn thá»© ba\" nÃ o vi pháº¡m ToS/DMCA cá»§a báº¥t ká»³ dá»‹ch vá»¥/thá»±c thá»ƒ phÃ¡p lÃ½ nÃ o, vui lÃ²ng yÃªu cáº§u tÃ¡c giáº£ plugin \"BÃªn thá»© ba\" hoáº·c ná»n táº£ng lÆ°u trá»¯, vÃ­ dá»¥: GitHub/Codeberg, thá»±c hiá»‡n hÃ nh Ä‘á»™ng. Táº¥t cáº£ cÃ¡c plugin Ä‘Æ°á»£c liá»‡t kÃª á»Ÿ trÃªn (Ä‘Æ°á»£c gáº¯n nhÃ£n \"BÃªn thá»© ba\") Ä‘á»u lÃ  cÃ¡c plugin cÃ´ng cá»™ng/do cá»™ng Ä‘á»“ng duy trÃ¬. ChÃºng tÃ´i khÃ´ng quáº£n lÃ½ chÃºng, vÃ¬ váº­y chÃºng tÃ´i khÃ´ng thá»ƒ thá»±c hiá»‡n báº¥t ká»³ hÃ nh Ä‘á»™ng nÃ o Ä‘á»‘i vá»›i chÃºng.\n\n';
 
   @override
   String get input_does_not_match_format =>

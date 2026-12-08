@@ -194,7 +194,7 @@ class SettingsMetadataProviderPage extends HookConsumerWidget {
                             final result = await openFile(
                               acceptedTypeGroups: [
                                 const XTypeGroup(
-                                  label: 'Soulful Bhakti Metadata Plugin',
+                                  label: 'Soulful Bhakti Songs Metadata Plugin',
                                   extensions: ['smplug'],
                                 ),
                               ],

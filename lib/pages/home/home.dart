@@ -438,9 +438,9 @@ class HomePage extends HookConsumerWidget {
     final exit = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Exit Soulful Bhakti?'),
+        title: const Text('Exit Soulful Bhakti Songs?'),
         content: const Text(
-          'Are you sure you want to exit Soulful Bhakti?',
+          'Are you sure you want to exit Soulful Bhakti Songs?',
         ),
         actions: [
           TextButton(
@@ -473,7 +473,7 @@ class HomePage extends HookConsumerWidget {
 /// asked for ~1.5x the previous 56dp so "Soulful Bhakti Songs" can be read),
 /// with contents flush to the leading edge.
 ///
-/// The white "Soulful Bhakti" wordmark that used to sit at the top centre has
+/// The white "Soulful Bhakti Songs" wordmark that used to sit at the top centre has
 /// been removed: the left-hand lockup already carries the name, so the second
 /// copy was redundant.
 ///
@@ -507,7 +507,7 @@ class _HomeHeaderRow extends StatelessWidget {
           // this row.
           //
           // This slot used to hold `sangeet-logo.png` — the FULL lockup (SB mark +
-          // "Soulful Bhakti" + "Songs") — clipped into a 32dp CIRCLE with
+          // "Soulful Bhakti Songs" + "Songs") — clipped into a 32dp CIRCLE with
           // BoxFit.cover. A circular crop of a square lockup keeps only its
           // centre, so the name and "Songs" were cut away entirely and what
           // survived was a 32dp smudge. That is exactly what the owner reported:
@@ -516,7 +516,7 @@ class _HomeHeaderRow extends StatelessWidget {
           // the bug, not just the scale.
           //
           // It is drawn UNCLIPPED (`contain`, so nothing is ever cut) at 56dp
-          // where "Soulful Bhakti" renders at ~11dp and "Songs" at ~7dp. The
+          // where "Soulful Bhakti Songs" renders at ~11dp and "Songs" at ~7dp. The
           // owner asked for ~1.5x so the name is comfortably readable, so it is
           // now 84dp and the lockup's own lettering renders at ~16dp / ~11dp.
           SizedBox(
@@ -533,7 +533,7 @@ class _HomeHeaderRow extends StatelessWidget {
               gaplessPlayback: true,
             ),
           ),
-          // The white "Soulful Bhakti" ornate logo that used to fill this slot is
+          // The white "Soulful Bhakti Songs" ornate logo that used to fill this slot is
           // GONE, per the owner: the left-hand lockup already carries the name
           // (and now carries it legibly), so a second wordmark in white at the
           // top centre was redundant clutter.

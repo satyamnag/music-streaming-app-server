@@ -48,7 +48,7 @@ class TrackOptionsActions {
     // Android), so the user can send it to WhatsApp, Facebook, SMS, etc.
     final shareText = track.name.isNotEmpty
         ? track.name
-        : (track.externalUri.isNotEmpty ? track.externalUri : 'Soulful Bhakti');
+        : (track.externalUri.isNotEmpty ? track.externalUri : 'Soulful Bhakti Songs');
     SharePlus.instance.share(ShareParams(text: shareText));
   }
 
