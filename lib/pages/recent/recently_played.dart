@@ -23,7 +23,20 @@ class RecentlyPlayedPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, ref) {
     final history = ref.watch(recentlyPlayedTracksProvider);
-    final tracks = history.asData?.value ?? const <SangeetTrackObject>[];
+    final localTracks = history.asData?.value ?? const <SangeetTrackObject>[];
+
+    // Account fallback (owner's round-5 items 11 and 12).
+    //
+    // The local database only knows what THIS install has played, so a fresh
+    // install or a second device showed "no tracks" even though the web app showed
+    // the account's history. When there is no local history the screen reads the
+    // account's plays instead. The local list stays primary and is never replaced.
+    final account = localTracks.isEmpty
+        ? ref.watch(accountRecentPlaysProvider)
+        : const AsyncValue<List<SangeetTrackObject>>.data([]);
+    final accountTracks = account.asData?.value ?? const <SangeetTrackObject>[];
+    final tracks = localTracks.isNotEmpty ? localTracks : accountTracks;
+
     final theme = Theme.of(context);
 
     // Play the LIVE CATALOGUE object where one exists, not the history snapshot.
@@ -37,6 +50,11 @@ class RecentlyPlayedPage extends HookConsumerWidget {
     final byId = {for (final t in catalog) t.id: t};
     final playable = [for (final t in tracks) byId[t.id] ?? t];
 
+    // While the ACCOUNT's history is being fetched, show the spinner rather than
+    // "no tracks": telling a listener their history is empty and then filling the
+    // screen a moment later is worse than a beat of loading.
+    final stillLoading = tracks.isEmpty && account.isLoading;
+
     return SafeArea(
       bottom: false,
       child: Scaffold(
@@ -46,26 +64,28 @@ class RecentlyPlayedPage extends HookConsumerWidget {
             title: Text(context.l10n.recently_played),
           ),
         ],
-        child: tracks.isEmpty
-            ? Center(
-                child: Text(
-                  context.l10n.no_tracks,
-                  style: theme.typography.base.copyWith(
-                    color: theme.colorScheme.mutedForeground,
+        child: stillLoading
+            ? const Center(child: CircularProgressIndicator())
+            : tracks.isEmpty
+                ? Center(
+                    child: Text(
+                      context.l10n.no_tracks,
+                      style: theme.typography.base.copyWith(
+                        color: theme.colorScheme.mutedForeground,
+                      ),
+                    ),
+                  )
+                : CustomScrollView(
+                    slivers: [
+                      // The shared card grid: the same anatomy as "Top Trending",
+                      // the deity screens and the album screens, ten tracks and
+                      // then "see more".
+                      TrackGridSection(tracks: playable),
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: context.bottomPlayerReserve),
+                      ),
+                    ],
                   ),
-                ),
-              )
-            : CustomScrollView(
-                slivers: [
-                  // The shared card grid: the same anatomy as "Top Trending",
-                  // the deity screens and the album screens, ten tracks and
-                  // then "see more".
-                  TrackGridSection(tracks: playable),
-                  SliverToBoxAdapter(
-                    child: SizedBox(height: context.bottomPlayerReserve),
-                  ),
-                ],
-              ),
       ),
     );
   }

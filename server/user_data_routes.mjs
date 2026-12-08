@@ -168,6 +168,53 @@ export function registerUserDataRoutes(app, { supabase, requireClerkUser }) {
     } catch (err) { next(err) }
   })
 
+  // ----- recently played (READ) -----
+  //
+  // The write side already existed (`POST /api/me/plays` -> `user_record_play`,
+  // which stores rows in `track_plays`). There was no READ, so the Android app's
+  // Recently Played shelf could only ever show the history held in that device's
+  // local database - a fresh install showed nothing at all, while the web app
+  // showed the account's real history because it reads the table directly.
+  //
+  // Returns the account's DISTINCT tracks, most recently played first, which is
+  // exactly the ordering the owner asked for (round-5 items 11 and 12).
+  //
+  // Not behind requireConsent, deliberately: consent gates COLLECTION. If the
+  // listener declined analytics nothing was ever stored, so this simply returns an
+  // empty list; refusing to read back data the account already owns would make
+  // their own Recently Played vanish the moment they reconsidered the toggle.
+  app.get('/api/me/recent-plays', requireClerkUser, async (req, res, next) => {
+    try {
+      const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50)
+      // Over-fetch a little: several plays of one track collapse below, and the
+      // response must still be able to fill `limit` distinct tracks.
+      const fetchLimit = Math.min(limit * 5, 500)
+      const { data, error } = await supabase
+        .from('track_plays')
+        .select('track_id, played_at')
+        .eq('user_id', req.clerkUserId)
+        .order('played_at', { ascending: false })
+        .limit(fetchLimit)
+      if (error) return res.status(500).json({ error: error.message })
+
+      const seen = new Set()
+      const plays = []
+      for (const row of Array.isArray(data) ? data : []) {
+        const trackId = String(row.track_id ?? '').trim()
+        if (!trackId || seen.has(trackId)) continue
+        seen.add(trackId)
+        plays.push({ trackId, playedAt: row.played_at ?? null })
+        if (plays.length >= limit) break
+      }
+
+      res.set('Cache-Control', 'no-store')
+      res.json({
+        trackIds: plays.map((p) => p.trackId),
+        plays,
+      })
+    } catch (err) { next(err) }
+  })
+
   app.get('/api/me/likes', requireClerkUser, async (req, res, next) => {
     try {
       if (!(await requireConsent(supabase, req.clerkUserId, res))) return
