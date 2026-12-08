@@ -941,21 +941,26 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 </div>
 
 <div id="arrangeTrendingPanel" class="view">
-  <h2 style="margin-bottom:4px;">Arrange Top Trending</h2>
+  <h2 style="margin-bottom:4px;">Top Trending — play-count bonus</h2>
   <p style="font-size:13px;color:#666;margin-bottom:14px;">
-    Top Trending is normally ranked by how many times each song has been played.
-    Every song you pin below is shown <b>above</b> that ranking, in exactly this
-    order, on the home screen and the Top Trending screen. Songs you leave
-    unpinned keep the play-count order, so an empty list behaves exactly as it
-    does today. This order is independent of Newest Arrivals, so pinning a song
-    here does not move it there.
+    Top Trending is ranked by <b>global play count</b>: the app counts every
+    listener's plays and puts the highest first, then the next, down the whole
+    catalogue. Pinning a song above that ranking was removed (owner's decision,
+    round 5) because it is not what "trending" means.
+    <br><br>
+    Instead you can add <b>extra play count</b> to any song. The bonus is added to
+    the song's real plays for ranking <i>and</i> is included in the number the app
+    shows on the card, so the order and the number always agree. A song with 40 real
+    plays and a bonus of 500 ranks as if it had 540. Clear the box and save to
+    remove a bonus. Negative values are refused — a bonus that demotes a song is a
+    different feature.
   </p>
   <div style="background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;margin-bottom:16px;">
-    <h3 style="margin-bottom:8px;">Pinned trending order <span id="trendingTracksCount" style="font-size:12px;color:#888;"></span></h3>
+    <h3 style="margin-bottom:8px;">Songs with a bonus <span id="trendingTracksCount" style="font-size:12px;color:#888;"></span></h3>
     <div id="trendingTracksList"></div>
   </div>
   <div style="background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;">
-    <h3 style="margin-bottom:8px;">All songs — pin to trending</h3>
+    <h3 style="margin-bottom:8px;">Add or change a bonus — all songs</h3>
     <div class="search-row">
       <input id="trendingSearch" type="text" placeholder="Search by title, artist, album or tag..." oninput="renderTrendingSearchResults()">
     </div>
@@ -7667,6 +7672,12 @@ function unpinAlbum(id) {
 // Arrivals. Only the pinned subset carries a value, so arranging stays cheap at
 // any catalog size, exactly like featured_order.
 
+// OBSOLETE (round 5, item 10): the pin list below is no longer reachable from the
+// UI - Top Trending is ranked by global play count and influenced with
+// `trending_bonus` instead. The functions are left in place only because the
+// `/api/admin/trending/tracks` endpoint and its `reorder_trending_tracks` RPC still
+// exist; nothing in this page calls them. Delete together if that endpoint is ever
+// removed.
 function trendingTracks() {
   return tracks
     .filter((t) => t.trending_order != null)
@@ -7682,14 +7693,33 @@ function trendingTrackSubtitle(t) {
   return esc(artists) + (t.album ? ' · ' + esc(t.album) : '');
 }
 
-// The "pin to trending" list: unpinned songs, filtered by the search box and
-// capped at 50 rows so the panel stays light even with 10k tracks.
+// ----- Top Trending: play-count bonus (round 5, item 10) -----
+//
+// Replaces pinning. The app ranks Top Trending by GLOBAL play count (every
+// listener's plays, aggregated in the app-server) and shows that number on the
+// card, so the only lever the admin needs is "add extra plays to this song".
+// `trending_bonus` (migration 064) is that lever, and the app-server adds it into
+// the same count it ranks by - so the order and the visible number agree.
+
+function trendingBonusValue(t) {
+  const v = Number(t && t.trending_bonus);
+  return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+}
+
+function tracksWithBonus() {
+  return tracks
+    .filter((t) => trendingBonusValue(t) > 0)
+    .sort((a, b) => trendingBonusValue(b) - trendingBonusValue(a));
+}
+
+// Every song, with its current bonus in an editable box. Filtered by the search
+// field and capped at 50 rows so the panel stays light even with 10k tracks.
 function renderTrendingSearchResults() {
   const input = document.getElementById('trendingSearch');
   const q = (input ? input.value : '').trim().toLowerCase();
   const el = document.getElementById('trendingResults');
   if (!el) return;
-  let list = notTrendingTracks();
+  let list = tracks.slice();
   if (q) {
     list = list.filter((t) =>
       (t.title || '').toLowerCase().includes(q) ||
@@ -7699,37 +7729,64 @@ function renderTrendingSearchResults() {
     );
   }
   if (!list.length) {
-    el.innerHTML = '<span class="empty-state" style="color:#999;">' +
-      (q ? 'No matching songs.' : 'Every song is already pinned.') + '</span>';
+    el.innerHTML = '<span class="empty-state" style="color:#999;">No matching songs.</span>';
     return;
   }
   el.innerHTML = list.slice(0, 50).map((t) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f3f4f6;">
       ${t.thumbnail ? '<img class="thumb-preview" src="' + esc(t.thumbnail) + '" onerror="this.style.display=\'none\'">' : ''}
       <div style="flex:1;min-width:0;"><b style="font-size:13px;">${esc(t.title)}</b><div style="font-size:12px;color:#666;">${trendingTrackSubtitle(t)}</div></div>
-      <button class="btn btn-primary btn-sm" onclick="pinTrending('${t.id}')">Pin</button>
+      <input id="bonus-${t.id}" type="number" min="0" step="1" value="${trendingBonusValue(t)}" title="Extra play count" style="width:104px;padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;">
+      <button class="btn btn-primary btn-sm" onclick="saveTrendingBonus('${t.id}')">Save</button>
     </div>`).join('');
 }
 
 function renderArrangeTrending() {
-  const f = trendingTracks();
+  const f = tracksWithBonus();
   const countEl = document.getElementById('trendingTracksCount');
-  if (countEl) countEl.textContent = f.length ? '(' + f.length + ' pinned)' : '';
+  if (countEl) countEl.textContent = f.length ? '(' + f.length + ' boosted)' : '';
   const listEl = document.getElementById('trendingTracksList');
   if (listEl) {
     listEl.innerHTML = f.length
-      ? f.map((t, i) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f3f4f6;">
-          <span style="min-width:26px;font-size:13px;font-weight:700;color:#3b82f6;">${i + 1}.</span>
+      ? f.map((t) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f3f4f6;">
           ${t.thumbnail ? '<img class="thumb-preview" src="' + esc(t.thumbnail) + '" onerror="this.style.display=\'none\'">' : ''}
           <div style="flex:1;min-width:0;"><b style="font-size:13px;">${esc(t.title)}</b><div style="font-size:12px;color:#666;">${trendingTrackSubtitle(t)}</div></div>
+          <span class="badge" style="background:#eff6ff;color:#1d4ed8;font-weight:700;">+${trendingBonusValue(t)} plays</span>
           <div class="actions">
-            <button class="btn btn-secondary btn-sm" ${i === 0 ? 'disabled' : ''} onclick="moveTrending('${t.id}', -1)" title="Move up">▲</button>
-            <button class="btn btn-secondary btn-sm" ${i === f.length - 1 ? 'disabled' : ''} onclick="moveTrending('${t.id}', 1)" title="Move down">▼</button>
-            <button class="btn btn-danger btn-sm" onclick="unpinTrending('${t.id}')">Remove</button>
+            <button class="btn btn-secondary btn-sm" onclick="saveTrendingBonus('${t.id}', 0)" title="Remove the bonus">Clear</button>
           </div>
         </div>`).join('')
-      : '<span class="empty-state" style="color:#999;">Nothing pinned yet — Top Trending uses the play-count ranking. Pin a song below to put it on top.</span>';
+      : '<span class="empty-state" style="color:#999;">No bonuses set — Top Trending is ranked by real global play count alone, which is the normal state.</span>';
   }
   renderTrendingSearchResults();
+}
+
+// Save (or clear) one song's bonus. `forcedValue` is used by the Clear button.
+async function saveTrendingBonus(id, forcedValue) {
+  const input = document.getElementById('bonus-' + id);
+  const raw = forcedValue !== undefined ? forcedValue : (input ? input.value : '');
+  const value = Number.parseInt(String(raw).trim() === '' ? '0' : String(raw).trim(), 10);
+  if (!Number.isInteger(value) || value < 0) {
+    toast('Bonus must be a whole number, 0 or more');
+    return;
+  }
+  if (!lock()) return;
+  try {
+    showLoading(true);
+    const res = await authedFetch('/api/admin/tracks/' + encodeURIComponent(id), {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trending_bonus: value }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    const t = tracks.find((x) => x.id === id);
+    if (t) t.trending_bonus = value;
+    toast(value > 0 ? 'Bonus saved: +' + value + ' plays' : 'Bonus cleared');
+    renderArrangeTrending();
+  } catch (e) {
+    toast('Error: ' + e.message);
+  } finally { showLoading(false); unlock(); }
 }
 
 async function loadArrangeTrending() {
