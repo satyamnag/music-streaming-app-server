@@ -1,7 +1,12 @@
-// Verifies the home header's brand image is exactly what the admin asked for:
-// the "Soulful Bhakti" ornate white logo, at the SAME on-screen size as the
-// asset it replaced (72 * 0.15 * 5 = 54dp), with a genuinely transparent
-// background (so it is displayed unedited).
+// Verifies the home header's brand treatment, as the owner redefined it:
+//
+//  * the white "Soulful Bhakti" ornate logo that used to sit at the top CENTRE
+//    is gone (it duplicated the name already carried by the left lockup);
+//  * the top-LEFT lockup - the one artwork that actually contains
+//    "Soulful Bhakti Songs" - is 1.5x bigger than the 56dp it was, so its
+//    lettering can be read;
+//  * it is drawn UNCLIPPED (BoxFit.contain) at medium filter quality, because a
+//    circular crop of a square lockup was what made the name illegible before.
 
 import 'dart:io';
 
@@ -10,67 +15,84 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('home header brand image', () {
-    test('home.dart shows the ornate logo at the unchanged 54dp height', () {
-      final repo = Directory.current.path;
-      final home = File('$repo/lib/pages/home/home.dart');
-      expect(home.existsSync(), isTrue);
-      final content = home.readAsStringSync();
+    late String home;
 
-      // The header must load the new ornate logo...
+    setUpAll(() {
+      final repo = Directory.current.path;
+      final file = File('$repo/lib/pages/home/home.dart');
+      expect(file.existsSync(), isTrue);
+      home = file.readAsStringSync();
+    });
+
+    test('the redundant top-centre ornate logo is gone', () {
       expect(
-        content.contains(
-            "'assets/branding/soulful-bhakti-ornate-white-logo.png'"),
-        isTrue,
-        reason: 'home.dart must reference the admin-uploaded ornate logo',
+        home.contains('soulful-bhakti-ornate-white-logo.png'),
+        isFalse,
+        reason: 'the owner asked for the white wordmark to be removed: the '
+            'left-hand lockup already carries the name',
       );
-      // ...at EXACTLY the same height as before (the admin said the current
-      // size is perfect and only the artwork was to change).
+    });
+
+    test('the left lockup is 1.5x its previous size (84dp)', () {
       expect(
-        content.contains('height: 72 * 0.15 * 5'),
+        home.contains("'assets/branding/sangeet-logo.png'"),
         isTrue,
-        reason: 'the header height must stay at 72 * 0.15 * 5 = 54dp; only the '
-            'image was to be swapped, not resized',
+        reason: 'the full lockup (mark + "Soulful Bhakti Songs") is the brand '
+            'mark on the left',
       );
-      // ...with BoxFit.contain (aspect preserved, never distorted).
+      // 56dp -> 84dp is exactly the 1.5x the owner asked for.
       expect(
-        content.contains('fit: BoxFit.contain'),
+        home.contains('width: 84'),
         isTrue,
-        reason: 'the image must keep its own aspect ratio',
+        reason: 'the lockup width must be 84dp',
       );
-      // The asset must exist and be declared so it ships in the APK.
-      final asset = File(
-          '$repo/assets/branding/soulful-bhakti-ornate-white-logo.png');
-      expect(asset.existsSync(), isTrue,
-          reason: 'the referenced logo PNG must exist on disk');
-      final pubspec = File('$repo/pubspec.yaml').readAsStringSync();
       expect(
-        pubspec.contains(
-            'assets/branding/soulful-bhakti-ornate-white-logo.png'),
+        home.contains('height: 84'),
         isTrue,
-        reason: 'pubspec must declare the logo so it is bundled',
+        reason: 'the lockup height must be 84dp',
+      );
+      // The row must be tall enough to hold it without a FittedBox shrinking it
+      // back down (which would silently undo the enlargement).
+      expect(
+        home.contains('height: 96'),
+        isTrue,
+        reason: 'the header row grows to 96dp so the 84dp lockup fits whole',
+      );
+    });
+
+    test('the lockup is never cropped or distorted', () {
+      expect(
+        home.contains('fit: BoxFit.contain'),
+        isTrue,
+        reason: 'a circular/BowFit.cover crop is what cut the name away before',
+      );
+      expect(
+        home.contains('FilterQuality.medium'),
+        isTrue,
+        reason: 'the lockup is heavily downscaled; low filtering blurs the '
+            'lettering that this change exists to make readable',
       );
     });
 
     test('no stale reference to the previous capsule asset remains', () {
-      final repo = Directory.current.path;
-      final content =
-          File('$repo/lib/pages/home/home.dart').readAsStringSync();
       expect(
-        content.contains('sangeet-wide-capsule-small.png'),
+        home.contains('sangeet-wide-capsule-small.png'),
         isFalse,
         reason: 'the header must no longer point at the replaced capsule image',
       );
     });
 
-    testWidgets('a 54dp asset renders with contain fit', (tester) async {
+    testWidgets('an 84dp lockup renders with contain fit', (tester) async {
       await tester.pumpWidget(
         material.MaterialApp(
           home: material.Scaffold(
             body: material.Center(
               child: material.Image.asset(
-                'assets/branding/soulful-bhakti-ornate-white-logo.png',
-                height: 72 * 0.15 * 5,
+                'assets/branding/sangeet-logo.png',
+                width: 84,
+                height: 84,
                 fit: material.BoxFit.contain,
+                filterQuality: material.FilterQuality.medium,
                 gaplessPlayback: true,
               ),
             ),
@@ -82,9 +104,10 @@ void main() {
       expect(image.image, isA<material.AssetImage>());
       expect(
         (image.image as material.AssetImage).assetName,
-        'assets/branding/soulful-bhakti-ornate-white-logo.png',
+        'assets/branding/sangeet-logo.png',
       );
-      expect(image.height, 72 * 0.15 * 5);
+      expect(image.width, 84);
+      expect(image.height, 84);
       expect(image.fit, material.BoxFit.contain);
     });
   });

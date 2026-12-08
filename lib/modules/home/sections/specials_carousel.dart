@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -198,6 +200,10 @@ class HomeSpecialsCarousel extends HookConsumerWidget {
                     // or paid, so ask before either starting a queue or opening
                     // the shelf screen — otherwise the screen opens onto a queue
                     // that cannot play.
+                    //
+                    // For a signed-IN listener this returns immediately (it is a
+                    // synchronous state read, no dialog, no network), so it does
+                    // not stand between the tap and the screen.
                     if (!await PremiumAccess.requireSignInToPlay(
                       context,
                       ref,
@@ -209,31 +215,33 @@ class HomeSpecialsCarousel extends HookConsumerWidget {
                     // by now.
                     if (!context.mounted) return;
 
-                    // Start the shelf's queue FIRST, then open its screen.
+                    // BOTH, IN THE SAME FRAME.
                     //
-                    // The order matters. Playback is started here rather than
-                    // being handed to the destination, so the audio begins from
-                    // the very first track of the admin's ordered list without
-                    // waiting for that screen to build its own providers - the
-                    // destination only has to RENDER the queue, never start it,
-                    // and the two cannot disagree about what is playing.
+                    // This used to `await load(...)` BEFORE navigating, so the
+                    // screen could not appear until the queue had finished
+                    // fetching - a network round trip between the tap and the
+                    // destination. Now the queue is started (not awaited) and the
+                    // screen opens immediately; the destination renders from the
+                    // same `audioPlayerProvider`, so the two still cannot
+                    // disagree about what is playing.
                     //
                     // `special.tracks` is already in the admin's order: the
                     // explicit `trackIds` first, in their stored `position`
                     // sequence, followed by any keyword matches (see
                     // `_buildSpecials`). `initialIndex: 0` therefore starts at
-                    // the first track, and the player walks the list to the last
-                    // one one after another as the queue advances.
-                    await ref
+                    // the first track.
+                    final starting = ref
                         .read(audioPlayerProvider.notifier)
                         .load(special.tracks, initialIndex: 0, autoPlay: true);
 
-                    // Then show the shelf's own screen, so the listener sees the
-                    // tracks that just started and can pick any of them. The same
-                    // destination the Featured Playlist chips open, reached only
-                    // when the artist has not already been disposed mid-await.
-                    if (!context.mounted) return;
+                    // Same destination the Featured Playlist chips open, reached
+                    // only when the artist has not already been disposed
+                    // mid-await.
                     context.navigateTo(FeaturedPlaylistRoute(id: special.id));
+
+                    // Playback failures are the player's own UI; nothing here may
+                    // delay or cancel the screen the listener just opened.
+                    unawaited(starting);
                   },
                 );
               },

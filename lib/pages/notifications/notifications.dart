@@ -3,6 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
+import 'package:sangeet/components/adaptive/adaptive_pop_sheet_list.dart';
 import 'package:sangeet/components/button/back_button.dart';
 import 'package:sangeet/components/titlebar/titlebar.dart';
 import 'package:sangeet/modules/notifications/app_notification.dart';
@@ -41,10 +42,10 @@ class NotificationsScreen extends HookConsumerWidget {
     return SafeArea(
       bottom: false,
       child: Scaffold(
-        headers: [
+        headers: const [
           TitleBar(
-            leading: const [BackButton()],
-            title: const Text('Notifications'),
+            leading: [BackButton()],
+            title: Text('Notifications'),
           ),
         ],
         child: ValueListenableBuilder<List<AppNotification>>(
@@ -73,6 +74,15 @@ class NotificationsScreen extends HookConsumerWidget {
                         onPressed: unread == 0 ? null : store.markAllRead,
                         child: const Text('Mark all read'),
                       ),
+                      // Clear everything, behind a confirmation: it is the one
+                      // destructive action on this screen.
+                      Button.text(
+                        onPressed: () => _confirmClearAll(context, store),
+                        child: Text(
+                          'Clear all',
+                          style: TextStyle(color: theme.colorScheme.destructive),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -97,6 +107,18 @@ class NotificationsScreen extends HookConsumerWidget {
                             markRead: store.markRead,
                             openLink: AppDeepLinkRouter.instance.handle,
                           ),
+                          // Seen/unseen are both reachable, and a row can be
+                          // removed: the full set of inbox operations the owner
+                          // asked for.
+                          onToggleRead: () {
+                            final entry = entries[index];
+                            if (entry.read) {
+                              store.markUnread(entry.id);
+                            } else {
+                              store.markRead(entry.id);
+                            }
+                          },
+                          onDelete: () => store.remove(entries[index].id),
                         ),
                       ),
               ),
@@ -156,11 +178,15 @@ class _NotificationTile extends StatelessWidget {
     required this.entry,
     required this.theme,
     required this.onTap,
+    required this.onToggleRead,
+    required this.onDelete,
   });
 
   final AppNotification entry;
   final ThemeData theme;
   final VoidCallback onTap;
+  final VoidCallback onToggleRead;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -241,10 +267,91 @@ class _NotificationTile extends StatelessWidget {
                 ),
               ),
             ],
+            // Seen/unseen and remove, per row. The adaptive list is the app's own
+            // pattern (a popup menu on wide screens, a sheet on a phone), so the
+            // actions behave like every other overflow menu in the app.
+            const Gap(2),
+            AdaptivePopSheetList<_NotificationAction>(
+              tooltip: 'Notification actions',
+              offset: const Offset(-8, 8),
+              icon: Icon(
+                Icons.more_vert,
+                size: 18,
+                color: theme.colorScheme.mutedForeground,
+              ),
+              onSelected: (action) {
+                if (action == _NotificationAction.delete) {
+                  onDelete();
+                } else {
+                  onToggleRead();
+                }
+              },
+              items: (context) => [
+                AdaptiveMenuButton(
+                  value: _NotificationAction.toggleRead,
+                  leading: Icon(
+                    entry.read
+                        ? Icons.mark_email_unread_outlined
+                        : Icons.done_all,
+                    size: 18,
+                  ),
+                  child: Text(entry.read ? 'Mark as unseen' : 'Mark as seen'),
+                ),
+                AdaptiveMenuButton(
+                  value: _NotificationAction.delete,
+                  leading: Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: theme.colorScheme.destructive,
+                  ),
+                  child: Text(
+                    'Delete',
+                    style: TextStyle(color: theme.colorScheme.destructive),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// What the per-row overflow menu can do.
+enum _NotificationAction { toggleRead, delete }
+
+/// Removes every notification, after a confirmation.
+///
+/// The confirmation is required because this is the only destructive action on
+/// the screen and there is no undo; a mis-tap on "Clear all" sitting next to
+/// "Mark all read" must not empty the inbox.
+Future<void> _confirmClearAll(
+  BuildContext context,
+  NotificationsStore store,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Clear all notifications?'),
+      content: const Text(
+        'This removes every notification from this device. '
+        'It cannot be undone.',
+      ),
+      actions: [
+        Button.outline(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Cancel'),
+        ),
+        Button.destructive(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Clear all'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) {
+    await store.clear();
   }
 }
 

@@ -103,7 +103,15 @@ void main() {
           reason: 'search stays in the top-right corner');
       expect(home.contains('NotificationBell('), isTrue,
           reason: 'the bell stays next to search');
-      expect(home.contains('clerkAuthProvider'), isFalse,
+      // Scoped to the HEADER widget, not the whole file: the home PAGE now reads
+      // the auth state to drive the post-sign-in content-language prompt, which
+      // is a page concern. What this test protects is that the header row itself
+      // renders no account UI.
+      final headerStart = home.indexOf('class _HomeHeaderRow');
+      expect(headerStart, greaterThan(-1),
+          reason: 'the header widget must still exist');
+      final headerBody = home.substring(headerStart);
+      expect(headerBody.contains('clerkAuthProvider'), isFalse,
           reason: 'the header no longer reads the account at all');
     });
   });

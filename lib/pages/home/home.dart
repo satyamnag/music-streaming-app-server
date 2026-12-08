@@ -28,11 +28,13 @@ import 'package:sangeet/pages/home/home_see_all.dart';
 import 'package:sangeet/components/titlebar/titlebar.dart';
 import 'package:sangeet/extensions/constrains.dart';
 import 'package:sangeet/extensions/context.dart';
+import 'package:sangeet/provider/auth/clerk_auth_provider.dart';
 import 'package:sangeet/provider/content_language/content_language_provider.dart';
 import 'package:sangeet/provider/history/recent_tracks.dart';
 import 'package:sangeet/provider/home_tracks/home_tracks.dart';
 import 'package:sangeet/provider/user_preferences/user_preferences_provider.dart';
 import 'package:sangeet/services/catalog_cache/catalog_cache.dart';
+import 'package:sangeet/services/content_language/content_language_sync.dart';
 import 'package:sangeet/services/image_cache/artwork_precache.dart';
 import 'package:sangeet/utils/platform.dart';
 
@@ -69,27 +71,60 @@ class HomePage extends HookConsumerWidget {
         ref.watch(recentlyPlayedTracksProvider).asData?.value ??
             const <SangeetTrackObject>[];
 
-    // FIRST-RUN LANGUAGE CHOICE (once per install, and only once the catalogue has
-    // actually loaded).
+    // CONTENT-LANGUAGE PROMPT, DRIVEN BY SIGN-IN.
     //
-    // Gating on `sections != null` is what keeps it safe: on a cold start, or with
-    // no connection, the home screen paints exactly as before and the prompt simply
-    // waits. It is never shown again after a choice (either way) because
-    // `contentLanguageDecidedProvider` is persisted in SharedPreferences, so
-    // "I chose All languages" cannot look like "never asked".
+    // The owner's rule, implemented literally:
+    //  * a signed-OUT listener is NEVER shown the prompt automatically - the app
+    //    simply uses "All languages" - and it only opens when they tap the
+    //    language chip (or the Settings row);
+    //  * after a SUCCESSFUL sign-in the prompt appears once if nothing is stored
+    //    for that account, and the choice is saved to the account
+    //    (`user_profiles.content_language`) so it follows them to another device;
+    //  * a returning account keeps the language it saved and is not asked again;
+    //  * a choice made BEFORE signing in is uploaded instead of being discarded.
     //
-    // Deferred by a frame: showing a dialog during build would mutate the navigator
-    // while the first stack is still assembling.
+    // Gating on `catalogueLoaded` keeps it safe on a cold start or with no
+    // connection: the home screen paints exactly as before and the prompt waits.
+    // Deferred by a frame: showing a dialog during build would mutate the
+    // navigator while the first frame is still assembling.
     final decided = ref.watch(contentLanguageDecidedProvider);
     final catalogueLoaded = sectionsAsync.asData?.value != null;
+    final signedIn = ref.watch(clerkAuthProvider).valueOrNull?.signedIn == true;
+    final languageAccountChecked = useRef(false);
     useEffect(() {
-      if (!catalogueLoaded || decided) return null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!catalogueLoaded || !signedIn || languageAccountChecked.value) {
+        return null;
+      }
+      languageAccountChecked.value = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!context.mounted) return;
+
+        final stored = await ContentLanguageSync.instance.fetch();
+        if (!context.mounted) return;
+
+        // A returning account: adopt what it saved, and do not ask again.
+        if (stored != null && !ref.read(contentLanguageDecidedProvider)) {
+          await ref
+              .read(contentLanguageProvider.notifier)
+              .select(stored, pushToAccount: false);
+          if (!context.mounted) return;
+          ref.read(contentLanguageDecidedProvider.notifier).state = true;
+          return;
+        }
+
+        // Already chosen on this device before signing in: keep that choice by
+        // uploading it, rather than overwriting it with the account's old value.
+        if (ref.read(contentLanguageDecidedProvider)) {
+          await ContentLanguageSync.instance
+              .save(ref.read(contentLanguageProvider));
+          return;
+        }
+
+        // First sign-in with nothing stored: the prompt the owner asked for.
         showContentLanguagePicker(context, firstRun: true);
       });
       return null;
-    }, [catalogueLoaded, decided]);
+    }, [catalogueLoaded, signedIn, decided]);
 
     // HOW TALL THE WALLPAPER IS PAINTED.
     //
@@ -111,11 +146,14 @@ class HomePage extends HookConsumerWidget {
     final paintedBandHeight =
         wantedBandHeight > bandCap ? bandCap : wantedBandHeight;
 
-    // Extra lift for the carousel, in logical pixels. Small on purpose: it only has
-    // to close the last few dp between the capped band and the third-of-the-band
-    // target, and a larger shift would start pulling the banner's pagination dots
-    // toward the shelf below.
-    const double bannerLift = 10;
+    // Extra lift for the carousel, in logical pixels. It closes the last few dp
+    // between the capped band and the third-of-the-band target, AND (since the
+    // header grew from 80 to 96 to fit the 84dp brand lockup) absorbs that 16dp
+    // so the banner keeps the exact Y - and therefore the exact measured overlap
+    // with the wallpaper band - that the design was tuned to. Raising it here
+    // moves only the painted carousel; the SizedBox below subtracts the same
+    // amount, so everything under it stays put.
+    const double bannerLift = 26;
 
     // The header rides ON the wallpaper, so over artwork its text and icons are
     // white with a shadow. With no wallpaper the page background is the light
@@ -234,7 +272,11 @@ class HomePage extends HookConsumerWidget {
                               // space it occupies is unchanged — nothing below it
                               // (the carousel or the shelves) shifts by a pixel.
                               Transform.translate(
-                                offset: const Offset(0, -26),
+                                // 42, not 26: the header grew by 16dp (80 -> 96)
+                                // for the larger brand lockup, and this keeps the
+                                // pill at the same absolute Y - tucked just under
+                                // the search and bell icons, exactly as before.
+                                offset: const Offset(0, -42),
                                 child: const Padding(
                                   padding: EdgeInsets.only(right: 16, top: 2),
                                   child: Align(
@@ -416,8 +458,13 @@ class HomePage extends HookConsumerWidget {
 /// It replaces a `SliverAppBar` because the header had to become part of the
 /// wallpaper block: the artwork runs behind the header AND the carousel, so the
 /// header can no longer be a bar of its own with the wallpaper behind it. It is
-/// 80dp tall (taller than `kToolbarHeight`'s 56) so the 72dp wordmark renders at
-/// its real size, contents flush to the leading edge.
+/// 96dp tall, which holds the 84dp brand lockup at its real size (the owner
+/// asked for ~1.5x the previous 56dp so "Soulful Bhakti Songs" can be read),
+/// with contents flush to the leading edge.
+///
+/// The white "Soulful Bhakti" wordmark that used to sit at the top centre has
+/// been removed: the left-hand lockup already carries the name, so the second
+/// copy was redundant.
 ///
 /// [color] and [shadows] come from the caller, which derives them from whether a
 /// wallpaper is configured: white with a shadow over artwork, the theme's
@@ -434,15 +481,19 @@ class _HomeHeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      // The row holds the logo (32dp) and the 72dp wordmark vertically; this is
-      // tall enough for both plus a small breathing margin, instead of the
-      // previous kToolbarHeight (56) which would have FittedBox-scaled the 72dp
-      // wordmark back down and silently undone the 3x enlargement.
-      height: 80,
+      // 96 rather than 80: the brand lockup on the left is now 84dp (1.5x the
+      // 56 it used to be, see below), and this row must hold it whole instead of
+      // letting a FittedBox shrink it back down. The extra 16dp is compensated
+      // for in two places so nothing else moves: `bannerLift` grows by the same
+      // 16 (keeps the featured banner at the same Y, and therefore the measured
+      // overlap with the wallpaper band) and the content-language pill's translate
+      // does too (keeps the pill tucked under the icons).
+      height: 96,
       child: Row(
         children: [
           const SizedBox(width: 12),
-          // THE BRAND LOCKUP, shown whole.
+          // THE BRAND LOCKUP, shown whole - and now the ONLY brand element in
+          // this row.
           //
           // This slot used to hold `sangeet-logo.png` — the FULL lockup (SB mark +
           // "Soulful Bhakti" + "Songs") — clipped into a 32dp CIRCLE with
@@ -453,16 +504,17 @@ class _HomeHeaderRow extends StatelessWidget {
           // icon". No size of a CIRCULAR crop can show that text — the crop was
           // the bug, not just the scale.
           //
-          // It is now drawn UNCLIPPED (`contain`, so nothing is ever cut) at 56dp,
-          // where "Soulful Bhakti" renders at ~11dp and "Songs" at ~7dp — legible
-          // at arm's length — and the mark itself is unmistakable.
+          // It is drawn UNCLIPPED (`contain`, so nothing is ever cut) at 56dp
+          // where "Soulful Bhakti" renders at ~11dp and "Songs" at ~7dp. The
+          // owner asked for ~1.5x so the name is comfortably readable, so it is
+          // now 84dp and the lockup's own lettering renders at ~16dp / ~11dp.
           SizedBox(
-            width: 56,
-            height: 56,
+            width: 84,
+            height: 84,
             child: Image.asset(
               'assets/branding/sangeet-logo.png',
               fit: BoxFit.contain,
-              // The lockup is downscaled ~9x from its 494px source here; the
+              // The lockup is downscaled ~6x from its 494px source here; the
               // default low filter visibly softens the lettering at that ratio.
               filterQuality: FilterQuality.medium,
               // Keeps the previous frame while the asset decodes, so the very
@@ -470,39 +522,14 @@ class _HomeHeaderRow extends StatelessWidget {
               gaplessPlayback: true,
             ),
           ),
-          const Gap(6),
-          // FittedBox(scaleDown) rather than an ellipsis. The wordmark IS the
-          // app's identity on its own home screen, and `Expanded` + ellipsis
-          // truncated it to "Soulful B..." on a 360dp phone, where the name, the
-          // logo and three action icons together need slightly more width than
-          // the row has. Scaling down keeps the whole name at every width, and
-          // only scales when it must, so nothing changes when there is room.
-          Expanded(
-            // scaleDown keeps the whole wordmark visible at every width — it
-            // only shrinks, as a last resort, on a screen so narrow that the row
-            // physically cannot hold it: never cropped, never truncated, never
-            // wrapped. The scale is exactly 1.0 whenever the name fits.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              // The admin-uploaded "Soulful Bhakti" ornate logo, displayed
-              // UNEDITED as exported. It already carries a real transparent
-              // background, so nothing is done to it here.
-              //
-              // The HEIGHT is deliberately unchanged from the previous asset
-              // (72 * 0.15 * 5 = 54dp): the admin confirmed that on-screen size
-              // is exactly right and only the artwork was to be swapped.
-              // `BoxFit.contain` preserves the PNG's own aspect ratio and never
-              // distorts it.
-              child: Image.asset(
-                'assets/branding/soulful-bhakti-ornate-white-logo.png',
-                height: 72 * 0.15 * 5,
-                fit: BoxFit.contain,
-                // Placeholder so the FittedBox has dimensions before decode.
-                gaplessPlayback: true,
-              ),
-            ),
-          ),
+          // The white "Soulful Bhakti" ornate logo that used to fill this slot is
+          // GONE, per the owner: the left-hand lockup already carries the name
+          // (and now carries it legibly), so a second wordmark in white at the
+          // top centre was redundant clutter.
+          //
+          // A Spacer (not an Expanded wordmark) pushes the two actions to the
+          // trailing edge, exactly where they were.
+          const Spacer(),
           // Actions: search, then the account avatar. Search moved into this
           // header when the bottom bar became Home / Library / My Bhakti /
           // Profile — the reference design puts search at the top right — so it

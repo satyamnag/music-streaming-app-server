@@ -18,15 +18,31 @@ class SplashScreen extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
+    // The splash is BLACK, deliberately, on every theme.
+    //
+    // The Android starting window (values*/styles.xml, @drawable/launch_background)
+    // is black with the medallion, and Flutter takes over from it. While the
+    // engine and plugins initialise, the activity's NormalTheme window is what the
+    // listener sees: it used to be ?android:colorBackground - WHITE on a light
+    // device - and on a cold start that filled the screen with a blank white
+    // rectangle for seconds (measured on a real device: ~4.3 s). Painting the
+    // splash black too makes the whole cold start one continuous brand backdrop,
+    // so there is no white flash and no "blank screen" at any moment.
+    const backdrop = Color(0xFF000000);
+    const onBackdrop = Color(0xFFFFFFFF);
+    const mutedOnBackdrop = Color(0xB3FFFFFF);
+    const gold = BrandWordmark.goldLight;
+
     return Scaffold(
-      backgroundColor: scheme.background,
+      backgroundColor: backdrop,
       child: Center(
         child: Semantics(
           container: true,
-          label: 'Soulful Bhakti is loading',
+          // The product name, not just the house name - the same reason the
+          // wordmark below now includes "Songs".
+          label: 'Soulful Bhakti Songs is loading',
           liveRegion: true,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -38,17 +54,17 @@ class SplashScreen extends HookWidget {
                   alignment: Alignment.center,
                   children: [
                     // Soft ambient glow behind the logo so the spinner arc is
-                    // always comfortably visible against the background.
+                    // always comfortably visible against the black backdrop.
                     Container(
                       width: 160,
                       height: 160,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: scheme.primary.withValues(alpha: 0.05),
+                        color: gold.withValues(alpha: 0.08),
                       ),
                     ),
                     if (reduceMotion)
-                      _buildLogo(scheme)
+                      _buildLogo()
                     else
                       TweenAnimationBuilder<double>(
                         tween: Tween(begin: 0, end: 1),
@@ -63,15 +79,15 @@ class SplashScreen extends HookWidget {
                             ),
                           );
                         },
-                        child: _buildLogo(scheme),
+                        child: _buildLogo(),
                       ),
-                    Positioned.fill(
+                    const Positioned.fill(
                       child: Padding(
-                        padding: const EdgeInsets.all(18),
+                        padding: EdgeInsets.all(18),
                         child: SizedBox.expand(
                           child: CircularProgressIndicator(
                             strokeWidth: 3,
-                            color: scheme.primary,
+                            color: gold,
                           ),
                         ),
                       ),
@@ -80,20 +96,23 @@ class SplashScreen extends HookWidget {
                 ),
               ),
               const Gap(20),
-              // The same wordmark as the home header and the sidebar. Sized up
+              // The same wordmark as the home header and the sidebar, sized up
               // from the header's 24 because the splash has the room and is the
-              // one place the brand is the entire screen.
-              BrandWordmark(
+              // one place the brand is the entire screen. `suffix: 'Songs'` makes
+              // it the PRODUCT's name, which is what the owner asked the startup
+              // screen to show ("Soulful Bhakti Songs", not "Soulful Bhakti").
+              const BrandWordmark(
                 fontSize: 30,
-                color: scheme.foreground,
+                color: onBackdrop,
+                suffix: 'Songs',
               ),
               const Gap(6),
-              Text(
+              const Text(
                 'Devotional Music',
                 style: TextStyle(
                   fontSize: 12,
                   letterSpacing: 2,
-                  color: scheme.mutedForeground,
+                  color: mutedOnBackdrop,
                 ),
               ),
             ],
@@ -114,7 +133,7 @@ class SplashScreen extends HookWidget {
   ///
   /// `assets/branding/app-icon.png` is the owner-supplied icon master with its
   /// white canvas removed, i.e. exactly the mark.
-  Widget _buildLogo(ColorScheme scheme) {
+  Widget _buildLogo() {
     return Image.asset(
       'assets/branding/app-icon.png',
       height: 120,

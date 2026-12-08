@@ -37,6 +37,20 @@ async function requireConsent(supabase, userId, res) {
   return true
 }
 
+/**
+ * True when PostgREST says `user_profiles.content_language` does not exist,
+ * i.e. migration 061 has not been run yet. Answered with a named 503 instead of
+ * a raw database error, matching the codebase's convention for unrun
+ * migrations.
+ */
+function isMissingContentLanguageColumn(error) {
+  const message = String((error && error.message) || '')
+  return (error && error.code === '42703') || message.includes('content_language')
+}
+
+const CONTENT_LANGUAGE_MIGRATION_HINT =
+  'Content language is not available yet: run server/migrations/061_content_language.sql in Supabase once.'
+
 /** Bounded list of ids from an untrusted body. */
 function trackIds(value, limit = 500) {
   if (!Array.isArray(value)) return []
@@ -47,6 +61,30 @@ function trackIds(value, limit = 500) {
     if (seen.size >= limit) break
   }
   return [...seen]
+}
+
+/**
+ * Normalizes a content-language value: `null` for "All languages", the trimmed
+ * name otherwise, or **undefined** when the value is unacceptable.
+ *
+ * `undefined` (rather than null) is what lets the PUT route tell "clear the
+ * preference" apart from "the client sent rubbish" - the first is valid, the
+ * second is a 400. Mirrors `normalizeContentLanguage` in the app
+ * (`lib/services/content_language/content_language_sync.dart`).
+ */
+function cleanContentLanguage(value) {
+  if (value === null || value === undefined) return null
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  if (trimmed.length > 40) return undefined
+  // A language name has no control characters; anything that does would only
+  // become an unreadable option in the picker.
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i)
+    if (code < 0x20 || code === 0x7f) return undefined
+  }
+  return trimmed
 }
 
 export function registerUserDataRoutes(app, { supabase, requireClerkUser }) {
@@ -205,6 +243,58 @@ export function registerUserDataRoutes(app, { supabase, requireClerkUser }) {
       if (error) return res.status(500).json({ error: error.message })
       res.set('Cache-Control', 'no-store')
       res.json({ data: data?.data ?? {} })
+    } catch (err) { next(err) }
+  })
+
+  // ----- content language: an account preference, NOT analytics data -----
+  //
+  // Deliberately NOT behind requireConsent. The listener's analytics consent
+  // governs listening data (plays, likes, playlists, the preferences blob); which
+  // catalogue language they want to see is app functionality, the same kind of
+  // fact as their display name, so a listener who declined analytics must still
+  // keep their chosen language on their account.
+  //
+  // Stored in its own column (`user_profiles.content_language`, migration 061)
+  // rather than in the preferences blob, so it cannot be wiped by a consent
+  // withdrawal or by another client replacing the blob.
+  app.get('/api/me/content-language', requireClerkUser, async (req, res, next) => {
+    try {
+      const { data, error } = await supabase
+        .from('user_profiles')
+        .select('content_language')
+        .eq('id', req.clerkUserId)
+        .maybeSingle()
+      if (error) {
+        if (isMissingContentLanguageColumn(error)) {
+          return res.status(503).json({ error: CONTENT_LANGUAGE_MIGRATION_HINT })
+        }
+        return res.status(500).json({ error: error.message })
+      }
+      res.set('Cache-Control', 'no-store')
+      res.json({ contentLanguage: cleanContentLanguage(data?.content_language) })
+    } catch (err) { next(err) }
+  })
+
+  app.put('/api/me/content-language', requireClerkUser, async (req, res, next) => {
+    try {
+      const value = cleanContentLanguage(req.body?.contentLanguage)
+      // A value the server refuses (too long, control characters) is a client
+      // bug, not a reason to silently store something else.
+      if (value === undefined) {
+        return res.status(400).json({ error: 'invalid contentLanguage' })
+      }
+      const { error } = await supabase.from('user_profiles').upsert(
+        { id: req.clerkUserId, content_language: value },
+        { onConflict: 'id' },
+      )
+      if (error) {
+        if (isMissingContentLanguageColumn(error)) {
+          return res.status(503).json({ error: CONTENT_LANGUAGE_MIGRATION_HINT })
+        }
+        return res.status(500).json({ error: error.message })
+      }
+      res.set('Cache-Control', 'no-store')
+      res.json({ contentLanguage: value })
     } catch (err) { next(err) }
   })
 

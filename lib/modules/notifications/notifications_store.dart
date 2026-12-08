@@ -105,6 +105,32 @@ class NotificationsStore {
     await _persist();
   }
 
+  /// Marks one entry UNSEEN again ("mark as unread").
+  ///
+  /// The mirror image of [markRead]: a listener who opened a notification by
+  /// accident can put it back in the unseen list, and the header count follows
+  /// because it is derived from the same flags.
+  Future<void> markUnread(String id) async {
+    if (!items.value.any((n) => n.id == id && n.read)) return;
+    items.value = List<AppNotification>.unmodifiable(
+      items.value.map((n) => n.id == id ? n.copyWith(read: false) : n),
+    );
+    await _persist();
+  }
+
+  /// Removes ONE entry from the inbox.
+  ///
+  /// Removing is local by design: the push itself has already been delivered by
+  /// OneSignal, and the SDK keeps no server-side history to delete from. The
+  /// entry simply stops being shown on this device.
+  Future<void> remove(String id) async {
+    if (!items.value.any((n) => n.id == id)) return;
+    items.value = List<AppNotification>.unmodifiable(
+      items.value.where((n) => n.id != id),
+    );
+    await _persist();
+  }
+
   /// Marks everything read — the screen's "Mark all read" action.
   Future<void> markAllRead() async {
     if (items.value.every((n) => n.read)) return;

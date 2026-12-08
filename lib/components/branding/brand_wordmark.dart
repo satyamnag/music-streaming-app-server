@@ -58,12 +58,26 @@ class BrandWordmark extends StatelessWidget {
   /// a flat mark can turn it off.
   final bool gradient;
 
+  /// Optional trailing word after "Bhakti", e.g. `Songs`.
+  ///
+  /// The app's own name is "Soulful Bhakti Songs" (the launcher label, the
+  /// Play listing and the icon lockup all say so), while the wordmark has only
+  /// ever said "Soulful Bhakti". Callers that must show the PRODUCT name - the
+  /// splash screen above all - pass `suffix: 'Songs'`; the sidebar keeps the
+  /// two-word lockup it was designed for.
+  ///
+  /// It is set in the LIGHT weight at ~0.5x the display size, which is how the
+  /// icon artwork sets it: a smaller, quieter companion word that completes
+  /// the name without competing with "Bhakti".
+  final String? suffix;
+
   const BrandWordmark({
     super.key,
     this.fontSize = 24,
     required this.color,
     this.shadows = const <Shadow>[],
     this.gradient = true,
+    this.suffix,
   });
 
   /// The gold used for the heavy word, taken from the logo's own artwork.
@@ -139,6 +153,19 @@ class BrandWordmark extends StatelessWidget {
             style: heavy,
           );
 
+    // The optional trailing word ("Songs"), set as its own span in the light
+    // weight at ~half the display size - the proportion the icon artwork uses.
+    // Baseline-aligned with the rest of the lockup so it sits on the same line
+    // rather than looking like a separate label.
+    final suffixStyle = TextStyle(
+      fontSize: fontSize * 0.5,
+      fontWeight: FontWeight.w300,
+      letterSpacing: 1.2,
+      height: 1.1,
+      color: color,
+      shadows: shadows,
+    );
+
     // A Row rather than a single rich-text span, so each half can carry its own
     // paint (a plain colour on one side, a gradient shader on the other).
     //
@@ -170,6 +197,16 @@ class BrandWordmark extends StatelessWidget {
           // separate widgets. Sized in em so it tracks the font size.
           SizedBox(width: fontSize * 0.28),
           heavyWidget,
+          if (suffix != null) ...[
+            SizedBox(width: fontSize * 0.22),
+            Text(
+              suffix!,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
+              style: suffixStyle,
+            ),
+          ],
         ],
       ),
     );

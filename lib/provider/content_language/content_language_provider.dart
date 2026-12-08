@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/provider/home_tracks/home_tracks.dart';
+import 'package:sangeet/services/content_language/content_language_sync.dart';
 import 'package:sangeet/services/kv_store/kv_store.dart';
 
 /// Which catalogue language the CONTENT is limited to, or null for all of them.
@@ -31,12 +34,23 @@ class ContentLanguageNotifier extends Notifier<String?> {
   ///
   /// Writes the preference first and then the state, so a failed write cannot
   /// leave the UI claiming a filter that is not stored.
-  Future<void> select(String? language) async {
+  ///
+  /// [pushToAccount] mirrors the choice to the listener's ACCOUNT
+  /// (`user_profiles.content_language`) when they are signed in. It is best
+  /// effort: the local value stays authoritative for this device, so an offline
+  /// or failed write only means another device will not see the choice until the
+  /// next successful save. Pass false when the value came FROM the account, so
+  /// restoring a stored preference does not echo straight back to the server.
+  Future<void> select(String? language, {bool pushToAccount = true}) async {
     final cleaned = (language ?? '').trim();
     final value = cleaned.isEmpty ? null : cleaned;
     await KVStoreService.setContentLanguage(value);
     await KVStoreService.setContentLanguageDecided(true);
     state = value;
+
+    if (pushToAccount) {
+      unawaited(ContentLanguageSync.instance.save(value));
+    }
   }
 
   /// True once the listener has answered the first-run prompt (either way).
