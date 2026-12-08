@@ -5505,7 +5505,73 @@ app.get('/api/admin/albums', requireAdmin, async (req, res, next) => {
       .order('featured_order', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false })
     if (error) return res.status(500).json({ error: error.message })
-    res.json(data || [])
+    // Attach each album's track ORDER (`album_songs.position`, ascending) so the
+    // admin can see and edit the sequence the app already renders by. When
+    // `album_songs` is unavailable or empty the map is empty and every album
+    // carries an empty list - the same compatibility stance the catalogue read
+    // takes (see the "Backward compatibility" block in the catalogue route).
+    const membership = await readMembership('album_songs', 'album_id')
+    res.json((data || []).map((row) => ({ ...row, trackIds: membership[row.id] || [] })))
+  } catch (err) { next(err) }
+})
+
+// Rewrite ONE album's track order.
+//
+// ORDERING ONLY, by design. `writeMembership` (used by the featured playlists)
+// PRUNES rows that are absent from the list, which for an album would silently
+// detach tracks from it - a destructive side effect nobody asked for. This route
+// therefore only rewrites `position` for tracks that are ALREADY members: the
+// supplied ids that belong to the album are placed first in the given order, any
+// other member keeps its relative order after them, and ids that are not members
+// are ignored. Membership itself is still edited from the track form's album
+// selector, exactly as before.
+app.put('/api/admin/albums/:id/tracks', requireAdmin, async (req, res, next) => {
+  try {
+    const raw = Array.isArray(req.body?.trackIds) ? req.body.trackIds : null
+    if (!raw) return res.status(400).json({ error: 'trackIds array required' })
+    if (raw.length > 500) return res.status(400).json({ error: 'too many tracks' })
+
+    const albumId = req.params.id
+    const { data: current, error: readError } = await supabase
+      .from('album_songs')
+      .select('track_id, position')
+      .eq('album_id', albumId)
+    if (readError) return res.status(500).json({ error: readError.message })
+
+    const members = (Array.isArray(current) ? current : []).map((r) => ({
+      id: String(r.track_id),
+      pos: Number(r.position) || 0,
+    }))
+    if (!members.length) {
+      return res.status(400).json({ error: 'this album has no tracks to order yet' })
+    }
+    const isMember = new Set(members.map((m) => m.id))
+
+    const ordered = []
+    const placed = new Set()
+    for (const value of raw) {
+      const id = String(value ?? '').trim()
+      if (!id || placed.has(id) || !isMember.has(id)) continue
+      placed.add(id)
+      ordered.push(id)
+    }
+    // Anything the caller did not mention stays in the album, after the ordered
+    // ones, keeping its previous relative order.
+    members
+      .filter((m) => !placed.has(m.id))
+      .sort((a, b) => a.pos - b.pos)
+      .forEach((m) => ordered.push(m.id))
+
+    const rows = ordered.map((trackId, position) => ({
+      album_id: albumId,
+      track_id: trackId,
+      position,
+    }))
+    const { error } = await supabase
+      .from('album_songs')
+      .upsert(rows, { onConflict: 'album_id,track_id' })
+    if (error) return res.status(500).json({ error: error.message })
+    res.json({ id: albumId, trackIds: ordered })
   } catch (err) { next(err) }
 })
 

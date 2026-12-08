@@ -2006,6 +2006,26 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 </div>
 
 <!--
+  Album track ORDER.
+
+  The app already renders an album's tracks in `album_songs.position` order; this
+  modal is the authoring half that was missing. It only REORDERS tracks that are
+  already members - membership itself is still edited from the track form's album
+  selector - and it saves the sequence the arrows produced.
+-->
+<div id="albumOrderModal" class="modal" onclick="if(event.target===this)closeAlbumOrder()">
+  <div class="modal-content" style="max-width:620px;">
+    <h2>Track order</h2>
+    <p id="albumOrderHint" style="color:#555;font-size:13px;"></p>
+    <div id="albumOrderList" style="max-height:60vh;overflow:auto;border:1px solid #eee;border-radius:8px;padding:4px 8px;"></div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="closeAlbumOrder()">Cancel</button>
+      <button class="btn btn-primary" id="albumOrderSaveBtn" onclick="saveAlbumOrder()">Save order</button>
+    </div>
+  </div>
+</div>
+
+<!--
   Credential hand-off.
 
   WHY THIS MODAL EXISTS. The portal sends no automatic email, so the credential
@@ -4487,6 +4507,7 @@ function renderAlbums() {
       <td>${a.status === 'paid' ? '<span class="badge badge-paid">Paid</span>' : '<span class="badge badge-free">Free</span>'}</td>
       <td>${countAlbumTracks(a.id)}</td>
       <td class="actions">
+        <button class="btn btn-secondary btn-sm icon-btn" title="Track order" onclick="openAlbumOrder('${a.id}')">&#8645;</button>
         <button class="btn btn-primary btn-sm icon-btn" title="Edit" onclick="openAlbumEdit('${a.id}')">✎</button>
         <button class="btn btn-danger btn-sm icon-btn" title="Delete" onclick="confirmDeleteAlbum('${a.id}', '${esc(a.name)}')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M10 11v6M14 11v6"/></svg></button>
       </td>
@@ -4628,6 +4649,120 @@ function countAlbumTracks(albumId) {
   return tracks.filter(t =>
     Array.isArray(t.album_ids) ? t.album_ids.includes(albumId) : t.album_id === albumId
   ).length;
+}
+
+// ---------------------------------------------------------------------------
+// Album track ORDER
+//
+// The app renders an album's tracks in `album_songs.position` order. Until now
+// there was no way to set that order - the album editor only added/removed
+// membership - so every album played in whatever order the rows happened to be
+// written. This modal lists the album's members in their stored order and lets
+// the admin move them; Save rewrites `position` through
+// PUT /api/admin/albums/:id/tracks.
+//
+// It never adds or removes membership (that stays in the track form's album
+// selector), which also means Save can never detach a track by omission.
+// ---------------------------------------------------------------------------
+let albumOrderState = null;
+
+function albumMemberTracks(albumId) {
+  if (!tracks) return [];
+  return tracks.filter(t =>
+    Array.isArray(t.album_ids) ? t.album_ids.includes(albumId) : t.album_id === albumId
+  );
+}
+
+function openAlbumOrder(albumId) {
+  const album = (albums || []).find(a => a.id === albumId) || {};
+  const members = albumMemberTracks(albumId);
+  const byId = {};
+  members.forEach(t => { byId[t.id] = t; });
+
+  // The API returns `trackIds` in stored order; anything the admin has since
+  // added to the album but which is not in that list is appended, so no member
+  // is ever invisible here.
+  const stored = (Array.isArray(album.trackIds) ? album.trackIds : [])
+    .map(String)
+    .filter(id => byId[id]);
+  const order = stored.slice();
+  members.forEach(t => { if (order.indexOf(t.id) === -1) order.push(t.id); });
+
+  albumOrderState = { albumId: albumId, order: order, byId: byId };
+
+  const hint = document.getElementById('albumOrderHint');
+  if (hint) {
+    hint.textContent = album.name
+      ? 'Order of the tracks in "' + album.name + '". Use the arrows; Save makes this the order the app plays.'
+      : 'Use the arrows; Save makes this the order the app plays.';
+  }
+  document.getElementById('albumOrderModal').style.display = 'block';
+  renderAlbumOrder();
+}
+
+function closeAlbumOrder() {
+  albumOrderState = null;
+  const modal = document.getElementById('albumOrderModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function renderAlbumOrder() {
+  const box = document.getElementById('albumOrderList');
+  if (!box) return;
+  if (!albumOrderState || albumOrderState.order.length === 0) {
+    box.innerHTML = '<div class="empty-state">This album has no tracks yet. Add tracks to it from the Tracks tab first.</div>';
+    return;
+  }
+  const last = albumOrderState.order.length - 1;
+  box.innerHTML = albumOrderState.order.map(function (id, i) {
+    const t = albumOrderState.byId[id] || {};
+    const label = t.title || id;
+    return '<div style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid #f1f1f1;">'
+      + '<strong style="width:26px;color:#999;">' + (i + 1) + '.</strong>'
+      + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(label) + '</span>'
+      + '<button class="btn btn-secondary btn-sm" title="Move up" ' + (i === 0 ? 'disabled' : '')
+      + ' onclick="moveAlbumOrder(' + i + ',-1)">&#9650;</button>'
+      + '<button class="btn btn-secondary btn-sm" title="Move down" ' + (i === last ? 'disabled' : '')
+      + ' onclick="moveAlbumOrder(' + i + ',1)">&#9660;</button>'
+      + '</div>';
+  }).join('');
+}
+
+function moveAlbumOrder(index, direction) {
+  if (!albumOrderState) return;
+  const next = index + direction;
+  const order = albumOrderState.order;
+  if (next < 0 || next >= order.length) return;
+  const swap = order[index];
+  order[index] = order[next];
+  order[next] = swap;
+  renderAlbumOrder();
+}
+
+async function saveAlbumOrder() {
+  if (!albumOrderState) return;
+  const btn = document.getElementById('albumOrderSaveBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await authedFetch(
+      '/api/admin/albums/' + encodeURIComponent(albumOrderState.albumId) + '/tracks',
+      {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trackIds: albumOrderState.order }),
+      },
+    );
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error(data.error || 'Could not save the order');
+    toast('Album track order saved');
+    closeAlbumOrder();
+    await loadAlbums();
+  } catch (e) {
+    toast('Error: ' + e.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 // Toggles the album multi-select dropdown in the track form.
