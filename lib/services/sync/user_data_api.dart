@@ -106,6 +106,20 @@ class UserDataApi {
     return res.ok;
   }
 
+  /// The account's liked track ids, most recently liked first. Empty when the
+  /// request fails, the listener declined the analytics consent this endpoint is
+  /// gated on, or nothing has been liked.
+  ///
+  /// Owner's round-5 item 18: the WRITE side already existed (`setLike` above,
+  /// called from `likeTrack`/`unlikeTrack`), but nothing ever READ the account's
+  /// likes back, so a second device or a reinstall showed an empty Liked Songs while
+  /// the account held them.
+  Future<List<String>> fetchLikes() async {
+    final res = await _send('GET', '/api/me/likes', null);
+    if (!res.ok) return const [];
+    return parseLikedTrackIds(res.body);
+  }
+
   /// Uploads the whole playlist set in one replace.
   Future<bool> replacePlaylists(List<Map<String, dynamic>> playlists) async {
     final res = await _send('PUT', '/api/me/playlists', {'playlists': playlists});
@@ -122,6 +136,29 @@ class UserDataApi {
 }
 
 
+
+/// The account's liked track ids from a `/api/me/likes` body: `{likes: [id, ...]}`
+/// in the server's order (most recently liked first).
+///
+/// Pure, and deliberately forgiving: a missing/odd body yields an empty list rather
+/// than throwing, because this feeds a restore that must never break the Library
+/// screen. Duplicates and blank entries are dropped, and the result is bounded so a
+/// runaway payload cannot make the restore unbounded.
+List<String> parseLikedTrackIds(Object? body) {
+  if (body is! Map) return const [];
+  final raw = body['likes'];
+  if (raw is! List) return const [];
+
+  final out = <String>[];
+  final seen = <String>{};
+  for (final value in raw) {
+    final id = value?.toString().trim() ?? '';
+    if (id.isEmpty || !seen.add(id)) continue;
+    out.add(id);
+    if (out.length >= 2000) break;
+  }
+  return out;
+}
 
 /// Decodes a JSON body without throwing.
 Object? decodeBody(String raw) {

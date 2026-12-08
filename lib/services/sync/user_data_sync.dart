@@ -147,6 +147,24 @@ class UserDataSync {
     }
   }
 
+  /// The account's liked track ids, most recently liked first.
+  ///
+  /// The READ half of item 18. Returns an empty list when consent is off, when the
+  /// account cannot be reached, or when nothing was ever liked - so the caller can
+  /// treat "empty" as "nothing to restore" without having to distinguish the cases.
+  Future<List<String>> fetchLikes() async {
+    if (!_consent) return const [];
+    try {
+      final client = await api();
+      if (client == null) return const [];
+      if (!await client.setConsent(true)) return const [];
+      return await client.fetchLikes();
+    } catch (error) {
+      debugPrint('[sync] likes not readable: $error');
+      return const [];
+    }
+  }
+
   /// Uploads the device's playlist set (a full replace on the server).
   ///
   /// [playlists] is the document the local server's
