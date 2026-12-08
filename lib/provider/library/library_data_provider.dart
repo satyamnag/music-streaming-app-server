@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
+import 'package:sangeet/provider/auth/clerk_auth_provider.dart';
 import 'package:sangeet/provider/server/server.dart';
 import 'package:sangeet/services/audio_player/audio_player.dart';
 import 'package:sangeet/services/dio/dio.dart';
@@ -122,6 +124,55 @@ Future<void> deleteUserPlaylist(String playlistId) async {
   );
   unawaited(syncUserPlaylistsToAccount());
 }
+
+/// Restores the ACCOUNT's likes into this device's local liked-songs table.
+///
+/// Owner's round-5 item 18. Likes are written through to the account already
+/// (`likeTrack`/`unlikeTrack` -> `UserDataSync.setLike`), but nothing read them back,
+/// so a second device or a reinstall started with an empty Liked Songs.
+///
+/// One bulk local write, not one per like: the account can hold thousands.
+/// Idempotent, and it never uploads anything - the ids came from the account.
+/// Best-effort: a failure leaves the local list exactly as it was.
+Future<void> syncLikedSongsFromAccount() async {
+  final ids = await UserDataSync.instance.fetchLikes();
+  if (ids.isEmpty) return;
+  try {
+    await SangeetMedia.ensurePortReady();
+    final port = SangeetMedia.serverPort;
+    await globalDio.post(
+      'http://127.0.0.1:$port/supabase/liked-songs/bulk',
+      data: {'track_ids': ids},
+      options: Options(
+        validateStatus: (status) => status != null && status < 500,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
+  } catch (error) {
+    debugPrint('[library] likes restore skipped: $error');
+  }
+}
+
+/// Runs [syncLikedSongsFromAccount] once the listener is signed in.
+///
+/// A side-effect provider watched from the home screen (the same shape as
+/// `prewarmHomeStreamsProvider`), because the restore needs BOTH the auth state and
+/// Riverpod's cache invalidation - neither of which a plain service can reach without
+/// inverting the layering.
+///
+/// Signed out -> does nothing. It is re-evaluated when the auth state changes, so
+/// signing in on a fresh install restores the account's likes and signing out stops
+/// the cycle. `fetchLikes` is consent-gated, so a listener who declined analytics
+/// simply has nothing to restore (and nothing is collected).
+final likedSongsRestoreProvider = FutureProvider<void>((ref) async {
+  final signedIn = ref.watch(
+    clerkAuthProvider.select((value) => value.value?.signedIn ?? false),
+  );
+  if (!signedIn) return;
+  await syncLikedSongsFromAccount();
+  // The Library tab and the home "Liked" card read this list.
+  ref.invalidate(likedSongsProvider);
+});
 
 /// Tracks the user liked on this device (served from the local drift DB).
 final likedSongsProvider =

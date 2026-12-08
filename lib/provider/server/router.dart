@@ -68,6 +68,10 @@ final serverRouterProvider = Provider((ref) {
   router.get("/supabase/users/me", supabaseRoutes.getUserMe);
   router.get("/supabase/liked-songs/supabase", supabaseRoutes.getLikedSongs);
   router.post("/supabase/liked-songs", supabaseRoutes.addLikedSong);
+  // Restores the account's likes in one local write (item 18). Registered as a
+  // POST, so it cannot collide with the DELETE below.
+  router.post(
+      "/supabase/liked-songs/bulk", supabaseRoutes.addLikedSongsBulk);
   router.delete(
       "/supabase/liked-songs/<trackId>", supabaseRoutes.removeLikedSong);
 

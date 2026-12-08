@@ -1488,6 +1488,72 @@ class ServerSupabaseDataRoutes {
     }
   }
 
+  /// POST /supabase/liked-songs/bulk
+  ///
+  /// Restores many liked tracks in ONE local write. Body: `{track_ids: [...]}`.
+  ///
+  /// Owner's round-5 item 18: the account's likes can now be read back, but merging
+  /// them one POST at a time would be a round trip per like (up to 2000). This
+  /// inserts the whole set in a single drift batch, and is idempotent - ids already
+  /// liked locally are skipped - so running it on every sign-in cannot duplicate rows.
+  ///
+  /// LOCAL WRITE ONLY, deliberately: these ids came FROM the account, so echoing each
+  /// one back would be a pointless write amplification (and would fight the consent
+  /// gate). The caller must not call this while merely restoring.
+  Future<Response> addLikedSongsBulk(Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = body.isEmpty
+          ? const <String, dynamic>{}
+          : jsonDecode(body) as Map<String, dynamic>;
+      final raw = data['track_ids'] ?? data['trackIds'];
+      if (raw is! List) {
+        return Response.badRequest(body: '{"error":"track_ids array required"}');
+      }
+
+      final ids = <String>[];
+      final seen = <String>{};
+      for (final value in raw) {
+        final id = value?.toString().trim() ?? '';
+        if (id.isEmpty || !seen.add(id)) continue;
+        ids.add(id);
+        if (ids.length >= 2000) break;
+      }
+      const jsonHeaders = {'content-type': 'application/json'};
+      if (ids.isEmpty) {
+        return Response.ok(jsonEncode({'inserted': 0}), headers: jsonHeaders);
+      }
+
+      final db = ref.read(databaseProvider);
+      final existingRows = await (db.select(db.localLikedSongsTable)
+            ..where((t) => t.trackId.isIn(ids)))
+          .get();
+      final existing = existingRows.map((r) => r.trackId).toSet();
+      final toInsert = ids.where((id) => !existing.contains(id)).toList();
+
+      if (toInsert.isNotEmpty) {
+        await db.batch((batch) {
+          for (final id in toInsert) {
+            batch.insert(
+              db.localLikedSongsTable,
+              LocalLikedSongsTableCompanion.insert(trackId: id),
+              // insertOrIgnore: the pre-check above already filtered them, but a
+              // concurrent single like must not make the whole batch fail.
+              mode: InsertMode.insertOrIgnore,
+            );
+          }
+        });
+      }
+
+      return Response.ok(
+        jsonEncode({'inserted': toInsert.length}),
+        headers: jsonHeaders,
+      );
+    } catch (e) {
+      return Response.internalServerError(body: '{"error":"${e.toString()}"}');
+    }
+  }
+
   /// DELETE /supabase/liked-songs/<trackId>
   Future<Response> removeLikedSong(Request request, String trackId) async {
     try {

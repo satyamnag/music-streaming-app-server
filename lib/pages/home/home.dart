@@ -13,6 +13,7 @@ import 'package:sangeet/components/notifications/notification_bell.dart';
 import 'package:sangeet/models/database/database.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/home/sections/albums.dart';
+import 'package:sangeet/provider/library/library_data_provider.dart';
 import 'package:sangeet/modules/home/sections/content_language_chip.dart';
 import 'package:sangeet/modules/home/sections/content_language_picker.dart';
 import 'package:sangeet/modules/home/sections/language_songs.dart';
@@ -53,6 +54,9 @@ class HomePage extends HookConsumerWidget {
     final sectionsAsync = ref.watch(homeSectionsProvider);
     // Fire-and-forget: pre-warm stream URLs so tapping a song starts instantly.
     ref.watch(prewarmHomeStreamsProvider);
+    // Restore the account's liked songs once signed in (item 18). A side-effect
+    // provider, watched here the same way the stream prewarm is.
+    ref.watch(likedSongsRestoreProvider);
     // Fire-and-forget, same pattern for artwork: pull the wallpaper, the
     // carousel banners and the first screenful of covers into the disk cache
     // once the home data resolves, so a reader on a weak connection is not
