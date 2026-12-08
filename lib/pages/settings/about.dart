@@ -6,6 +6,7 @@ import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/button/back_button.dart';
 import 'package:sangeet/components/titlebar/titlebar.dart';
 import 'package:sangeet/extensions/context.dart';
+import 'package:sangeet/provider/about/social_links.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -149,11 +150,99 @@ class AboutSangeetPage extends HookConsumerWidget {
                     ),
                   ],
                 ),
+                // Social icons, exactly as many as the admin configured (item 24).
+                // Renders nothing when none are set, so the screen looks as it always
+                // did until the first link is added in the admin panel.
+                const SizedBox(height: 20),
+                const AboutSocialLinks(),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// The row of social icons at the bottom of the About screen.
+///
+/// Owner's round-5 item 24: the admin manages the icons and links; the app shows
+/// exactly what is configured - five links means five icons. Nothing is hard-coded,
+/// so adding or removing a link in the panel changes this row with no app release.
+///
+/// The links come from the app's own server reading the EXISTING `app_settings`
+/// key/value table, so this needed no new table and no migration. Only http(s) URLs
+/// survive the parse, because tapping an icon opens an external application.
+class AboutSocialLinks extends HookConsumerWidget {
+  const AboutSocialLinks({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    final links = ref.watch(aboutSocialLinksProvider).asData?.value ?? const [];
+    if (links.isEmpty) return const SizedBox.shrink();
+
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final link in links)
+          Tooltip(
+            tooltip:
+                TooltipContainer(child: Text(_labelForPlatform(link.platform)))
+                    .call,
+            child: IconButton.ghost(
+              onPressed: () {
+                launchUrlString(
+                  link.url,
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+              icon: Icon(iconForPlatform(link.platform)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// A human label for the tooltip / accessibility name.
+  static String _labelForPlatform(String platform) {
+    final name = platform.trim();
+    if (name.isEmpty) return 'Social link';
+    return name[0].toUpperCase() + name.substring(1);
+  }
+}
+
+/// The icon for a configured platform slug.
+///
+/// Deliberately a small, explicit map with a safe fallback: an unknown platform (one
+/// the admin types tomorrow) still gets a tappable, labelled icon rather than nothing,
+/// and no icon here depends on a package-specific glyph that might not exist.
+IconData iconForPlatform(String platform) {
+  switch (platform.trim().toLowerCase()) {
+    case 'youtube':
+      return Icons.play_circle_fill;
+    case 'instagram':
+      return Icons.camera_alt;
+    case 'facebook':
+      return Icons.facebook;
+    case 'telegram':
+      return Icons.send;
+    case 'whatsapp':
+      return Icons.chat;
+    case 'x':
+    case 'twitter':
+      return Icons.alternate_email;
+    case 'email':
+    case 'mail':
+      return Icons.email;
+    case 'website':
+    case 'web':
+      return Icons.public;
+    case 'spotify':
+    case 'music':
+      return Icons.music_note;
+    default:
+      return Icons.link;
   }
 }

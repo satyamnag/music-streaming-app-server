@@ -1110,6 +1110,29 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <div id="channelTableWrap" style="background:#fff;border:1px solid #eee;border-radius:8px;overflow:auto;">
     <div style="padding:16px;color:#666;font-size:13px;">Loading channels…</div>
   </div>
+
+  <!--
+    Social icons for the app's "About Soulful Bhakti Songs" screen (round-5 item 24).
+    Exactly the links saved here appear, as icons, at the BOTTOM of that screen: five
+    links means five icons, none means no icons at all. Separate from the channel
+    tracking above, which measures traffic rather than being displayed.
+  -->
+  <div style="background:#fff;border:1px solid #eee;border-radius:8px;padding:16px;margin-top:16px;">
+    <h3 style="margin-bottom:6px;">Social icons on the About screen</h3>
+    <p style="font-size:12px;color:#666;margin-bottom:12px;">
+      Add one row per icon. <b>Platform</b> is a short slug the app turns into an icon —
+      <code>youtube</code>, <code>instagram</code>, <code>facebook</code>, <code>telegram</code>,
+      <code>whatsapp</code>, <code>x</code>, <code>email</code>, <code>website</code>,
+      <code>spotify</code>; anything else gets a generic link icon, so a new platform still works.
+      Only <b>http(s)</b> links are accepted, and only the first link for a platform is kept.
+      Clear all rows and Save to remove the icons from the app.
+    </p>
+    <div id="socialLinksList"></div>
+    <div class="btn-row" style="justify-content:flex-start;margin-top:12px;gap:8px;">
+      <button class="btn btn-secondary btn-sm" type="button" onclick="addSocialLinkRow()">+ Add row</button>
+      <button class="btn btn-primary btn-sm" type="button" id="socialLinksSaveBtn" onclick="saveSocialLinks()">Save icons</button>
+    </div>
+  </div>
 </div>
 
 <div id="usersPanel" class="view">
@@ -5492,6 +5515,8 @@ function copyChannelLink(index, which) {
 async function loadChannels() {
   const wrap = document.getElementById('channelTableWrap');
   if (!wrap) return;
+  // The social-icon editor lives in this panel too, so it loads with it.
+  loadSocialLinks();
   wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading channels…</div>';
   try {
     const res = await authedFetch('/api/admin/channels', { credentials: 'same-origin' });
@@ -5502,6 +5527,113 @@ async function loadChannels() {
   } catch (e) {
     wrap.innerHTML = '<div style="padding:16px;color:#b91c1c;font-size:13px;">Could not load channels: ' +
       esc(e.message) + '</div>';
+  }
+}
+
+// ----- Social icons on the app's About screen (round-5 item 24) -----
+//
+// An ordered list of {platform, url} saved as ONE app_settings value. The app shows
+// exactly these, as icons, at the bottom of About - five rows means five icons, none
+// means the row is not drawn at all.
+let socialLinkRows = [];
+
+async function loadSocialLinks() {
+  const list = document.getElementById('socialLinksList');
+  if (!list) return;
+  try {
+    const res = await authedFetch('/api/admin/social-links', { credentials: 'same-origin' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'request failed');
+    socialLinkRows = Array.isArray(data.links) ? data.links.slice() : [];
+    renderSocialLinks();
+  } catch (e) {
+    list.innerHTML = '<div style="color:#b91c1c;font-size:13px;">Could not load social icons: ' + esc(e.message) + '</div>';
+  }
+}
+
+function renderSocialLinks() {
+  const list = document.getElementById('socialLinksList');
+  if (!list) return;
+  if (!socialLinkRows.length) {
+    list.innerHTML = '<div style="color:#666;font-size:13px;padding:4px 0;">No icons yet — the app\'s About screen currently shows none.</div>';
+    return;
+  }
+  list.innerHTML = socialLinkRows.map((row, i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f3f4f6;">
+      <input id="socialPlatform-${i}" type="text" value="${esc(row.platform || '')}" placeholder="youtube" style="width:130px;padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;">
+      <input id="socialUrl-${i}" type="text" value="${esc(row.url || '')}" placeholder="https://..." style="flex:1;min-width:0;padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;">
+      <button class="btn btn-secondary btn-sm" type="button" title="Move up" ${i === 0 ? 'disabled' : ''} onclick="moveSocialLink(${i}, -1)">&#9650;</button>
+      <button class="btn btn-secondary btn-sm" type="button" title="Move down" ${i === socialLinkRows.length - 1 ? 'disabled' : ''} onclick="moveSocialLink(${i}, 1)">&#9660;</button>
+      <button class="btn btn-danger btn-sm" type="button" onclick="removeSocialLinkRow(${i})">Remove</button>
+    </div>`).join('');
+}
+
+function readSocialLinkInputs() {
+  // Read what is on screen first, so a row the admin just edited is not lost by a
+  // re-render (move/remove) before saving.
+  return socialLinkRows.map((row, i) => {
+    const platformEl = document.getElementById('socialPlatform-' + i);
+    const urlEl = document.getElementById('socialUrl-' + i);
+    return {
+      platform: (platformEl ? platformEl.value : row.platform || '').trim().toLowerCase(),
+      url: (urlEl ? urlEl.value : row.url || '').trim(),
+    };
+  });
+}
+
+function addSocialLinkRow() {
+  socialLinkRows = readSocialLinkInputs();
+  if (socialLinkRows.length >= 12) {
+    toast('At most 12 icons');
+    return;
+  }
+  socialLinkRows.push({ platform: '', url: '' });
+  renderSocialLinks();
+}
+
+function removeSocialLinkRow(index) {
+  socialLinkRows = readSocialLinkInputs();
+  if (index < 0 || index >= socialLinkRows.length) return;
+  socialLinkRows.splice(index, 1);
+  renderSocialLinks();
+}
+
+function moveSocialLink(index, direction) {
+  socialLinkRows = readSocialLinkInputs();
+  const next = index + direction;
+  if (next < 0 || next >= socialLinkRows.length) return;
+  const swap = socialLinkRows[index];
+  socialLinkRows[index] = socialLinkRows[next];
+  socialLinkRows[next] = swap;
+  renderSocialLinks();
+}
+
+async function saveSocialLinks() {
+  const btn = document.getElementById('socialLinksSaveBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const payload = readSocialLinkInputs().filter((row) => row.platform && row.url);
+    // Same rule as the server: only http(s), so a javascript:/file: target can never
+    // reach a tap target in the app.
+    for (const row of payload) {
+      if (!/^https?:\/\//i.test(row.url)) {
+        throw new Error('Only http:// or https:// links are allowed (' + row.platform + ')');
+      }
+    }
+    const res = await authedFetch('/api/admin/social-links', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ links: payload }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'request failed');
+    socialLinkRows = Array.isArray(data.links) ? data.links.slice() : [];
+    renderSocialLinks();
+    toast(socialLinkRows.length + ' icon(s) saved — they appear at the bottom of the app\'s About screen');
+  } catch (e) {
+    toast('Error: ' + e.message);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 

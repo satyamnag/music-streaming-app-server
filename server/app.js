@@ -3113,6 +3113,113 @@ app.put('/api/admin/wallpaper', requireAdmin, async (req, res, next) => {
 })
 
 // ------------------------------------------------------------------
+// Social icons shown at the bottom of the app's About screen (round-5 item 24)
+//
+// ONE JSON value under app_settings['about_social_links'], for the same reason the
+// wallpaper is a single row: no migration, and a future single-value setting needs
+// none either. The app reads it through its own server (public read, anon key).
+//
+// Shape: [{ platform, url }, ...] in DISPLAY order. `platform` is a slug ("youtube",
+// "instagram", ...) that the app maps to an icon with a safe fallback, so the admin
+// can add a platform tomorrow and still get a tappable icon.
+// ------------------------------------------------------------------
+const SOCIAL_LINKS_KEY = 'about_social_links'
+const SOCIAL_PLATFORM_MAX = 24
+const SOCIAL_URL_MAX = 300
+const SOCIAL_LINKS_MAX = 12
+
+// Accepts only http(s): the app opens these in an external application, so a
+// javascript:/file: target must never be storable.
+function cleanSocialUrl(value) {
+  const url = String(value ?? '').trim()
+  if (!url) return ''
+  if (url.length > SOCIAL_URL_MAX) return ''
+  if (!/^https?:\/\//i.test(url)) return ''
+  try {
+    // eslint-disable-next-line no-new
+    new URL(url)
+    return url
+  } catch (_) {
+    return ''
+  }
+}
+
+function readSocialLinks(body) {
+  const raw = Array.isArray(body?.links) ? body.links : null
+  if (raw === null) return { error: 'links array required' }
+  if (raw.length > SOCIAL_LINKS_MAX) {
+    return { error: `at most ${SOCIAL_LINKS_MAX} links` }
+  }
+  const links = []
+  const seen = new Set()
+  for (const item of raw) {
+    const platform = String(item?.platform ?? '').trim().toLowerCase()
+    const url = cleanSocialUrl(item?.url)
+    if (!platform || !url) continue
+    if (platform.length > SOCIAL_PLATFORM_MAX) continue
+    if (!/^[a-z0-9_-]+$/.test(platform)) continue
+    // One icon per platform: two YouTube links would render as two identical icons.
+    if (seen.has(platform)) continue
+    seen.add(platform)
+    links.push({ platform, url })
+  }
+  return { links }
+}
+
+// Admin: read the configured social links.
+app.get('/api/admin/social-links', requireAdmin, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', SOCIAL_LINKS_KEY)
+      .maybeSingle()
+    // A missing table (migration 028 not applied) degrades to "none configured".
+    if (error) return res.json({ links: [] })
+    let links = []
+    const value = data && data.value ? String(data.value) : ''
+    if (value) {
+      try {
+        const decoded = JSON.parse(value)
+        if (Array.isArray(decoded)) {
+          links = decoded
+            .map((item) => ({
+              platform: String(item?.platform ?? '').trim().toLowerCase(),
+              url: String(item?.url ?? '').trim(),
+            }))
+            .filter((item) => item.platform && item.url)
+        }
+      } catch (_) {
+        links = []
+      }
+    }
+    res.set('Cache-Control', 'no-store')
+    res.json({ links })
+  } catch (err) { next(err) }
+})
+
+// Admin: replace the whole list. An empty array clears every icon.
+app.put('/api/admin/social-links', requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = readSocialLinks(req.body || {})
+    if (parsed.error) return res.status(400).json({ error: parsed.error })
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert(
+        {
+          key: SOCIAL_LINKS_KEY,
+          value: JSON.stringify(parsed.links),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' },
+      )
+    if (error) return res.status(500).json({ error: error.message })
+    res.set('Cache-Control', 'no-store')
+    res.json({ links: parsed.links })
+  } catch (err) { next(err) }
+})
+
+// ------------------------------------------------------------------
 // Featured Playlists (the round chips under the home carousel)
 // ------------------------------------------------------------------
 // Reads every featured-playlist row, newest-safe: a missing table degrades to

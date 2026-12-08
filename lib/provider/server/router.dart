@@ -37,6 +37,9 @@ final serverRouterProvider = Provider((ref) {
   router.get("/supabase/admin-albums", supabaseRoutes.getAdminAlbums);
   router.get("/supabase/specials", supabaseRoutes.getSpecials);
   router.get("/supabase/home-wallpaper", supabaseRoutes.getHomeWallpaper);
+  // Social icons for the bottom of the About screen (item 24). Same app_settings
+  // key/value store as the wallpaper, so no migration was needed.
+  router.get("/supabase/social-links", supabaseRoutes.getSocialLinks);
   router.get(
       "/supabase/featured-playlists", supabaseRoutes.getFeaturedPlaylists);
   router.get("/supabase/stream/<id>", supabaseRoutes.getStreamUrl);

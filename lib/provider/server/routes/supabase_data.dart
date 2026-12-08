@@ -1883,6 +1883,61 @@ class ServerSupabaseDataRoutes {
     }
   }
 
+  /// GET /supabase/social-links
+  ///
+  /// The admin-managed social icons shown at the bottom of the About screen (owner's
+  /// round-5 item 24), as `{links: [{platform, url}, ...]}` in display order.
+  ///
+  /// Stored in the EXISTING `app_settings` key/value table under one JSON key, which
+  /// is why this needs no migration: `app_settings` is already publicly readable and
+  /// service-role writable (migration 028), exactly like the home wallpaper. A missing
+  /// row, a missing table, or malformed JSON all resolve to an EMPTY LIST, so the
+  /// About screen simply shows no icons rather than failing - and "no icons" is the
+  /// correct render when the admin has configured none.
+  Future<Response> getSocialLinks(Request request) async {
+    try {
+      final sb = await _supabase;
+      final links = <Map<String, String>>[];
+      try {
+        final raw = await CatalogCache.instance.object(
+          'about-social-links',
+          ttl: _catalogueTtl,
+          fetch: () async {
+            final row = await sb
+                .from('app_settings')
+                .select('value')
+                .eq('key', 'about_social_links')
+                .maybeSingle();
+            return row == null ? null : Map<String, dynamic>.from(row);
+          },
+        );
+        final value = raw?['value']?.toString().trim();
+        if (value != null && value.isNotEmpty) {
+          final decoded = jsonDecode(value);
+          if (decoded is List) {
+            for (final item in decoded) {
+              if (item is! Map) continue;
+              final platform = item['platform']?.toString().trim() ?? '';
+              final url = item['url']?.toString().trim() ?? '';
+              if (platform.isEmpty || url.isEmpty) continue;
+              links.add({'platform': platform, 'url': url});
+              if (links.length >= 12) break;
+            }
+          }
+        }
+      } catch (_) {
+        // Table absent, row absent or malformed JSON: no icons.
+      }
+
+      return Response.ok(
+        jsonEncode({'links': links}),
+        headers: {'content-type': 'application/json'},
+      );
+    } catch (e) {
+      return Response.internalServerError(body: '{"error":"${e.toString()}"}');
+    }
+  }
+
   /// GET /supabase/home-wallpaper
   ///
   /// Returns the admin-managed home-screen wallpaper as
