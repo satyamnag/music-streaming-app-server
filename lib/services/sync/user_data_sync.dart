@@ -165,6 +165,25 @@ class UserDataSync {
     }
   }
 
+  /// Uploads a batch of likes so the account catches up with likes made while the
+  /// listener had analytics OFF.
+  ///
+  /// Consent-gated like every other write here: this is called only after consent is
+  /// turned ON, and it does nothing at all if consent is off. One request for the
+  /// whole set, never a round trip per like, and it only ever ADDS likes - a
+  /// back-fill must not be able to delete anything on the account.
+  Future<void> setLikesBulk(List<String> trackIds) async {
+    if (!_consent || trackIds.isEmpty) return;
+    try {
+      final client = await api();
+      if (client == null) return;
+      if (!await client.setConsent(true)) return;
+      await client.setLikesBulk(trackIds);
+    } catch (error) {
+      debugPrint('[sync] likes not uploaded: $error');
+    }
+  }
+
   /// Uploads the device's playlist set (a full replace on the server).
   ///
   /// [playlists] is the document the local server's

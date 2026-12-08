@@ -168,6 +168,57 @@ export function registerUserDataRoutes(app, { supabase, requireClerkUser }) {
     } catch (err) { next(err) }
   })
 
+  // ----- likes: back-fill in one round trip -----
+  //
+  // Same consent gate as the single-like route above, deliberately: nothing here is
+  // ever written for a listener who has not enabled analytics.
+  //
+  // WHY IT EXISTS. An app-side like is written locally first and mirrored to the
+  // account only when consent is ON. So a listener who liked songs while consent was
+  // off had those likes on their device but not on their account, and enabling
+  // analytics later left them behind. Uploading them one POST at a time would be a
+  // round trip per like; this accepts the whole set and loops the same idempotent
+  // `user_set_like` RPC here, so one request catches a device up.
+  //
+  // Only the ADMIN-style "like" direction is supported: this route never unlikes,
+  // because a back-fill must not be able to delete anything on the account.
+  app.post('/api/me/likes/bulk', requireClerkUser, async (req, res, next) => {
+    try {
+      if (!(await requireConsent(supabase, req.clerkUserId, res))) return
+      const raw = Array.isArray(req.body?.trackIds) ? req.body.trackIds : []
+      const ids = []
+      const seen = new Set()
+      for (const value of raw.slice(0, 2000)) {
+        const id = String(value ?? '').trim()
+        if (!id || seen.has(id)) continue
+        seen.add(id)
+        ids.push(id)
+      }
+      if (!ids.length) {
+        res.set('Cache-Control', 'no-store')
+        return res.json({ stored: 0, failed: 0 })
+      }
+
+      let stored = 0
+      let failed = 0
+      for (const trackId of ids) {
+        const { error } = await supabase.rpc('user_set_like', {
+          p_user_id: req.clerkUserId,
+          p_track_id: trackId,
+          p_liked: true,
+        })
+        if (error) {
+          // A track that no longer exists must not abort the whole back-fill.
+          failed++
+          continue
+        }
+        stored++
+      }
+      res.set('Cache-Control', 'no-store')
+      res.json({ stored, failed })
+    } catch (err) { next(err) }
+  })
+
   // ----- recently played (READ) -----
   //
   // The write side already existed (`POST /api/me/plays` -> `user_record_play`,

@@ -120,6 +120,16 @@ class UserDataApi {
     return parseLikedTrackIds(res.body);
   }
 
+  /// Uploads many likes in ONE request, so enabling analytics can catch the account
+  /// up with everything liked while consent was off (nothing is ever unliked here).
+  Future<bool> setLikesBulk(List<String> trackIds) async {
+    if (trackIds.isEmpty) return true;
+    final res = await _send('POST', '/api/me/likes/bulk', {
+      'trackIds': trackIds,
+    });
+    return res.ok;
+  }
+
   /// Uploads the whole playlist set in one replace.
   Future<bool> replacePlaylists(List<Map<String, dynamic>> playlists) async {
     final res = await _send('PUT', '/api/me/playlists', {'playlists': playlists});

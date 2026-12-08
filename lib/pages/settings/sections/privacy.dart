@@ -7,6 +7,7 @@ import 'package:sangeet/extensions/context.dart';
 import 'package:sangeet/modules/settings/section_card_with_heading.dart';
 import 'package:sangeet/provider/auth/clerk_auth_provider.dart';
 import 'package:sangeet/provider/history/synced_stats.dart';
+import 'package:sangeet/provider/library/library_data_provider.dart';
 import 'package:sangeet/services/analytics/firebase_analytics_service.dart';
 import 'package:sangeet/services/analytics/posthog_service.dart';
 import 'package:sangeet/services/logger/logger.dart';
@@ -63,6 +64,28 @@ class SettingsPrivacySection extends HookConsumerWidget {
                 // starts the periodic flush; turning it off stops it and drops
                 // the queued plays, which is what the Privacy Policy promises.
                 UserDataSync.instance.applyConsent(granted);
+
+                // CATCH THE ACCOUNT UP WITH LOCALLY-MADE LIKES.
+                //
+                // A like is written on the device first and mirrored to the account
+                // only while consent is ON, so anything liked while analytics was
+                // off lived only on this device. Enabling consent is the moment the
+                // listener allows that data to leave the device, so the likes are
+                // uploaded now - in ONE request, and only in the "like" direction
+                // (a back-fill must never delete anything). With consent off this
+                // block does not run at all.
+                if (granted) {
+                  try {
+                    final liked = await ref.read(likedSongsProvider.future);
+                    await UserDataSync.instance.setLikesBulk(
+                      liked.map((track) => track.id).toList(growable: false),
+                    );
+                  } catch (e, stack) {
+                    // The toggle is the source of truth and must not fail because a
+                    // back-fill did; the next like will simply sync on its own.
+                    AppLogger.reportError(e, stack, 'settings: likes back-fill');
+                  }
+                }
 
                 // Tell the My Bhakti screen. Its account-totals card is resolved
                 // once per provider lifetime, so without this bump the card only
