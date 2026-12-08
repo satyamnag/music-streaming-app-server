@@ -175,12 +175,15 @@ class PlayerView extends HookConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  // Original / Karaoke switch (only shown when a karaoke file
-                  // exists for the track; otherwise it would be inert).
-                  if (karaokeAvailable) ...[
-                    const _OriginalKaraokeToggle(karaokeAvailable: true),
-                    const SizedBox(height: 16),
-                  ],
+                  // Original / Karaoke switch. ALWAYS rendered (owner's round-5
+                  // item 16): the Karaoke tab must appear next to "Original" on
+                  // every track, greyed out and not clickable when the database
+                  // has no karaoke file, instead of vanishing - a tab that comes
+                  // and goes reads as a lost feature. `_ToggleButton` already
+                  // dims its label and refuses taps when `enabled` is false, so
+                  // the only change needed here is to stop hiding the row.
+                  _OriginalKaraokeToggle(karaokeAvailable: karaokeAvailable),
+                  const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     alignment: Alignment.centerLeft,
