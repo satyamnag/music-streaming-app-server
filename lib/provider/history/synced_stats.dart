@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'package:sangeet/services/sync/user_data_api.dart';
 import 'package:sangeet/services/sync/user_data_sync.dart';
 
 /// The listener's listening totals as the SERVER knows them, for the My Bhakti
@@ -89,4 +90,25 @@ final syncedListeningStatsProvider =
   if (!UserDataSync.instance.hasConsent) return null;
   final json = await UserDataSync.instance.myStats();
   return SyncedListeningStats.fromJson(json);
+});
+
+/// The account's LISTENING DETAIL (per-day activity + per-track ranking) for the
+/// My Bhakti screen.
+///
+/// Owner's round-5 item 20: the screen must show the signed-in listener's own data as
+/// the ACCOUNT holds it, not only what this device happens to remember - otherwise a
+/// fresh install or a second phone shows an empty journey while the account has the
+/// plays.
+///
+/// Same gate and same failure shape as [syncedListeningStatsProvider]: null whenever
+/// the figures are unavailable (no API base, signed out, consent off, offline), so a
+/// card reading it simply does not draw instead of showing zeros that would look like
+/// "you have never listened". Re-runs when the consent switch changes, which is what
+/// makes the card appear or disappear without a restart.
+final accountListeningDetailProvider =
+    FutureProvider<AccountListeningDetail?>((ref) async {
+  ref.watch(analyticsConsentTickProvider);
+  if (!UserDataSync.instance.isConfigured) return null;
+  if (!UserDataSync.instance.hasConsent) return null;
+  return UserDataSync.instance.fetchStatsDetail();
 });

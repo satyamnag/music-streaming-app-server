@@ -4,6 +4,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sangeet/collections/routes.gr.dart';
 import 'package:sangeet/components/titlebar/titlebar.dart';
 import 'package:sangeet/extensions/context.dart';
+import 'package:sangeet/modules/stats/analytics/analytics_account_activity.dart';
 import 'package:sangeet/modules/stats/analytics/analytics_activity_chart.dart';
 import 'package:sangeet/modules/stats/analytics/analytics_header.dart';
 import 'package:sangeet/modules/stats/analytics/analytics_stats.dart';
@@ -81,6 +82,10 @@ class StatsPage extends HookConsumerWidget {
                 // The account's own totals (consented sync), drawn only when the
                 // server returns them - see AnalyticsSyncedTotals.
                 const SliverToBoxAdapter(child: AnalyticsSyncedTotals()),
+                // The account's own per-day activity and top tracks (owner's round-5
+                // item 20), also self-hiding: with consent off, signed out or
+                // offline the screen is exactly what it was before.
+                const SliverToBoxAdapter(child: AnalyticsAccountActivity()),
                 SliverToBoxAdapter(
                   child: AnalyticsStreakAndDeity(
                     activity: activity,
