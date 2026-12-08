@@ -88,11 +88,18 @@ class HomeSections {
   final List<HomeAlbum> albums;
   final List<HomeLanguageGroup> languages;
 
+  /// Global play count per track id (every user's plays, plus any admin trending
+  /// bonus). Exposed so the Top Trending shelf can SHOW the number it is ranked
+  /// by - owner's round-5 item 10 - instead of ranking by a value the listener
+  /// cannot see. Empty when the counts could not be fetched.
+  final Map<String, int> playCounts;
+
   const HomeSections({
     required this.newestArrivals,
     required this.topTrending,
     required this.albums,
     required this.languages,
+    this.playCounts = const {},
   });
 }
 
@@ -234,6 +241,7 @@ final homeSectionsProvider = FutureProvider<HomeSections>((ref) async {
     topTrending: topTrending,
     albums: mergedAlbums,
     languages: languages,
+    playCounts: playCounts,
   );
 });
 

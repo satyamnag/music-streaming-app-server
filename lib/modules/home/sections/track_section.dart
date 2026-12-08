@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:sangeet/collections/fake.dart';
+import 'package:sangeet/collections/formatters.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/track_card/home_card_row.dart';
 import 'package:sangeet/components/track_card/home_track_card.dart';
@@ -28,6 +29,13 @@ class HomeTrackSection extends HookConsumerWidget {
   final bool isLoading;
   final VoidCallback? onSeeAll;
 
+  /// Per-track play counts to show on the cards, or null for none.
+  ///
+  /// Only Top Trending passes this (owner's round-5 item 10: the count must be
+  /// visible in that list). Every other shelf leaves it null, so its cards stay
+  /// pixel-identical and no extra lookup happens.
+  final Map<String, int>? playCounts;
+
   /// Number of tracks revealed per page.
   ///
   /// 10 is the app-wide "first page" for a shelf of tracks: the home rows, the
@@ -42,6 +50,7 @@ class HomeTrackSection extends HookConsumerWidget {
     required this.tracks,
     this.isLoading = false,
     this.onSeeAll,
+    this.playCounts,
   });
 
   @override
@@ -154,6 +163,14 @@ class HomeTrackSection extends HookConsumerWidget {
                   imageUrl: imageUrl,
                   onTap: play,
                   onPlay: play,
+                  // Play count, only where the caller supplies one (Top Trending).
+                  // Rendered as a compact badge on the cover - see TrackCard's
+                  // badgeText - so no other shelf changes in any way.
+                  badgeText: switch (playCounts?[track.id]) {
+                    final int count when count > 0 =>
+                      '${compactNumberFormatter.format(count)} plays',
+                    _ => null,
+                  },
                 );
               },
             ),

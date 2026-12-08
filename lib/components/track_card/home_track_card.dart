@@ -26,6 +26,10 @@ class HomeTrackCard extends HookConsumerWidget {
   /// box, which is also the cover's width; a grid passes its own tile width.
   final double? width;
 
+  /// Optional label painted on the cover, e.g. "1.2K plays" on Top Trending.
+  /// Null (the default) keeps every other shelf pixel-identical to before.
+  final String? badgeText;
+
   const HomeTrackCard({
     super.key,
     required this.track,
@@ -33,6 +37,7 @@ class HomeTrackCard extends HookConsumerWidget {
     required this.onTap,
     this.onPlay,
     this.width,
+    this.badgeText,
   });
 
   @override
@@ -86,6 +91,7 @@ class HomeTrackCard extends HookConsumerWidget {
       locked: locked,
       cardBgColor: configured,
       cardTextColor: configuredText,
+      badgeText: badgeText,
       onTap: gated(onTap)!,
       onPlay: gated(onPlay),
       // No offline control on the cover. Downloading is offered on the

@@ -187,6 +187,15 @@ class TrackCard extends StatelessWidget {
   /// default foreground/muted colors.
   final String? cardTextColor;
 
+  /// Optional one-line label painted on the artwork (e.g. "1.2K plays").
+  ///
+  /// Null by default, so every existing surface renders exactly as before. Top
+  /// Trending passes a play count here: the owner asked for the count to be shown
+  /// "somewhere on the track, at a suitable position", and the cover already
+  /// carries the paid-crown badge, so a small pill in the opposite corner reads as
+  /// a ranking statistic without touching the card's text geometry.
+  final String? badgeText;
+
   /// Target diameter of the ALBUM/playlist card's play control at scale == 1.
   /// It is only a ceiling: [_playButtonDiameter] shrinks it to fit the text block
   /// it sits beside, which is what keeps the card exactly as tall as
@@ -220,6 +229,7 @@ class TrackCard extends StatelessWidget {
     this.width,
     this.cardBgColor,
     this.cardTextColor,
+    this.badgeText,
   }) : assert(
           titleLines == 1 || titleLines == 2,
           'the track card renders either one title line or the reserved '

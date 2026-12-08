@@ -339,6 +339,8 @@ class HomePage extends HookConsumerWidget {
                       HomeTrackSection(
                         title: context.l10n.top_trending,
                         tracks: sections.topTrending,
+                        // Show the number the ordering is built on (item 10).
+                        playCounts: sections.playCounts,
                         onSeeAll: () {
                           context.navigateTo(
                             HomeSeeAllRoute(
