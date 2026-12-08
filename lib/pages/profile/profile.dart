@@ -256,31 +256,29 @@ class _SectionLabel extends StatelessWidget {
 }
 
 /// A card row: leading tinted icon chip, title, optional subtitle, and a
-/// trailing chevron. [danger] switches the whole row to the destructive colour
-/// (the Delete-account row in the reference).
+/// trailing chevron. The destructive variant is gone: Delete account moved to
+/// Settings, so this row only has to render a normal action.
 class _ProfileRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
-  final Widget? trailing;
   final VoidCallback? onTap;
-  final bool danger;
 
   const _ProfileRow({
     required this.icon,
     required this.title,
     this.subtitle,
-    this.trailing,
     this.onTap,
-    this.danger = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scale = theme.scaling;
-    final accent =
-        danger ? theme.colorScheme.destructive : theme.colorScheme.primary;
+    // Only a normal row exists here now: the destructive one (Delete account)
+    // moved to Settings with the rest of the account actions, so the danger
+    // styling and the custom-trailing hook it needed went with it.
+    final accent = theme.colorScheme.primary;
 
     final row = Container(
       width: double.infinity,
@@ -289,15 +287,9 @@ class _ProfileRow extends StatelessWidget {
         vertical: 12 * scale,
       ),
       decoration: BoxDecoration(
-        color: danger
-            ? theme.colorScheme.destructive.withValues(alpha: 0.06)
-            : theme.colorScheme.card,
+        color: theme.colorScheme.card,
         borderRadius: theme.borderRadiusLg,
-        border: Border.all(
-          color: danger
-              ? theme.colorScheme.destructive.withValues(alpha: 0.25)
-              : theme.colorScheme.border,
-        ),
+        border: Border.all(color: theme.colorScheme.border),
       ),
       child: Row(
         children: [
@@ -320,9 +312,7 @@ class _ProfileRow extends StatelessWidget {
                   title,
                   style: theme.typography.base.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: danger
-                        ? theme.colorScheme.destructive
-                        : theme.colorScheme.foreground,
+                    color: theme.colorScheme.foreground,
                   ),
                 ),
                 if (subtitle != null) ...[
@@ -338,12 +328,11 @@ class _ProfileRow extends StatelessWidget {
             ),
           ),
           Gap(8 * scale),
-          trailing ??
-              Icon(
-                SangeetIcons.angleRight,
-                size: 18 * scale,
-                color: theme.colorScheme.mutedForeground,
-              ),
+          Icon(
+            SangeetIcons.angleRight,
+            size: 18 * scale,
+            color: theme.colorScheme.mutedForeground,
+          ),
         ],
       ),
     );
@@ -364,9 +353,6 @@ class _AccountActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final scale = theme.scaling;
-
     Future<void> signOut() async {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -400,53 +386,12 @@ class _AccountActions extends ConsumerWidget {
       ref.invalidate(clerkAuthProvider);
     }
 
-    Future<void> deleteAccount() async {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Delete account?'),
-          content: const Text(
-            'This will permanently delete your Soulful Bhakti account and '
-            'all data associated with it. This action cannot be undone.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            Button.destructive(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Delete'),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || !context.mounted) return;
-
-      final failure =
-          await ref.read(clerkAuthProvider.notifier).deleteAccount();
-      if (!context.mounted) return;
-      if (failure != null) {
-        _showError(context, failure);
-        return;
-      }
-      ref.invalidate(clerkAuthProvider);
-    }
-
     return Column(
       children: [
         _ProfileRow(
           icon: SangeetIcons.logout,
           title: context.l10n.sign_out,
           onTap: signOut,
-        ),
-        Gap(10 * scale),
-        _ProfileRow(
-          icon: SangeetIcons.trash,
-          title: 'Delete account',
-          subtitle: 'Permanently remove your account and data',
-          danger: true,
-          onTap: deleteAccount,
         ),
       ],
     );

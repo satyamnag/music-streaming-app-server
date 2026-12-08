@@ -173,11 +173,24 @@ void main() {
       expect(find.text('ACCOUNT'), findsOneWidget);
       expect(find.text('ACCOUNT ACTIONS'), findsOneWidget);
       expect(find.text('Sign out'), findsOneWidget);
-      expect(find.text('Delete account'), findsOneWidget);
+      // Delete account MOVED to Settings (owner's round-5 request, item 22): the
+      // Profile screen is identity + plan + sign out now. Guarded in both
+      // directions so it can neither come back here nor vanish from Settings.
+      expect(find.text('Delete account'), findsNothing);
       expect(
         find.text('Permanently remove your account and data'),
-        findsOneWidget,
+        findsNothing,
       );
+      final settings = File('lib/pages/settings/settings.dart')
+          .readAsStringSync();
+      expect(settings.contains('SettingsAccountSection()'), isTrue,
+          reason: 'Settings must render the account section');
+      final accountSection =
+          File('lib/pages/settings/sections/account.dart').readAsStringSync();
+      expect(accountSection.contains('Delete account'), isTrue,
+          reason: 'the delete row lives in the Settings account section');
+      expect(accountSection.contains('confirmAndDeleteAccount'), isTrue,
+          reason: 'and it must use the one shared confirmation path');
 
       // The plan card still reports the free plan with the upgrade entry point.
       expect(find.text('Free plan'), findsOneWidget);

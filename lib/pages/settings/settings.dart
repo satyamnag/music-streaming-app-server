@@ -6,6 +6,7 @@ import 'package:shadcn_flutter/shadcn_flutter_extension.dart';
 import 'package:sangeet/components/titlebar/titlebar.dart';
 import 'package:sangeet/extensions/context.dart';
 import 'package:sangeet/pages/settings/sections/about.dart';
+import 'package:sangeet/pages/settings/sections/account.dart';
 import 'package:sangeet/pages/settings/sections/appearance.dart';
 import 'package:sangeet/pages/settings/sections/content_language.dart';
 import 'package:sangeet/pages/settings/sections/desktop.dart';
@@ -110,6 +111,12 @@ class SettingsPage extends HookConsumerWidget {
                       const SettingsPlaybackSection(),
                       const Gap(12),
                       const SettingsPrivacySection(),
+                      const Gap(12),
+                      // Account actions (Delete account) live here rather than on
+                      // the Profile screen - round 5, item 22. Next to the privacy
+                      // controls because both concern the listener's data, and the
+                      // section renders only for a signed-in listener.
+                      const SettingsAccountSection(),
                       if (kIsDesktop) ...[
                         const Gap(12),
                         const SettingsDesktopSection(),
