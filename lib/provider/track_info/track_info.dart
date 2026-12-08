@@ -51,15 +51,38 @@ class TrackInfo {
     this.createdAt,
   });
 
-  /// The date label the dialog should show, or null for none.
-  String? get releasedLabel {
+  /// The RELEASE DATE the dialog should show, or null for none.
+  ///
+  /// Owner's round-5 item 14: the dialog must show what Supabase holds, not a
+  /// value the app derives and re-stamps. Two database sources, in order:
+  ///   1. `released_on` — free text the admin types on the track form.
+  ///   2. `created_at` — the moment the row was created, i.e. when the track was
+  ///      released from the web admin. Both are DB values; neither is invented.
+  String? get releasedDateLabel {
     final explicit = releasedOn;
     if (explicit != null && explicit.isNotEmpty) return explicit;
     final created = createdAt;
     if (created == null || created.isEmpty) return null;
-    // `created_at` arrives as an ISO timestamp; the dialog always showed the
-    // date part, so keep exactly that.
+    // `created_at` arrives as an ISO timestamp; its date part is the release
+    // date when the admin did not type one.
     return created.length >= 10 ? created.substring(0, 10) : created;
+  }
+
+  /// The RELEASE TIME, taken from the row's `created_at` timestamp.
+  ///
+  /// `released_on` is free text and carries no time, so the timestamp is the
+  /// only field that can answer "at what time was this released". Rendered in the
+  /// listener's local time as HH:mm, because an ISO instant in UTC is not
+  /// something a listener reads on a details row.
+  String? get releasedTimeLabel {
+    final created = createdAt;
+    if (created == null || created.isEmpty) return null;
+    final parsed = DateTime.tryParse(created);
+    if (parsed == null) return null;
+    final local = parsed.toLocal();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
   }
 
   static String? _text(Object? value) {

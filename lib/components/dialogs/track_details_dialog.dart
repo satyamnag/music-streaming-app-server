@@ -5,28 +5,35 @@ import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/links/hyper_link.dart';
 import 'package:sangeet/extensions/constrains.dart';
 import 'package:sangeet/extensions/context.dart';
-import 'package:sangeet/extensions/duration.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/provider/home_tracks/home_tracks.dart';
-import 'package:sangeet/provider/server/sourced_track_provider.dart';
 import 'package:sangeet/provider/track_info/track_info.dart';
 
 const soulfulBhaktiUrl = "https://www.youtube.com/@SoulfulBhaktiTelugu";
 
 /// The (i) dialog: what is known about the track that is playing.
 ///
-/// ## Where the rows come from
-///   * **Title / Duration** — the track itself. Duration is shown in the human
-///     form the player already uses (`m:ss`), plus the raw catalogue seconds the
-///     admin edits, because the requirement lists "Duration (s)" as one of the
-///     fields they own.
-///   * **Released / YouTube / Channel / Writer / Composer** — the per-track
-///     fields the admin fills in (`server/migrations/059_track_info.sql`),
-///     fetched for this one track by [trackInfoProvider].
-///   * **Plays** — the global play count, read from the SAME provider the home
+/// ## Where the rows come from (owner's round-5 item 14)
+/// Every value below is a DATABASE value. The dialog does not invent, derive or
+/// re-stamp anything:
+///   * **Title** — the catalogue title when the admin set one, else the track's
+///     own name.
+///   * **Duration (m) / Duration (s)** — the same stored duration in the two forms
+///     the admin form and the requirement name; minutes and total seconds.
+///   * **Released date / Released time** — `released_on` when the admin typed one,
+///     otherwise the row's `created_at` date, and the `created_at` timestamp for
+///     the time. Nothing is "updated" by the app: if the database has no value the
+///     row is absent, exactly like every other field.
+///   * **YouTube / Channel / Writer / Composer** — the per-track fields the admin
+///     fills in (`server/migrations/059_track_info.sql`), fetched for this one
+///     track by [trackInfoProvider].
+///   * **Play Count** — the global play count, read from the SAME provider the home
 ///     screen's Top Trending ordering uses ([globalPlayCountsProvider]), so the
-///     number on this dialog and the ranking on Home can never disagree.
-///   * **Stream URL** — the resolved source, when there is one.
+///     number here and the ranking on Home can never disagree.
+///
+/// **Stream URL is deliberately NOT shown** — the owner asked for it to be removed
+/// entirely; an internal source URL is not something a listener needs, and it
+/// exposes infrastructure for no benefit.
 ///
 /// ## The rule for empty fields
 /// A field with no value produces NO ROW. That is what keeps a track the admin
@@ -43,47 +50,42 @@ class TrackDetailsDialog extends HookConsumerWidget {
   Widget build(BuildContext context, ref) {
     final theme = Theme.of(context);
     final mediaQuery = MediaQuery.of(context);
-    final sourcedTrack = ref.read(sourcedTrackProvider(track));
     final info = ref.watch(trackInfoProvider(track.id)).asData?.value;
     final playCounts = ref.watch(globalPlayCountsProvider).asData?.value;
 
-    final sourceInfo = sourcedTrack.asData?.value.info;
     final plays = playCounts?[track.id];
+
+    // One duration, two presentations. The catalogue stores seconds; the admin
+    // form edits seconds. Minutes are arithmetic on that stored value, not a
+    // second source of truth.
+    final totalSeconds =
+        info?.durationSeconds ?? (track.durationMs > 0 ? track.durationMs ~/ 1000 : 0);
+    final wholeMinutes = totalSeconds ~/ 60;
 
     final rows = <(String, Widget)>[
       (
         context.l10n.title,
-        Text(track.name, style: theme.typography.normal),
+        Text(info?.title ?? track.name, style: theme.typography.normal),
       ),
-      (
-        // NOT `context.l10n.duration`: every locale's string for that key is
-        // "Duration (s)" (it is the ADMIN field label), so the human-readable
-        // row and the raw-seconds row below both read "Duration (s)" on a device
-        // - two identical labels, one showing "04:23" and one showing "263".
-        // This row is the human duration, so it says exactly that.
-        'Duration',
-        Text(
-          sourceInfo != null
-              ? sourceInfo.duration.toHumanReadableString()
-              : Duration(milliseconds: track.durationMs)
-                  .toHumanReadableString(),
-          style: theme.typography.normal,
+      if (totalSeconds > 0)
+        (
+          'Duration (m)',
+          Text('$wholeMinutes', style: theme.typography.normal),
         ),
-      ),
-      // The raw catalogue seconds, exactly as the admin edits them. Shown only
-      // when the catalogue actually has a value.
-      if ((info?.durationSeconds ?? 0) > 0)
+      if (totalSeconds > 0)
         (
           'Duration (s)',
-          Text('${info!.durationSeconds}', style: theme.typography.normal),
+          Text('$totalSeconds', style: theme.typography.normal),
         ),
-      if ((info?.releasedLabel ?? track.album.releaseDate) != null)
+      if (info?.releasedDateLabel != null)
         (
-          context.l10n.released,
-          Text(
-            info?.releasedLabel ?? track.album.releaseDate!,
-            style: theme.typography.normal,
-          ),
+          'Released date',
+          Text(info!.releasedDateLabel!, style: theme.typography.normal),
+        ),
+      if (info?.releasedTimeLabel != null)
+        (
+          'Released time',
+          Text(info!.releasedTimeLabel!, style: theme.typography.normal),
         ),
       if ((info?.channelName ?? '').isNotEmpty)
         (
@@ -106,20 +108,10 @@ class TrackDetailsDialog extends HookConsumerWidget {
         ),
       if ((plays ?? 0) > 0)
         (
-          'Plays',
+          'Play Count',
           Text(
             '${compactNumberFormatter.format(plays!)} plays',
             style: theme.typography.normal,
-          ),
-        ),
-      if (sourcedTrack.asData?.value.url != null)
-        (
-          context.l10n.streamUrl,
-          Hyperlink(
-            sourcedTrack.asData!.value.url!,
-            sourcedTrack.asData!.value.url!,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
           ),
         ),
     ];
