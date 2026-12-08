@@ -101,18 +101,30 @@ class SplashScreen extends HookWidget {
               // one place the brand is the entire screen. `suffix: 'Songs'` makes
               // it the PRODUCT's name, which is what the owner asked the startup
               // screen to show ("Soulful Bhakti Songs", not "Soulful Bhakti").
-              const BrandWordmark(
-                fontSize: 30,
-                color: onBackdrop,
-                suffix: 'Songs',
+              //
+              // Padded horizontally: with the suffix the lockup is wide enough to
+              // reach both screen edges exactly, which reads as clipped lettering
+              // and runs the gold rule off the sides. The padding bounds it, and
+              // the wordmark's own FittedBox(scaleDown) then shrinks it only if a
+              // narrow device still cannot hold it.
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: BrandWordmark(
+                  fontSize: 30,
+                  color: onBackdrop,
+                  suffix: 'Songs',
+                ),
               ),
               const Gap(6),
-              const Text(
-                'Devotional Music',
-                style: TextStyle(
-                  fontSize: 12,
-                  letterSpacing: 2,
-                  color: mutedOnBackdrop,
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  'Devotional Music',
+                  style: TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 2,
+                    color: mutedOnBackdrop,
+                  ),
                 ),
               ),
             ],

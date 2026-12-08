@@ -63,7 +63,31 @@ was the ability to put something back to unseen and to remove it — that is wha
 this adds. The header's unseen badge follows every operation because it is
 derived from the same flags.
 
-**Delivery verification is the one thing still open** — see "Owner actions".
+**Delivery verification — what is proven, and what is not.**
+
+Proven on the device (`2302EPCC4I`, Android 13):
+
+* `android.permission.POST_NOTIFICATIONS: granted=true` for `com.soulfulbhakti.app`;
+* OneSignal **initialises**: a fresh launch logs
+  `FirebaseApp: Device unlocked: initializing all Firebase APIs for app
+  ONESIGNAL_SDK_FCM_APP_NAME` and
+  `NotificationRestoreWorkManager$NotificationRestoreWorker` → **Worker result SUCCESS**;
+* the Notifications screen renders correctly (empty state, then the list), and the
+  event → entry mapping is unit-tested (10 tests, `test/notification_mapping_test.dart`).
+
+Not proven: an actual push landing, because **nothing can be sent from this
+machine**. Both stored credentials are rejected by the send API:
+
+| Attempt | Result |
+|---|---|
+| `POST https://api.onesignal.com/notifications` with `Authorization: Key <onesignal/api-key>` | **401** |
+| `POST https://onesignal.com/api/v1/notifications` with `Authorization: Basic <onesignal/rest-api-key>` | **401** |
+
+Both probes targeted a deliberately non-existent external id, so even a
+successful call could not have notified anyone. The remaining step needs the
+OneSignal **dashboard** (Send → New Push → test to one device) or a REST/App API
+key that the API accepts — see "Owner actions".
+
 
 ---
 
@@ -154,6 +178,26 @@ orders by `album_songs.position`, and the app's own `getAlbums`
 
 ---
 
+## Device verification (build from run 48049720708, installed over the air)
+
+Captured on the test phone (2302EPCC4I, Android 13) after installing the build:
+
+| Item | Evidence |
+|---|---|
+| 1. splash | Cold start now runs **black native splash (medallion) → black branded splash reading "Soulful Bhakti Songs" + "Devotional Music" with the gold spinner → home**. Five byte-identical **white** frames (1.7 s–6.0 s) were what the previous build showed; there is no white frame now. The wordmark is padded 24dp so it no longer runs edge to edge (fixed after the first capture). |
+| 2. header | Home shows **no white "Soulful Bhakti" wordmark at the top centre**, and the top-left lockup is visibly larger and reads "Soulful Bhakti / Songs"; search, bell and the "All" language chip are unchanged. |
+| 3. inbox | The Notifications screen opens from the bell and renders its empty state correctly. `POST_NOTIFICATIONS: granted=true`. OneSignal initialises (FCM `ONESIGNAL_SDK_FCM_APP_NAME` + `NotificationRestoreWorker` SUCCESS). |
+| 5. Play Now | Tapping Play Now opened the featured playlist screen **and** started its first track ("Daiva Darshanam") within ~1.6 s of the tap (measured tap → screenshot, with playback in `CONNECTING`). |
+
+**UI defect found while testing item 5 (not fixed, reported):** the carousel's
+page dots sit *on top of* the Play Now button's lower half (dots span
+`y 495–554`, the button `y 472–532`), so a tap in the shared band pages the
+carousel instead of playing. Tapping the button's upper half works. Fixing it
+means moving the dots or the button, which is a visual change that needs the
+owner's eye — it is not a regression from this round.
+
+---
+
 ## Verification summary
 
 | Check | Result |
@@ -179,10 +223,14 @@ since the home PAGE now reads auth for the language prompt.
    Without it, saving the language is a no-op (the server answers 503 + the
    migration name; the app ignores it).
 2. **Rebuild the APK** (`android-release.yml`) to see items 1–5 on a device.
-3. **Verify OneSignal delivery** (item 3). The inbox side is wired and unit-tested;
-   what has not been proven is a real push landing. The admin has an "Add Text
-   Content" panel for this, but the app records a push on arrival (foreground) or
-   on tap (background), so the quickest proof is: send a push from the OneSignal
-   dashboard to one device, then open the app's Notifications screen and confirm
-   it appears unseen. A one-off API send to the whole audience was deliberately
-   not done, because it would notify every real user.
+3. **Verify OneSignal delivery** (item 3). The inbox side is wired, unit-tested,
+   and the SDK is confirmed initialising on the device; what has not been proven
+   is a real push landing, because the two stored OneSignal credentials are both
+   rejected by the send API (401 — see the table above). Two ways to finish it:
+   * send one push from the OneSignal **dashboard** to a single device, then open
+     the app's Notifications screen and confirm it appears unseen; or
+   * supply a REST/App API key that `api.onesignal.com` accepts, plus the target
+     (the device's push subscription id, or the Clerk user id — the app calls
+     `OneSignal.login(<clerk user id>)` on sign-in), and it can be sent from here
+     and verified through logcat and the inbox.
+
