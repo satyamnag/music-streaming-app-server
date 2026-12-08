@@ -516,7 +516,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 .ss-wavehead h3 svg { width: 17px; height: 17px; color: #7a1f1f; }
 .ss-wavehead .ss-meta { font-size: 11.5px; color: #77706a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Live "what is being sung right now". A DOM node rather than canvas text, so
-   the reading is available to assistive tech â€” but deliberately NOT a live
+   the reading is available to assistive tech — but deliberately NOT a live
    region: a fast melody changes note several times a second, and a polite live
    region would queue announcements over everything else the admin is doing. */
 .ss-notechip {
@@ -581,7 +581,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 /* ---------- timeline table ---------- */
 .ss-tablecard {
   /* The working surface: it may grow as far as the column allows, but never
-     collapses below 210 px â€” that was the bug this rule exists to prevent. */
+     collapses below 210 px — that was the bug this rule exists to prevent. */
   flex: 2 1 280px; min-height: 210px;
   display: flex; flex-direction: column; overflow: hidden;
 }
@@ -880,8 +880,8 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <th class="sortable" onclick="sortTracks('album')">Album<span id="arrow-album" class="sort-arrow"></span></th>
   <th class="sortable" onclick="sortTracks('language')">Language<span id="arrow-language" class="sort-arrow"></span></th>
   <th class="sortable" onclick="sortTracks('status')">Subscription<span id="arrow-status" class="sort-arrow"></span></th>
-  <th title="P = Plain lyrics, S = Sync lyrics Â· TE = Telugu, EN-T = English (Translation), EN-TR = English (Transliteration)">Lyrics</th>
-  <th title="Audio file status â€” O = Original Audio File, K = Karaoke Audio File, R = Ringtone File. Green = updated, red = not updated. Click the refresh icon to re-verify against the CDN (R2).">Audio Files (O/K/R)</th>
+  <th title="P = Plain lyrics, S = Sync lyrics · TE = Telugu, EN-T = English (Translation), EN-TR = English (Transliteration)">Lyrics</th>
+  <th title="Audio file status — O = Original Audio File, K = Karaoke Audio File, R = Ringtone File. Green = updated, red = not updated. Click the refresh icon to re-verify against the CDN (R2).">Audio Files (O/K/R)</th>
   <th>Actions</th>
 </tr><tr class="filter-row">
   <th></th>
@@ -936,13 +936,13 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     <div id="featuredAlbumsList"></div>
   </div>
   <div style="background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;">
-    <h3 style="margin-bottom:8px;">All albums â€” pin to feature</h3>
+    <h3 style="margin-bottom:8px;">All albums — pin to feature</h3>
     <div id="arrangeAlbumResults"></div>
   </div>
 </div>
 
 <div id="arrangeTrendingPanel" class="view">
-  <h2 style="margin-bottom:4px;">Top Trending â€” play-count bonus</h2>
+  <h2 style="margin-bottom:4px;">Top Trending — play-count bonus</h2>
   <p style="font-size:13px;color:#666;margin-bottom:14px;">
     Top Trending is ranked by <b>global play count</b>: the app counts every
     listener's plays and puts the highest first, then the next, down the whole
@@ -953,7 +953,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     the song's real plays for ranking <i>and</i> is included in the number the app
     shows on the card, so the order and the number always agree. A song with 40 real
     plays and a bonus of 500 ranks as if it had 540. Clear the box and save to
-    remove a bonus. Negative values are refused â€” a bonus that demotes a song is a
+    remove a bonus. Negative values are refused — a bonus that demotes a song is a
     different feature.
   </p>
   <div style="background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;margin-bottom:16px;">
@@ -961,7 +961,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     <div id="trendingTracksList"></div>
   </div>
   <div style="background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;">
-    <h3 style="margin-bottom:8px;">Add or change a bonus â€” all songs</h3>
+    <h3 style="margin-bottom:8px;">Add or change a bonus — all songs</h3>
     <div class="search-row">
       <input id="trendingSearch" type="text" placeholder="Search by title, artist, album or tag..." oninput="renderTrendingSearchResults()">
     </div>
@@ -970,7 +970,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 </div>
 
 <div id="languageSongsPanel" class="view">
-  <h2 style="margin-bottom:4px;">Language Songs â€” track order</h2>
+  <h2 style="margin-bottom:4px;">Language Songs — track order</h2>
   <p style="font-size:13px;color:#666;margin-bottom:14px;">
     The home screen shows one shelf per language ("Telugu Songs", "Sanskrit Songs",
     ...), built from each track's <b>Language</b> field. By default a shelf lists its
@@ -978,7 +978,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     the tracks you order come first, and any track you leave out keeps the play-count
     order after them, so a partly ordered shelf still shows every song.
     <br><br>
-    This is independent of Top Trending, Albums and Featured Playlists â€” re-ordering a
+    This is independent of Top Trending, Albums and Featured Playlists — re-ordering a
     language does not move a song anywhere else.
   </p>
   <div style="background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;">
@@ -1097,7 +1097,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <p style="font-size:13px;color:#666;margin-bottom:12px;">
     One brand-owned invite link per traffic source &mdash; Facebook, Instagram, YouTube,
     WhatsApp, Pinterest, LinkedIn, TikTok, Email Marketing, RC and Threads. They are <b>not</b> affiliate links:
-    nobody earns â‚¹51 from them. What they give is the meaningful number instead â€”
+    nobody earns ₹51 from them. What they give is the meaningful number instead —
     <b>clicks, sign-ups and paying accounts per channel</b>. Post the short link; it counts the click
     and forwards to the Play Store with the channel tag attached.
   </p>
@@ -1108,7 +1108,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   </div>
 
   <div id="channelTableWrap" style="background:#fff;border:1px solid #eee;border-radius:8px;overflow:auto;">
-    <div style="padding:16px;color:#666;font-size:13px;">Loading channelsâ€¦</div>
+    <div style="padding:16px;color:#666;font-size:13px;">Loading channels…</div>
   </div>
 
   <!--
@@ -1120,7 +1120,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <div style="background:#fff;border:1px solid #eee;border-radius:8px;padding:16px;margin-top:16px;">
     <h3 style="margin-bottom:6px;">Social icons on the About screen</h3>
     <p style="font-size:12px;color:#666;margin-bottom:12px;">
-      Add one row per icon. <b>Platform</b> is a short slug the app turns into an icon â€”
+      Add one row per icon. <b>Platform</b> is a short slug the app turns into an icon —
       <code>youtube</code>, <code>instagram</code>, <code>facebook</code>, <code>telegram</code>,
       <code>whatsapp</code>, <code>x</code>, <code>email</code>, <code>website</code>,
       <code>spotify</code>; anything else gets a generic link icon, so a new platform still works.
@@ -1139,8 +1139,8 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <h2 style="margin-bottom:12px;">Signed-up users</h2>
   <p style="font-size:13px;color:#666;margin-bottom:12px;">
     Everyone who created an account (from Clerk), with their email and Clerk id, whether they are
-    <b>paid</b> right now, on which store, who referred them, and the â‚¹51 state. This is the only
-    complete list of sign-ups â€” subscribers alone would hide every free account.
+    <b>paid</b> right now, on which store, who referred them, and the ₹51 state. This is the only
+    complete list of sign-ups — subscribers alone would hide every free account.
   </p>
 
   <div class="toolbar" style="flex-wrap:wrap;">
@@ -1157,7 +1157,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   </div>
 
   <div id="userTableWrap" style="background:#fff;border:1px solid #eee;border-radius:8px;overflow:auto;">
-    <div style="padding:16px;color:#666;font-size:13px;">Loading usersâ€¦</div>
+    <div style="padding:16px;color:#666;font-size:13px;">Loading users…</div>
   </div>
 </div>
 
@@ -1166,7 +1166,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <p style="font-size:13px;color:#666;margin-bottom:12px;">
     Every subscription the two rails know about. <b>Google Play</b> rows come from the Android app
     (play_subscriptions), <b>Razorpay</b> rows from the web checkout. A customer who bought on both
-    rails appears once per rail â€” which is the truth, and how the two lists reconcile with each store.
+    rails appears once per rail — which is the truth, and how the two lists reconcile with each store.
   </p>
 
   <div class="toolbar" style="flex-wrap:wrap;">
@@ -1187,7 +1187,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   </div>
 
   <div id="subTableWrap" style="background:#fff;border:1px solid #eee;border-radius:8px;overflow:auto;">
-    <div style="padding:16px;color:#666;font-size:13px;">Loading subscriptionsâ€¦</div>
+    <div style="padding:16px;color:#666;font-size:13px;">Loading subscriptions…</div>
   </div>
 </div>
 
@@ -1203,8 +1203,8 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     <input id="refSearch" placeholder="Search email, code or user id" style="min-width:280px;padding:6px 8px;" oninput="scheduleReferralSearch()">
     <select id="refStatus" onchange="loadReferrals()">
       <option value="">All commissions</option>
-      <option value="pending">Has pending â‚¹</option>
-      <option value="credited">Has credited â‚¹</option>
+      <option value="pending">Has pending ₹</option>
+      <option value="credited">Has credited ₹</option>
     </select>
     <select id="refRail" onchange="loadReferrals()">
       <option value="">Both rails</option>
@@ -1217,7 +1217,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   </div>
 
   <div id="refTableWrap" style="background:#fff;border:1px solid #eee;border-radius:8px;overflow:auto;">
-    <div style="padding:16px;color:#666;font-size:13px;">Loading affiliatesâ€¦</div>
+    <div style="padding:16px;color:#666;font-size:13px;">Loading affiliates…</div>
   </div>
 
   <div id="refDetailWrap" style="margin-top:16px;"></div>
@@ -1233,7 +1233,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
       <div><label>Name *</label><input id="afName" placeholder="e.g. My YouTube Channel"></div>
       <div><label>Contact email</label><input id="afEmail" placeholder="channel@example.com"></div>
-      <div><label>Commission per yearly sale (â‚¹)</label><input id="afAmount" type="number" min="0" placeholder="e.g. 100"></div>
+      <div><label>Commission per yearly sale (₹)</label><input id="afAmount" type="number" min="0" placeholder="e.g. 100"></div>
       <div><label>Referrer code (optional)</label><input id="afRef" placeholder="e.g. YT-CHANNEL1" title="3-32 letters, numbers or hyphens. Blank = auto-generated."></div>
       <button class="btn btn-success" onclick="createAffiliate()">Create Affiliate</button>
     </div>
@@ -1249,11 +1249,11 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     </div>
   </div>
   <table><thead><tr>
-    <th>Affiliate</th><th>Referrer Code</th><th>Coupon Code</th><th>Commission/Yearly Sale (â‚¹)</th><th>Redemptions</th><th>Status</th><th>Actions</th>
+    <th>Affiliate</th><th>Referrer Code</th><th>Coupon Code</th><th>Commission/Yearly Sale (₹)</th><th>Redemptions</th><th>Status</th><th>Actions</th>
   </tr></thead><tbody id="affTbody"></tbody></table>
   <h3 style="margin:20px 0 8px;">Commission Ledger (credited from webhooks)</h3>
   <table><thead><tr>
-    <th>Date</th><th>Affiliate</th><th>Customer</th><th>Plan</th><th>Amount (â‚¹)</th><th>Status</th>
+    <th>Date</th><th>Affiliate</th><th>Customer</th><th>Plan</th><th>Amount (₹)</th><th>Status</th>
   </tr></thead><tbody id="commTbody"></tbody></table>
 </div>
 
@@ -1288,7 +1288,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
       <label>Filter by status</label>
       <select id="partnerStatusFilter" onchange="loadPartners()">
         <option value="">All applications</option>
-        <option value="submitted">Submitted â€” needs review</option>
+        <option value="submitted">Submitted — needs review</option>
         <option value="under_review">Under review</option>
         <option value="needs_info">More information requested</option>
         <option value="approved">Approved</option>
@@ -1340,7 +1340,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
  <label>Title *</label><input id="fTitle" placeholder="Track title">
  <label>Albums</label>
  <div class="album-picker">
-   <button type="button" class="btn btn-secondary btn-sm" id="albumsToggleBtn" onclick="toggleAlbumsPicker()">Select Albums â–¾</button>
+   <button type="button" class="btn btn-secondary btn-sm" id="albumsToggleBtn" onclick="toggleAlbumsPicker()">Select Albums ▾</button>
    <div id="albumCheckboxes" class="album-checkboxes" style="display:none;max-height:160px;overflow-y:auto;border:1px solid #ddd;border-radius:4px;padding:6px;font-size:13px;margin-top:6px;"></div>
  </div>
  <label>Duration (seconds) *</label><input id="fDuration" type="number" placeholder="e.g. 240">
@@ -1383,7 +1383,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 </select>
 <label>Tags (comma separated)</label>
 <input id="fTags" placeholder="e.g. bhajan, devotional, morning">
-<label>Thumbnail (1024Ã—1024 pixels recommended)</label>
+<label>Thumbnail (1024×1024 pixels recommended)</label>
 <div class="upload-row">
   <input id="fThumbnail" type="hidden" placeholder="URL or upload an image">
   <button class="btn btn-secondary btn-sm" onclick="document.getElementById('thumbInput').click()">Upload</button>
@@ -1391,7 +1391,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 <input type="file" id="thumbInput" accept=".webp,image/webp" style="display:none" onchange="handleThumbUpload(this)">
 <div id="thumbPreviewContainer"></div>
 <div id="thumbStatus" style="font-size:12px;color:#666;margin-top:4px;"></div>
-<div style="font-size:11px;color:#999;margin-top:2px;">Thumbnail must be WebP, exactly 1024Ã—1024.</div>
+<div style="font-size:11px;color:#999;margin-top:2px;">Thumbnail must be WebP, exactly 1024×1024.</div>
 <label>Card colors (Android + web app)</label>
 <div class="cover-palette-bar">
   <button type="button" class="btn btn-secondary btn-sm" id="trackPaletteBtn" onclick="loadTrackPalette()">
@@ -1433,7 +1433,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 <div class="color-presets" id="trackColorPresets"></div>
 <div class="color-live-preview">
   <div class="color-preview-card" id="trackColorPreview">
-    <div class="color-preview-art" id="trackPreviewArt">â™ª</div>
+    <div class="color-preview-art" id="trackPreviewArt">♪</div>
     <div class="color-preview-meta">
       <div class="color-preview-title" id="trackPreviewTitle">Track name</div>
       <div class="color-preview-sub" id="trackPreviewSub">Album name</div>
@@ -1449,7 +1449,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 <div class="upload-row">
   <input id="fStorage" type="hidden" placeholder="e.g. song.opus">
   <button class="btn btn-secondary btn-sm" onclick="document.getElementById('audioInput').click()">Upload</button>
-  <button class="btn btn-secondary btn-sm" id="audioPlayBtn" onclick="playAudioUpload('original')">â–¶ Play</button>
+  <button class="btn btn-secondary btn-sm" id="audioPlayBtn" onclick="playAudioUpload('original')">▶ Play</button>
 </div>
 <input type="file" id="audioInput" accept=".opus" style="display:none" onchange="handleAudioUpload(this)">
 <div id="audioStatus" style="font-size:12px;color:#666;margin-top:4px;"></div>
@@ -1458,7 +1458,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 <div class="upload-row">
   <input id="fKaraoke" type="hidden" placeholder="e.g. song-karaoke.opus (optional)">
   <button class="btn btn-secondary btn-sm" onclick="document.getElementById('karaokeInput').click()">Upload</button>
-  <button class="btn btn-secondary btn-sm" id="karaokePlayBtn" onclick="playAudioUpload('karaoke')">â–¶ Play</button>
+  <button class="btn btn-secondary btn-sm" id="karaokePlayBtn" onclick="playAudioUpload('karaoke')">▶ Play</button>
 </div>
 <input type="file" id="karaokeInput" accept=".opus" style="display:none" onchange="handleKaraokeUpload(this)">
 <div id="karaokeStatus" style="font-size:12px;color:#666;margin-top:4px;"></div>
@@ -1522,7 +1522,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
    </div>
      </div>
       <div id="lyricsPane" class="edit-pane">
-        <div class="sync-header"><h2>Lyrics â€” <span id="syncTrackTitle"></span></h2>
+        <div class="sync-header"><h2>Lyrics — <span id="syncTrackTitle"></span></h2>
           <div class="sync-header-actions">
             <button class="btn btn-primary btn-sm" type="button" id="openSyncStudioBtn"
                     title="Play this song and stamp the lyrics in real time"
@@ -1538,7 +1538,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
         <div id="buildFromSrtPanel" style="border:1px solid #e2e2e2;border-radius:8px;padding:12px;margin:0 0 14px;background:#fafafa;">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <strong style="font-size:13px;">Build sync lyrics from an SRT</strong>
-            <button type="button" id="buildFromSrtOpen" style="padding:4px 10px;cursor:pointer;">Upload SRTâ€¦</button>
+            <button type="button" id="buildFromSrtOpen" style="padding:4px 10px;cursor:pointer;">Upload SRT…</button>
             <span style="font-size:12px;color:#666;">Re-times an uploaded SRT against the audio and fills all three columns via GitHub Actions.</span>
           </div>
         </div>
@@ -1556,7 +1556,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
             </div>
             <label style="display:block;font-size:12px;font-weight:600;margin:10px 0 4px;">Track</label>
             <select id="buildFromSrtTrack" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px;">
-              <option value="">Loading tracksâ€¦</option>
+              <option value="">Loading tracks…</option>
             </select>
             <label style="display:block;font-size:12px;font-weight:600;margin:10px 0 4px;">SRT file</label>
             <input type="file" id="buildFromSrtFile" accept=".srt,text/plain" style="width:100%;padding:4px;">
@@ -1831,7 +1831,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 
       <!-- Voice graph: the voice notes (how HIGH the melody is), the whole
            track's amplitude, the regions that carry voice, where every note
-           begins, and every cue boundary â€” so a stamp is placed from what is
+           begins, and every cue boundary — so a stamp is placed from what is
            SEEN rather than only what is heard. Purely local: the audio is
            decoded in this tab and nothing is uploaded. -->
       <div class="ss-card ss-wavecard" id="ssWaveCard">
@@ -2111,7 +2111,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
 
   WHY THIS MODAL EXISTS. The portal sends no automatic email, so the credential
   email that used to carry a new partner's password is gone. The admin is now
-  the only delivery channel, which means the password HAS to be shown here â€”
+  the only delivery channel, which means the password HAS to be shown here —
   the previous design deliberately kept it off this screen, and that design is
   what changed. The value is returned by the API exactly once (it is stored only
   as a bcrypt hash, so it cannot be read back), hence the emphasis on copying it
@@ -2187,7 +2187,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     <div class="color-presets" id="albumColorPresets"></div>
     <div class="color-live-preview">
       <div class="color-preview-card" id="albumColorPreview">
-        <div class="color-preview-art" id="albumPreviewArt">â™ª</div>
+        <div class="color-preview-art" id="albumPreviewArt">♪</div>
         <div class="color-preview-meta">
           <div class="color-preview-title" id="albumPreviewTitle">Album name</div>
           <div class="color-preview-sub" id="albumPreviewSub">12 songs</div>
@@ -2346,7 +2346,7 @@ function buildPlainLyrics(entries) {
 
 function syncListHtml(entries, editing) {
   if (!entries.length) {
-    return '<tr><td colspan="8" class="sync-empty">No lines yet â€” use the fields below to add a line.</td></tr>';
+    return '<tr><td colspan="8" class="sync-empty">No lines yet — use the fields below to add a line.</td></tr>';
   }
   return entries.map((e, i) => {
     if (i === editing) {
@@ -2367,11 +2367,11 @@ function syncListHtml(entries, editing) {
     return `<tr data-i="${i}">
       <td>${i + 1}</td>
       <td>${esc(formatLrcTime(e.time))}</td>
-      <td>${esc(e.te) || '<span class="sync-muted">â€”</span>'}</td>
-      <td>${esc(e.en) || '<span class="sync-muted">â€”</span>'}</td>
-      <td>${esc(e.hi) || '<span class="sync-muted">â€”</span>'}</td>
-      <td>${esc(e.enTr) || '<span class="sync-muted">â€”</span>'}</td>
-      <td>${esc(e.hiTr) || '<span class="sync-muted">â€”</span>'}</td>
+      <td>${esc(e.te) || '<span class="sync-muted">—</span>'}</td>
+      <td>${esc(e.en) || '<span class="sync-muted">—</span>'}</td>
+      <td>${esc(e.hi) || '<span class="sync-muted">—</span>'}</td>
+      <td>${esc(e.enTr) || '<span class="sync-muted">—</span>'}</td>
+      <td>${esc(e.hiTr) || '<span class="sync-muted">—</span>'}</td>
       <td>
         <button class="btn btn-primary btn-sm" type="button" onclick="syncStartEdit(${i})">Edit</button>
         <button class="btn btn-danger btn-sm" type="button" onclick="syncDelete(${i})">Delete</button>
@@ -2397,7 +2397,7 @@ function syncSaveEdit(i) {
   const enTr = document.getElementById('syncEnTr' + i).value;
   const hiTr = document.getElementById('syncHiTr' + i).value;
   const sec = parseLrcTime(document.getElementById('syncTime' + i).value);
-  if (sec === null) { toast('Invalid time format â€” use MM:SS.cc'); return; }
+  if (sec === null) { toast('Invalid time format — use MM:SS.cc'); return; }
   e.te = te; e.en = en; e.hi = hi; e.enTr = enTr; e.hiTr = hiTr; e.time = sec;
   syncEntries.sort((a, b) => a.time - b.time);
   syncEditing = -1;
@@ -2416,7 +2416,7 @@ function syncAddLine() {
   let sec = 0;
   if (rawTime) {
     sec = parseLrcTime(rawTime);
-    if (sec === null) { toast('Invalid time format â€” use MM:SS.cc'); return; }
+    if (sec === null) { toast('Invalid time format — use MM:SS.cc'); return; }
   }
   syncEntries.push({ time: Math.max(0, sec), te: te, en: en, hi: hi, enTr: enTr, hiTr: hiTr });
   syncEntries.sort((a, b) => a.time - b.time);
@@ -2530,7 +2530,7 @@ async function buildVariantFromTelugu() {
   const btn = document.getElementById('variantBtn');
   if (btn) btn.disabled = true;
   const previous = btn ? btn.textContent : '';
-  if (btn) btn.textContent = 'Buildingâ€¦';
+  if (btn) btn.textContent = 'Building…';
   try {
     const res = await authedFetch('/api/admin/tracks/' + encodeURIComponent(id) + '/sync-variant', {
       method: 'POST',
@@ -2546,7 +2546,7 @@ async function buildVariantFromTelugu() {
     if (srt) {
       const ta = document.getElementById('lyricsText');
       if (ta) ta.value = srt;
-      toast(`${body.matched} cue(s) built Â· mapping: ${body.line_mapping}`);
+      toast(`${body.matched} cue(s) built · mapping: ${body.line_mapping}`);
     }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = previous; }
@@ -2576,7 +2576,7 @@ async function runSyncStep(step) {
 
   const btn = document.getElementById('stepBtn' + step);
   const label = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = 'Workingâ€¦'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Working…'; }
   try {
     let url, payload, pick, level = 'sync', lang = 'te';
 
@@ -2609,7 +2609,7 @@ async function runSyncStep(step) {
     showLyricsPane(level, lang);
     const ta = document.getElementById('lyricsText');
     if (ta) ta.value = srt;
-    toast('Step ' + step + ' ready â€” review, then press Save');
+    toast('Step ' + step + ' ready — review, then press Save');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = label; }
   }
@@ -2651,7 +2651,7 @@ async function saveLyricsPane() {
     await loadTracks();
     loadLyricsText();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   } finally {
     showLoading(false);
     unlock();
@@ -2667,12 +2667,12 @@ async function saveLyricsPane() {
 // editor, which goes through the normal audited PUT path.
 //
 // The proposal is written into the Sync Telugu textarea, which is where the
-// existing SRT validator and Save button already live â€” deliberately reusing
+// existing SRT validator and Save button already live — deliberately reusing
 // that surface instead of inventing a second, unguarded write path.
 // ---------------------------------------------------------------------------
 async function runAutoSync(doWrite) {
   const id = syncTrackId || document.getElementById('editId').value;
-  if (!id) { toast('Save the track first â€” auto-sync needs a stored track id'); return; }
+  if (!id) { toast('Save the track first — auto-sync needs a stored track id'); return; }
 
   const btn = document.getElementById('autoSyncBtn');
   const saveBtn = document.getElementById('autoSyncSaveBtn');
@@ -2703,9 +2703,9 @@ async function runAutoSync(doWrite) {
 
   if (btn) btn.disabled = true;
   if (saveBtn) saveBtn.disabled = true;
-  if (btn) btn.textContent = doWrite ? 'Propose timings from audio' : 'Transcribingâ€¦';
-  if (saveBtn && doWrite) saveBtn.textContent = 'Transcribingâ€¦';
-  if (report) report.innerHTML = '<span style="color:#666;">Sending audio to Deepgram â€” this can take a while for a full trackâ€¦</span>';
+  if (btn) btn.textContent = doWrite ? 'Propose timings from audio' : 'Transcribing…';
+  if (saveBtn && doWrite) saveBtn.textContent = 'Transcribing…';
+  if (report) report.innerHTML = '<span style="color:#666;">Sending audio to Deepgram — this can take a while for a full track…</span>';
   if (rollbackBar) rollbackBar.innerHTML = '';
 
   try {
@@ -2716,13 +2716,13 @@ async function runAutoSync(doWrite) {
       body: JSON.stringify({ force: useForce, write: doWrite === true, enhance: useEnhance }),
     });
 
-    // Read the body exactly once â€” a Response body cannot be consumed twice.
+    // Read the body exactly once — a Response body cannot be consumed twice.
     let body = {};
     try { body = await res.json(); } catch (_) { body = {}; }
 
     if (!res.ok) {
       const extra = body.existing_cue_count
-        ? ` (${body.existing_cue_count} existing cues â€” enable the re-run checkbox to override)`
+        ? ` (${body.existing_cue_count} existing cues — enable the re-run checkbox to override)`
         : '';
       if (report) report.innerHTML = `<span style="color:#b00;">${esc(body.error || 'Auto-Sync failed')}${esc(extra)}</span>`;
       toast(body.error || 'Auto-Sync failed');
@@ -2758,7 +2758,7 @@ async function runAutoSync(doWrite) {
     let html = '';
     html += `<div style="margin-bottom:6px;">`;
     html += `<strong style="color:${body.ok ? '#137333' : '#b06000'};">${body.ok ? 'All lines cleared the confidence bar' : 'Needs review'}</strong>`;
-    if (body.reason) html += ` â€” <code>${esc(body.reason)}</code>`;
+    if (body.reason) html += ` — <code>${esc(body.reason)}</code>`;
     html += `</div>`;
     html += `<div>Lines placed: <strong>${body.line_placed}/${body.line_total}</strong>`;
     html += ` &middot; matched: <strong>${pct(body.match_rate)}</strong>`;
@@ -2795,7 +2795,7 @@ async function runAutoSync(doWrite) {
         const time = l.start_seconds === null ? 'not placed' : formatLrcTime(l.start_seconds);
         // `word_count`/`total_keys` are what the server sends. This used to read
         // `l.words`, which does not exist, so EVERY flagged line claimed "no
-        // words heard" â€” including lines that had been placed from several.
+        // words heard" — including lines that had been placed from several.
         const heard = Number(l.word_count) || 0;
         const ofLine = Number(l.total_keys) || 0;
         html += `<li><code>${esc(time)}</code> ${esc((l.text || '').slice(0, 60))}`
@@ -2834,17 +2834,17 @@ async function runAutoSync(doWrite) {
         exception: 'the write failed unexpectedly',
         nothing_to_write: 'there was nothing to write',
       }[body.write_blocked_reason] || body.write_blocked_reason;
-      html += `<div style="margin-top:8px;color:#b06000;"><strong>Nothing was saved</strong> â€” ${esc(why)}.</div>`;
+      html += `<div style="margin-top:8px;color:#b06000;"><strong>Nothing was saved</strong> — ${esc(why)}.</div>`;
       if (body.write_detail) html += `<div style="color:#888;">${esc(body.write_detail)}</div>`;
-      toast('Not saved â€” ' + why);
+      toast('Not saved — ' + why);
     } else {
       html += `<div style="margin-top:8px;color:#137333;"><strong>Nothing was saved.</strong> Review the Sync Telugu text above, then press Save.</div>`;
-      toast(te ? 'Proposal ready â€” review and press Save' : 'No proposal returned');
+      toast(te ? 'Proposal ready — review and press Save' : 'No proposal returned');
     }
 
     if (report) report.innerHTML = html;
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') {
+    if (e.message !== 'Session expired — sign in again.') {
       if (report) report.innerHTML = `<span style="color:#b00;">${esc(e.message)}</span>`;
       toast('Error: ' + e.message);
     }
@@ -2874,12 +2874,12 @@ async function rollbackAutoSync(runId) {
       toast(body.error || 'Rollback failed');
       return;
     }
-    if (rollbackBar) rollbackBar.innerHTML = '<span style="color:#137333;">Rolled back â€” the previous sync lyrics were restored.</span>';
+    if (rollbackBar) rollbackBar.innerHTML = '<span style="color:#137333;">Rolled back — the previous sync lyrics were restored.</span>';
     toast('Rolled back');
     await loadTracks();
     loadLyricsText();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   }
 }
 
@@ -2923,7 +2923,7 @@ function sortTracks(key) {
   if (trackSortKey === key) { trackSortDir *= -1; } else { trackSortKey = key; trackSortDir = 1; }
   document.querySelectorAll('th.sortable .sort-arrow').forEach(a => a.textContent = '');
   const arrow = document.getElementById('arrow-' + key);
-  if (arrow) arrow.textContent = trackSortDir === 1 ? 'â–²' : 'â–¼';
+  if (arrow) arrow.textContent = trackSortDir === 1 ? '▲' : '▼';
   trackPage = 1;
   renderTracks();
 }
@@ -2974,7 +2974,7 @@ function filteredTracks() {
   if (filterSync) {
     list = list.filter(t => {
       // "Updated" means at least one line carries real text after its
-      // timestamp â€” timestamp-only LRCs (from before the save fix) are NOT
+      // timestamp — timestamp-only LRCs (from before the save fix) are NOT
       // treated as having that language's lyrics.
       const has = (v) => typeof v === 'string' &&
         v.split('\n').some(l => /\]\s*\S/.test(l));
@@ -3023,7 +3023,7 @@ async function checkSession() {
     const res = await fetch('/api/admin/session', { credentials: 'same-origin' });
     const data = await res.json();
     if (res.status === 503) {
-      // ADMIN_TOKEN not configured server-side â€” fail closed.
+      // ADMIN_TOKEN not configured server-side — fail closed.
       const errBox = document.getElementById('loginError');
       document.getElementById('login').style.display = 'block';
       document.getElementById('app').style.display = 'none';
@@ -3110,15 +3110,15 @@ function refreshCurrent() {
 // (SPECIAL_BANNER_RATIO / _WIDTH / _HEIGHT in server.js).
 //
 // 1440x540 is DERIVED, not arbitrary. The carousel slide is the screen width less
-// slideMargin (12dp) each side â€” 336dp on a 360dp phone, 387dp on a 411dp one â€” and
+// slideMargin (12dp) each side — 336dp on a 360dp phone, 387dp on a 411dp one — and
 // the app sizes it from the artwork's own 8:3 ratio, so the slide renders 336x126dp
 // and the artwork is never letterboxed or stretched. At 1440px wide the artwork is
 // 1:1 or better up to 4x density on a 360dp phone and up to 3.5x on a 411dp one,
 // i.e. every mainstream phone. 1080x405 is the smallest that still looks sharp;
-// 2160x810 is the largest worth uploading â€” 2.25x the bytes that only a tablet
+// 2160x810 is the largest worth uploading — 2.25x the bytes that only a tablet
 // would ever use.
 //
-// The same numbers appear in the spec table at the top of the Specials panel â€”
+// The same numbers appear in the spec table at the top of the Specials panel —
 // keep the two in step if either ever changes.
 const SPECIAL_BANNER_RATIO = 8 / 3;
 const SPECIAL_BANNER_WIDTH = 1440;
@@ -3331,14 +3331,14 @@ async function clearSpecialBanner(id) {
     toast('Banner removed');
     loadSpecials();
   } catch (e) {
-    if (e.message !== 'Session expired ï¿½ sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired � sign in again.') toast('Error: ' + e.message);
   } finally { showLoading(false); unlock(); }
 }
 
 // Uploads one Special's landscape banner.
 //
 // The file is validated in the browser FIRST (WebP + exact 8:3) so the admin
-// gets an immediate, specific error instead of a failed upload ï¿½ and the server
+// gets an immediate, specific error instead of a failed upload � and the server
 // re-validates the same rules from the file header, so the rule holds even if
 // the API is called directly.
 async function handleSpecialBannerUpload(input, id) {
@@ -3349,27 +3349,27 @@ async function handleSpecialBannerUpload(input, id) {
     // 1) Format: WebP only.
     const isWebp = file.type === 'image/webp' || /\.webp$/i.test(file.name);
     if (!isWebp) {
-      specialHint(id, 'âœ— That is not a WebP file. Export the banner as WebP and try again.', 'is-error');
+      specialHint(id, '✗ That is not a WebP file. Export the banner as WebP and try again.', 'is-error');
       input.value = '';
       return;
     }
 
     // 2) Geometry: exactly 8:3 landscape, within 2% so real-world rounding
     //    (e.g. 1440x540 and 1200x450) passes while any other shape fails.
-    specialHint(id, 'Checking dimensionsï¿½', 'is-busy');
+    specialHint(id, 'Checking dimensions�', 'is-busy');
     const dims = await readImageSize(file);
     const ratio = dims.width / dims.height;
     if (Math.abs(ratio - SPECIAL_BANNER_RATIO) / SPECIAL_BANNER_RATIO > 0.02) {
       specialHint(id,
-        'âœ— Wrong aspect ratio: got ' + dims.width + 'ï¿½' + dims.height + ' (' + ratio.toFixed(2) + ':1). ' +
-        'Banner must be ' + SPECIAL_BANNER_LABEL + ' ï¿½ ' + SPECIAL_BANNER_WIDTH + 'ï¿½' + SPECIAL_BANNER_HEIGHT + ' recommended.',
+        '✗ Wrong aspect ratio: got ' + dims.width + '�' + dims.height + ' (' + ratio.toFixed(2) + ':1). ' +
+        'Banner must be ' + SPECIAL_BANNER_LABEL + ' � ' + SPECIAL_BANNER_WIDTH + '�' + SPECIAL_BANNER_HEIGHT + ' recommended.',
         'is-error');
       input.value = '';
       return;
     }
 
     // 3) Upload and attach it to this shelf.
-    specialHint(id, 'Uploadingï¿½', 'is-busy');
+    specialHint(id, 'Uploading�', 'is-busy');
     const form = new FormData();
     form.append('file', file);
     form.append('kind', 'special_banner');
@@ -3398,7 +3398,7 @@ async function handleSpecialBannerUpload(input, id) {
     toast('Banner uploaded');
     loadSpecials();
   } catch (e) {
-    specialHint(id, 'âœ— ' + e.message, 'is-error');
+    specialHint(id, '✗ ' + e.message, 'is-error');
   } finally {
     input.value = '';
   }
@@ -3780,8 +3780,8 @@ function uniqueRowId(base, taken) {
 // (WALLPAPER_* in server.js).
 //
 // The wallpaper is a LANDSCAPE band across the top of the home screen, not a
-// full-screen background, so the upload is landscape. The band is 8:3 â€” three
-// quarters of the height of the 2:1 band it used to be, at the same width â€” and
+// full-screen background, so the upload is landscape. The band is 8:3 — three
+// quarters of the height of the 2:1 band it used to be, at the same width — and
 // every upload is centre-cropped to exactly that shape before it is stored, so
 // the preview here is what the phone draws. The range below is the tolerance for
 // that crop, not a requirement on the author: 16:9 artwork is accepted and
@@ -3801,7 +3801,7 @@ let featuredRows = [];
 async function loadFeaturedChips() {
   const box = document.getElementById('featuredList');
   if (!box) return;
-  box.innerHTML = '<div style="color:#666;font-size:13px;">Loadingâ€¦</div>';
+  box.innerHTML = '<div style="color:#666;font-size:13px;">Loading…</div>';
   try {
     const res = await authedFetch('/api/admin/featured-playlists', { credentials: 'same-origin' });
     featuredRows = res.ok ? (await res.json()) : [];
@@ -4160,7 +4160,7 @@ async function clearChipBanner(id) {
 async function loadWallpaper() {
   const box = document.getElementById('wallpaperBox');
   if (!box) return;
-  box.innerHTML = '<div style="color:#666;font-size:13px;">Loadingâ€¦</div>';
+  box.innerHTML = '<div style="color:#666;font-size:13px;">Loading…</div>';
   let url = null;
   try {
     const res = await authedFetch('/api/admin/wallpaper', { credentials: 'same-origin' });
@@ -4188,7 +4188,7 @@ function renderWallpaper(url) {
         '</div>' +
         '<div style="flex:1;min-width:260px;">' +
           '<p style="font-size:12px;color:#666;margin-bottom:10px;">' +
-            'Landscape WebP, ' + WALLPAPER_WIDTH + 'Ã—' + WALLPAPER_HEIGHT + ' (8:3) recommended â€” ' + WALLPAPER_LABEL + '. ' +
+            'Landscape WebP, ' + WALLPAPER_WIDTH + '×' + WALLPAPER_HEIGHT + ' (8:3) recommended — ' + WALLPAPER_LABEL + '. ' +
             'Trimmed to the 8:3 band automatically on upload. The app draws that band across the top of the home screen at full brightness.' +
           '</p>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
@@ -4254,7 +4254,7 @@ async function normaliseWallpaper(file, dims) {
       canvas.toBlob(resolve, 'image/webp', 0.92);
     });
     // toBlob falls back to PNG where WebP encoding is unavailable, and the
-    // server only accepts WebP â€” so a wrong type means "keep the original".
+    // server only accepts WebP — so a wrong type means "keep the original".
     if (!blob || blob.type !== 'image/webp') return file;
 
     return new File([blob], file.name.replace(/\.webp$/i, '') + '.webp', {
@@ -4273,20 +4273,20 @@ async function handleWallpaperUpload(input) {
     // 1) Format: WebP only, matching the server's rule.
     const isWebp = file.type === 'image/webp' || /\.webp$/i.test(file.name);
     if (!isWebp) {
-      wallpaperHint('âœ— That is not a WebP file. Export the wallpaper as WebP and try again.', 'is-error');
+      wallpaperHint('✗ That is not a WebP file. Export the wallpaper as WebP and try again.', 'is-error');
       return;
     }
 
     // 2) Geometry: landscape, inside the server's accepted range. One exact
-    //    ratio is deliberately not required â€” the app crops the band with
+    //    ratio is deliberately not required — the app crops the band with
     //    BoxFit.cover, so 16:9 and 8:3 artwork both work.
-    wallpaperHint('Checking dimensionsâ€¦', 'is-busy');
+    wallpaperHint('Checking dimensions…', 'is-busy');
     const dims = await readImageSize(file);
     const ratio = dims.width / dims.height;
     if (ratio < WALLPAPER_MIN_RATIO || ratio > WALLPAPER_MAX_RATIO) {
       wallpaperHint(
-        'âœ— Wrong aspect ratio: got ' + dims.width + 'Ã—' + dims.height + ' (' + ratio.toFixed(2) + ':1). ' +
-        'Wallpaper must be ' + WALLPAPER_LABEL + ' â€” ' + WALLPAPER_WIDTH + 'Ã—' + WALLPAPER_HEIGHT + ' recommended.',
+        '✗ Wrong aspect ratio: got ' + dims.width + '×' + dims.height + ' (' + ratio.toFixed(2) + ':1). ' +
+        'Wallpaper must be ' + WALLPAPER_LABEL + ' — ' + WALLPAPER_WIDTH + '×' + WALLPAPER_HEIGHT + ' recommended.',
         'is-error');
       return;
     }
@@ -4299,7 +4299,7 @@ async function handleWallpaperUpload(input) {
     const stored = await normaliseWallpaper(file, dims);
 
     // 4) Upload, then store the URL.
-    wallpaperHint('Uploadingâ€¦', 'is-busy');
+    wallpaperHint('Uploading…', 'is-busy');
     const form = new FormData();
     form.append('file', stored);
     form.append('kind', 'home_wallpaper');
@@ -4328,7 +4328,7 @@ async function handleWallpaperUpload(input) {
     toast('Wallpaper uploaded');
     loadWallpaper();
   } catch (e) {
-    wallpaperHint('âœ— ' + e.message, 'is-error');
+    wallpaperHint('✗ ' + e.message, 'is-error');
   } finally {
     input.value = '';
   }
@@ -4350,7 +4350,7 @@ function clearWallpaper() {
       toast('Wallpaper removed');
       loadWallpaper();
     } catch (e) {
-      wallpaperHint('âœ— ' + e.message, 'is-error');
+      wallpaperHint('✗ ' + e.message, 'is-error');
     }
   }, 'Remove');
 }
@@ -4406,15 +4406,15 @@ async function clerkAdminLogin() {
   if (!config.clerkEnabled || !config.publishableKey) {
     if (msg) {
       if (!config.clerkEnabled) {
-        msg.textContent = 'Email login is not enabled â€” the admin server has not loaded a Clerk secret key. Restart the server after storing CLERK_SECRET_KEY in the Supabase Vault.';
+        msg.textContent = 'Email login is not enabled — the admin server has not loaded a Clerk secret key. Restart the server after storing CLERK_SECRET_KEY in the Supabase Vault.';
       } else {
-        msg.textContent = 'Email login is not fully configured â€” set CLERK_PUBLISHABLE_KEY (Vault secret "clerk_publishable_key" or Render env var), then restart the server.';
+        msg.textContent = 'Email login is not fully configured — set CLERK_PUBLISHABLE_KEY (Vault secret "clerk_publishable_key" or Render env var), then restart the server.';
       }
     }
     return;
   }
   try {
-    if (msg) msg.textContent = 'Loading Clerkâ€¦';
+    if (msg) msg.textContent = 'Loading Clerk…';
     await loadClerk(config.publishableKey);
     window.Clerk.openSignIn({ afterSignInUrl: window.location.href, afterSignUpUrl: window.location.href });
   } catch (e) {
@@ -4503,7 +4503,7 @@ async function authedFetch(url, options) {
     throw new Error(uploadTooLargeMessage(uploadBytes));
   }
   const res = await fetch(url, options);
-  if (res.status === 401) { showLogin(); throw new Error('Session expired â€” sign in again.'); }
+  if (res.status === 401) { showLogin(); throw new Error('Session expired — sign in again.'); }
   if (res.status === 413) {
     uploadCeilingBytes = HOST_PAYLOAD_CAP_BYTES;
     throw new Error(uploadTooLargeMessage(uploadBytes || HOST_PAYLOAD_CAP_BYTES));
@@ -4519,7 +4519,7 @@ async function loadTracks() {
     populateTrackFilterDropdowns();
     renderTracks();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Failed: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Failed: ' + e.message);
   } finally {
     showLoading(false);
   }
@@ -4536,7 +4536,7 @@ async function loadAlbums() {
     if (box) {
       const selected = new Set((readAlbumCheckboxes()).map((v) => String(v)));
       box.innerHTML = albums.length === 0
-        ? '<div style="color:#888;">No albums yet â€” create one in the Albums section.</div>'
+        ? '<div style="color:#888;">No albums yet — create one in the Albums section.</div>'
         : albums.map(a => `<label style="display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer;">
             <input type="checkbox" value="${a.id}" data-album-checkbox ${selected.has(String(a.id)) ? 'checked' : ''}>
             <span>${esc(a.name)}</span>
@@ -4545,7 +4545,7 @@ async function loadAlbums() {
       updateAlbumsCount();
     }
     renderAlbums();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Failed to load albums: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Failed to load albums: ' + e.message); }
 }
 
 // ----- Albums list (pagination / sort / filter) -----
@@ -4591,13 +4591,13 @@ function renderAlbums() {
       <td>${countAlbumTracks(a.id)}</td>
       <td class="actions">
         <button class="btn btn-secondary btn-sm icon-btn" title="Track order" onclick="openAlbumOrder('${a.id}')">&#8645;</button>
-        <button class="btn btn-primary btn-sm icon-btn" title="Edit" onclick="openAlbumEdit('${a.id}')">âœŽ</button>
+        <button class="btn btn-primary btn-sm icon-btn" title="Edit" onclick="openAlbumEdit('${a.id}')">✎</button>
         <button class="btn btn-danger btn-sm icon-btn" title="Delete" onclick="confirmDeleteAlbum('${a.id}', '${esc(a.name)}')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M10 11v6M14 11v6"/></svg></button>
       </td>
     </tr>`).join('');
   const pag = document.getElementById('albumsPagination');
   if (pag) {
-    document.getElementById('albumsPageInfo').textContent = 'Page ' + albumPage + ' of ' + totalPages + ' â€” ' + list.length + ' album(s)';
+    document.getElementById('albumsPageInfo').textContent = 'Page ' + albumPage + ' of ' + totalPages + ' — ' + list.length + ' album(s)';
     document.getElementById('albumsPrevBtn').disabled = albumPage <= 1;
     document.getElementById('albumsNextBtn').disabled = albumPage >= totalPages;
     pag.style.display = list.length > albumPageSize ? 'block' : 'none';
@@ -4608,7 +4608,7 @@ function sortAlbums(key) {
   if (albumSortKey === key) albumSortDir *= -1; else { albumSortKey = key; albumSortDir = 1; }
   document.querySelectorAll('#albumsPanel th.sortable .sort-arrow').forEach(a => a.textContent = '');
   const arrow = document.getElementById('arrow-album' + (key === 'name' ? 'Name' : 'Status'));
-  if (arrow) arrow.textContent = albumSortDir === 1 ? 'â–²' : 'â–¼';
+  if (arrow) arrow.textContent = albumSortDir === 1 ? '▲' : '▼';
   albumPage = 1;
   renderAlbums();
 }
@@ -4649,7 +4649,7 @@ async function saveAlbumEdit() {
     toast('Album updated');
     closeAlbumEdit();
     loadAlbums();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
   finally { showLoading(false); unlock(); }
 }
 
@@ -4682,7 +4682,7 @@ async function saveNewAlbum() {
     toast('Album created');
     closeAlbumEdit();
     loadAlbums();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
   finally { showLoading(false); unlock(); }
 }
 
@@ -4698,7 +4698,7 @@ async function deleteAlbum(id) {
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || 'Delete failed'); }
     toast('Album deleted');
     loadAlbums();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
   finally { showLoading(false); unlock(); }
 }
 
@@ -4722,7 +4722,7 @@ async function handleAlbumCoverUpload(input) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Upload failed');
     document.getElementById('alCover').value = data.thumbnail_url;
-    const st = document.getElementById('alCoverStatus'); if (st) st.textContent = 'Uploaded âœ“';
+    const st = document.getElementById('alCoverStatus'); if (st) st.textContent = 'Uploaded ✓';
   } catch (e) { const st = document.getElementById('alCoverStatus'); if (st) st.textContent = 'Error: ' + e.message; }
   input.value = '';
 }
@@ -4922,7 +4922,7 @@ function renderLanguageList() {
     const ordered = (languageOrders[l.name] || []).length;
     return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f3f4f6;">
       <div style="flex:1;min-width:0;"><b style="font-size:13px;">${esc(l.name)}</b>
-        <div style="font-size:12px;color:#666;">${l.count} song(s)${ordered ? ' Â· ' + ordered + ' ordered' : ''}</div></div>
+        <div style="font-size:12px;color:#666;">${l.count} song(s)${ordered ? ' · ' + ordered + ' ordered' : ''}</div></div>
       <button class="btn btn-secondary btn-sm" data-language="${esc(l.name)}" onclick="openLanguageOrder(this.dataset.language)">Track order</button>
     </div>`;
   }).join('');
@@ -4942,7 +4942,7 @@ function openLanguageOrder(language) {
   languageOrderState = { language: language, order: order, byId: byId };
 
   const title = document.getElementById('languageOrderTitle');
-  if (title) title.textContent = language + ' â€” track order';
+  if (title) title.textContent = language + ' — track order';
   const hint = document.getElementById('languageOrderHint');
   if (hint) {
     hint.textContent = members.length +
@@ -5031,7 +5031,7 @@ function updateAlbumsCount() {
   const btn = document.getElementById('albumsToggleBtn');
   if (!btn) return;
   const n = readAlbumCheckboxes().length;
-  btn.textContent = 'Select Albums' + (n ? ' (' + n + ')' : '') + ' â–¾';
+  btn.textContent = 'Select Albums' + (n ? ' (' + n + ')' : '') + ' ▾';
 }
 
 // Read the currently checked album ids from the track form.
@@ -5173,7 +5173,7 @@ async function refreshModalAudioStatus(id) {
 
 // Renders a track's comma-separated tags as small chips (or a dash when empty).
 function tagsChips(raw) {
-  if (typeof raw !== 'string' || !raw.trim()) return '<span style="color:#aaa;">â€”</span>';
+  if (typeof raw !== 'string' || !raw.trim()) return '<span style="color:#aaa;">—</span>';
   return raw.split(',').map(s => s.trim()).filter(Boolean)
     .map(t => '<span class="sync-chip sync-yes" style="background:#e0e7ff;color:#3730a3;">' + esc(t) + '</span>')
     .join(' ');
@@ -5207,13 +5207,13 @@ function renderTracks() {
     <td class="thumb-cell">${t.thumbnail ? '<img class="track-thumb" src="'+esc(t.thumbnail)+'" onerror="this.style.display=\'none\'">' : '<span style="color:#ef4444;font-weight:600;cursor:pointer;" onclick="showEdit(\''+t.id+'\')">Upload thumbnail</span>'}</td>
     <td>${esc(t.title)}</td>
     <td>${esc(t.album || '')}</td>
-    <td>${t.language ? esc(t.language) : '<span style="color:#aaa;">â€”</span>'}</td>
+    <td>${t.language ? esc(t.language) : '<span style="color:#aaa;">—</span>'}</td>
     <td>${t.status === 'paid' ? '<span style="color:#ef4444;font-weight:600;">Paid</span>' : '<span style="color:#22c55e;">Free</span>'}</td>
     <td>${lyricsStatusCell(t)}</td>
     <td id="af-${t.id}">${audioFilesCell(t)}</td>
     <td class="actions">
-      <button class="btn btn-secondary btn-sm icon-btn" type="button" title="Lyrics sync studio â€” time this song's lyrics against the audio" aria-label="Open the lyrics sync studio" onclick="openSyncStudio('${t.id}')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2.5l2-6 3 12 3-9 2 3H21"/></svg></button>
-      <button class="btn btn-primary btn-sm icon-btn" title="Edit" onclick="showEdit('${t.id}')">âœŽ</button>
+      <button class="btn btn-secondary btn-sm icon-btn" type="button" title="Lyrics sync studio — time this song's lyrics against the audio" aria-label="Open the lyrics sync studio" onclick="openSyncStudio('${t.id}')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2.5l2-6 3 12 3-9 2 3H21"/></svg></button>
+      <button class="btn btn-primary btn-sm icon-btn" title="Edit" onclick="showEdit('${t.id}')">✎</button>
       <button class="btn btn-danger btn-sm icon-btn" title="Delete" onclick="confirmDeleteTrack('${t.id}')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M10 11v6M14 11v6"/></svg></button>
     </td>
   </tr>`).join('');
@@ -5221,7 +5221,7 @@ function renderTracks() {
   if (pageSizeSel && String(pageSizeSel.value) !== String(trackPageSize)) pageSizeSel.value = String(trackPageSize);
   document.getElementById('count').innerHTML = 'Total tracks: ' + tracks.length + '<br>Page: ' + trackPage + ' of ' + totalPages;
   if (pag) {
-    document.getElementById('trackPageInfo').textContent = `${start + 1}â€“${start + pageList.length} of ${list.length}`;
+    document.getElementById('trackPageInfo').textContent = `${start + 1}–${start + pageList.length} of ${list.length}`;
     document.getElementById('trackPrevBtn').disabled = trackPage <= 1;
     document.getElementById('trackNextBtn').disabled = trackPage >= totalPages;
     pag.style.display = 'block';
@@ -5310,13 +5310,13 @@ let referralRows = [];
 let referralSearchTimer = null;
 
 function referralMoney(v) {
-  return 'â‚¹' + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return '₹' + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
 
 function referralDate(v) {
-  if (!v) return 'â€”';
+  if (!v) return '—';
   const d = new Date(v);
-  if (isNaN(d.getTime())) return 'â€”';
+  if (isNaN(d.getTime())) return '—';
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
@@ -5331,7 +5331,7 @@ async function loadReferrals() {
   const search = (document.getElementById('refSearch') || {}).value || '';
   const status = (document.getElementById('refStatus') || {}).value || '';
   const rail = (document.getElementById('refRail') || {}).value || '';
-  wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading affiliatesâ€¦</div>';
+  wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading affiliates…</div>';
   try {
     const qs = new URLSearchParams({ search, status, rail, limit: '200' });
     const res = await authedFetch('/api/admin/referrals?' + qs.toString(), { credentials: 'same-origin' });
@@ -5369,15 +5369,15 @@ function renderReferralTable(rows) {
     return '<tr style="border-top:1px solid #f0f0f0;">'
       + '<td style="padding:8px 10px;"><div style="font-weight:600;">' + esc(label) + '</div>'
       + '<div style="font-size:11px;color:#888;">' + esc(a.referrer_user_id) + '</div></td>'
-      + '<td style="padding:8px 10px;font-family:monospace;font-size:12px;">' + esc(a.code || 'â€”') + '</td>'
+      + '<td style="padding:8px 10px;font-family:monospace;font-size:12px;">' + esc(a.code || '—') + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + (a.is_active
         ? '<span style="background:#dcfce7;color:#166534;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">ACTIVE</span>'
         : '<span style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">LAPSED</span>') + '</td>'
       + '<td style="padding:8px 10px;text-align:right;">' + pl(a.friends_joined) + '</td>'
       + '<td style="padding:8px 10px;text-align:right;">' + pl(a.paid_friends)
-      + '<div style="font-size:11px;color:#888;white-space:nowrap;">' + pl(a.paid_play) + ' play Â· ' + pl(a.paid_web) + ' web</div></td>'
+      + '<div style="font-size:11px;color:#888;white-space:nowrap;">' + pl(a.paid_play) + ' play · ' + pl(a.paid_web) + ' web</div></td>'
       + '<td style="padding:8px 10px;text-align:right;">' + referralMoney(a.pending_amount)
-      + '<div style="font-size:11px;color:#888;white-space:nowrap;">' + referralMoney(a.pending_play) + ' Â· ' + referralMoney(a.pending_web) + '</div></td>'
+      + '<div style="font-size:11px;color:#888;white-space:nowrap;">' + referralMoney(a.pending_play) + ' · ' + referralMoney(a.pending_web) + '</div></td>'
       + '<td style="padding:8px 10px;text-align:right;font-weight:600;">' + referralMoney(a.total_amount) + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(a.last_credit_at) + '</td>'
       + '<td style="padding:8px 10px;text-align:right;"><button class="btn btn-secondary btn-sm" type="button" '
@@ -5392,7 +5392,7 @@ function renderReferralTable(rows) {
 async function openReferralDetail(referrerId, label) {
   const wrap = document.getElementById('refDetailWrap');
   if (!wrap) return;
-  wrap.innerHTML = '<div style="padding:12px;color:#666;font-size:13px;">Loading friends of ' + esc(label) + 'â€¦</div>';
+  wrap.innerHTML = '<div style="padding:12px;color:#666;font-size:13px;">Loading friends of ' + esc(label) + '…</div>';
   try {
     const res = await authedFetch('/api/admin/referrals/' + encodeURIComponent(referrerId), { credentials: 'same-origin' });
     const data = await res.json();
@@ -5417,18 +5417,18 @@ async function openReferralDetail(referrerId, label) {
           : '<span style="color:#999;font-size:11px;">not paid</span>';
       return '<tr style="border-top:1px solid #f0f0f0;">'
         + '<td style="padding:8px 10px;"><div>' + esc(r.email || r.name || r.referred_user_id) + '</div>'
-        + '<div style="font-size:11px;color:#888;">' + esc(r.referred_user_id) + ' Â· joined ' + referralDate(r.attributed_at) + '</div></td>'
-        + '<td style="padding:8px 10px;font-family:monospace;font-size:11px;">' + esc(r.order_id || 'â€”') + '</td>'
-        + '<td style="padding:8px 10px;font-size:12px;">' + esc(r.product_id || 'â€”') + '</td>'
-        + '<td style="padding:8px 10px;text-align:center;font-size:11px;">' + esc(r.rail || 'â€”') + '</td>'
-        + '<td style="padding:8px 10px;text-align:right;">' + (r.amount != null ? referralMoney(r.amount) : 'â€”') + '</td>'
-        + '<td style="padding:8px 10px;text-align:right;">' + (paid ? referralMoney(r.commission_amount) : 'â€”') + '</td>'
+        + '<div style="font-size:11px;color:#888;">' + esc(r.referred_user_id) + ' · joined ' + referralDate(r.attributed_at) + '</div></td>'
+        + '<td style="padding:8px 10px;font-family:monospace;font-size:11px;">' + esc(r.order_id || '—') + '</td>'
+        + '<td style="padding:8px 10px;font-size:12px;">' + esc(r.product_id || '—') + '</td>'
+        + '<td style="padding:8px 10px;text-align:center;font-size:11px;">' + esc(r.rail || '—') + '</td>'
+        + '<td style="padding:8px 10px;text-align:right;">' + (r.amount != null ? referralMoney(r.amount) : '—') + '</td>'
+        + '<td style="padding:8px 10px;text-align:right;">' + (paid ? referralMoney(r.commission_amount) : '—') + '</td>'
         + '<td style="padding:8px 10px;text-align:center;">' + badge + '</td>'
         + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(r.subscription_end) + '</td>'
         + '</tr>';
     }).join('') : '<tr><td colspan="8" style="padding:16px;color:#666;">No friends recorded for this affiliate.</td></tr>';
     wrap.innerHTML = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">'
-      + '<h3 style="margin:0;">' + esc(label) + ' â€” referred customers</h3>'
+      + '<h3 style="margin:0;">' + esc(label) + ' — referred customers</h3>'
       + '<button class="btn btn-secondary btn-sm" type="button" onclick="document.getElementById(\'refDetailWrap\').innerHTML=\'\'">Close</button>'
       + '</div>'
       + '<div style="background:#fff;border:1px solid #eee;border-radius:8px;overflow:auto;">'
@@ -5451,7 +5451,7 @@ async function syncReferralEmails() {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'request failed');
-    toast('Emails updated: ' + pl(data.updated) + (data.remaining ? ' Â· ' + data.remaining + ' still missing (run again)' : ''));
+    toast('Emails updated: ' + pl(data.updated) + (data.remaining ? ' · ' + data.remaining + ' still missing (run again)' : ''));
     await loadReferrals();
   } catch (e) {
     toast('Could not fill emails: ' + e.message);
@@ -5463,7 +5463,7 @@ async function syncReferralEmails() {
 // ---------------------------------------------------------------------------
 // Channel links (migration 052)
 //
-// Brand-owned Facebook / Instagram / YouTube invite links. No â‚¹51 is paid on
+// Brand-owned Facebook / Instagram / YouTube invite links. No ₹51 is paid on
 // them (their codes belong to channel_* identities that can never be active
 // subscribers); the meaningful numbers are clicks, sign-ups and paying accounts.
 // ---------------------------------------------------------------------------
@@ -5476,7 +5476,7 @@ let channelRows = [];
  */
 function copyText(text, label) {
   const done = function (ok) {
-    toast(ok ? label + ' copied' : 'Could not copy â€” select the text with the mouse and copy');
+    toast(ok ? label + ' copied' : 'Could not copy — select the text with the mouse and copy');
   };
   const legacyCopy = function () {
     try {
@@ -5513,7 +5513,7 @@ function copyText(text, label) {
  *
  * The handler is addressed by INDEX and a field name, never by embedding the URL
  * in the markup: an attribute built from JSON.stringify produced
- * onclick="copyText("https://â€¦")" - double quotes inside a double-quoted
+ * onclick="copyText("https://…")" - double quotes inside a double-quoted
  * attribute - which silently killed the handler. Indices cannot be mis-quoted.
  */
 function copyChannelLink(index, which) {
@@ -5530,7 +5530,7 @@ async function loadChannels() {
   if (!wrap) return;
   // The social-icon editor lives in this panel too, so it loads with it.
   loadSocialLinks();
-  wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading channelsâ€¦</div>';
+  wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading channels…</div>';
   try {
     const res = await authedFetch('/api/admin/channels', { credentials: 'same-origin' });
     const data = await res.json();
@@ -5568,7 +5568,7 @@ function renderSocialLinks() {
   const list = document.getElementById('socialLinksList');
   if (!list) return;
   if (!socialLinkRows.length) {
-    list.innerHTML = '<div style="color:#666;font-size:13px;padding:4px 0;">No icons yet â€” the app\'s About screen currently shows none.</div>';
+    list.innerHTML = '<div style="color:#666;font-size:13px;padding:4px 0;">No icons yet — the app\'s About screen currently shows none.</div>';
     return;
   }
   list.innerHTML = socialLinkRows.map((row, i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f3f4f6;">
@@ -5642,7 +5642,7 @@ async function saveSocialLinks() {
     if (!res.ok) throw new Error(data.error || 'request failed');
     socialLinkRows = Array.isArray(data.links) ? data.links.slice() : [];
     renderSocialLinks();
-    toast(socialLinkRows.length + ' icon(s) saved â€” they appear at the bottom of the app\'s About screen');
+    toast(socialLinkRows.length + ' icon(s) saved — they appear at the bottom of the app\'s About screen');
   } catch (e) {
     toast('Error: ' + e.message);
   } finally {
@@ -5670,13 +5670,13 @@ function renderChannels(rows) {
     threads: 'Threads',
   };
   const body = rows.map(function (c, i) {
-    const rev = c.play_revenue == null ? 'â€”' : referralMoney(c.play_revenue);
+    const rev = c.play_revenue == null ? '—' : referralMoney(c.play_revenue);
     return '<div style="border-bottom:1px solid #f0f0f0;padding:14px 16px;">'
       + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">'
       + '<b style="font-size:15px;">' + esc(labels[c.channel] || c.channel) + '</b>'
       + '<span style="font-family:monospace;font-size:11px;background:#f3f4f6;border-radius:6px;padding:2px 8px;">' + esc(c.code) + '</span>'
-      + '<span style="font-size:12px;color:#666;">' + pl(c.clicks) + ' clicks Â· ' + pl(c.signups) + ' sign-ups Â· '
-      + pl(c.paid_users) + ' paying Â· Play revenue ' + rev + '</span>'
+      + '<span style="font-size:12px;color:#666;">' + pl(c.clicks) + ' clicks · ' + pl(c.signups) + ' sign-ups · '
+      + pl(c.paid_users) + ' paying · Play revenue ' + rev + '</span>'
       + '</div>'
       + '<div style="display:flex;flex-direction:column;gap:6px;">'
       + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">'
@@ -5690,7 +5690,7 @@ function renderChannels(rows) {
       + '<button class="btn btn-secondary btn-sm" type="button" onclick="copyChannelLink(' + i + ', \'play\')">Copy</button>'
       + '</div>'
       + '<div style="font-size:11px;color:#999;margin-top:2px;">Last click: ' + referralDate(c.last_click_at)
-      + ' Â· Last sign-up: ' + referralDate(c.last_signup_at) + '</div>'
+      + ' · Last sign-up: ' + referralDate(c.last_signup_at) + '</div>'
       + '</div></div>';
   }).join('');
   wrap.innerHTML = body;
@@ -5741,7 +5741,7 @@ async function loadUsers() {
   const wrap = document.getElementById('userTableWrap');
   if (!wrap) return;
   const search = (document.getElementById('userSearch') || {}).value || '';
-  wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading usersâ€¦</div>';
+  wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading users…</div>';
   try {
     const qs = new URLSearchParams({
       plan: userPlan, search: search, limit: String(userLimit), offset: String(userOffset),
@@ -5764,8 +5764,8 @@ function renderUsers(rows, data) {
   if (count) {
     const from = userTotal ? userOffset + 1 : 0;
     const to = userOffset + rows.length;
-    count.textContent = 'showing ' + from + 'â€“' + to + ' of ' + userTotal +
-      ' Â· page: ' + ((data && data.counts && data.counts.on_page_paid) || 0) + ' paid Â· ' +
+    count.textContent = 'showing ' + from + '–' + to + ' of ' + userTotal +
+      ' · page: ' + ((data && data.counts && data.counts.on_page_paid) || 0) + ' paid · ' +
       ((data && data.counts && data.counts.on_page_free) || 0) + ' free';
   }
   if (!rows.length) {
@@ -5779,7 +5779,7 @@ function renderUsers(rows, data) {
     + '<th style="text-align:center;padding:8px 10px;">Plan</th>'
     + '<th style="text-align:left;padding:8px 10px;">Valid until</th>'
     + '<th style="text-align:left;padding:8px 10px;">Referred by</th>'
-    + '<th style="text-align:right;padding:8px 10px;">â‚¹51</th>'
+    + '<th style="text-align:right;padding:8px 10px;">₹51</th>'
     + '</tr>';
   const body = rows.map(function (u) {
     const plan = u.paid
@@ -5789,17 +5789,17 @@ function renderUsers(rows, data) {
     const refBy = u.referred_by_user_id
       ? '<div>' + esc(u.referred_by_email || u.referred_by_user_id) + '</div>'
         + '<div style="font-size:11px;color:#888;">' + esc(u.referral_code || '') + '</div>'
-      : '<span style="color:#999;font-size:12px;">â€”</span>';
+      : '<span style="color:#999;font-size:12px;">—</span>';
     const commission = u.commission_amount != null
       ? referralMoney(u.commission_amount) + '<div style="font-size:11px;color:#888;">' + esc(u.commission_status || '') + '</div>'
-      : '<span style="color:#999;font-size:12px;">â€”</span>';
+      : '<span style="color:#999;font-size:12px;">—</span>';
     return '<tr style="border-top:1px solid #f0f0f0;">'
       + '<td style="padding:8px 10px;"><div style="font-weight:600;">' + esc(u.email || u.name || u.user_id) + '</div>'
       + '<div style="font-size:11px;color:#888;">' + esc(u.user_id) + '</div></td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(u.signed_up_at) + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(u.last_sign_in_at) + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + plan + '</td>'
-      + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + (u.paid ? referralDate(u.subscription_end) : 'â€”') + '</td>'
+      + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + (u.paid ? referralDate(u.subscription_end) : '—') + '</td>'
       + '<td style="padding:8px 10px;">' + refBy + '</td>'
       + '<td style="padding:8px 10px;text-align:right;">' + commission + '</td>'
       + '</tr>';
@@ -5883,7 +5883,7 @@ async function loadSubscriptions() {
   if (!wrap) return;
   const status = (document.getElementById('subStatus') || {}).value || '';
   const search = (document.getElementById('subSearch') || {}).value || '';
-  wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading subscriptionsâ€¦</div>';
+  wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading subscriptions…</div>';
   try {
     const qs = new URLSearchParams({ rail: subRail, status: status, search: search, limit: '300' });
     const res = await authedFetch('/api/admin/subscriptions?' + qs.toString(), { credentials: 'same-origin' });
@@ -5902,7 +5902,7 @@ function renderSubscriptions(rows) {
   const count = document.getElementById('subCount');
   const playCount = rows.filter(function (r) { return r.rail === 'play'; }).length;
   const webCount = rows.filter(function (r) { return r.rail === 'web'; }).length;
-  if (count) count.textContent = rows.length + ' shown Â· ' + playCount + ' Play Â· ' + webCount + ' Web';
+  if (count) count.textContent = rows.length + ' shown · ' + playCount + ' Play · ' + webCount + ' Web';
   if (!rows.length) {
     wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">No subscription matches those filters.</div>';
     return;
@@ -5915,7 +5915,7 @@ function renderSubscriptions(rows) {
     + '<th style="text-align:left;padding:8px 10px;">Valid until</th>'
     + '<th style="text-align:left;padding:8px 10px;">Order / payment id</th>'
     + '<th style="text-align:left;padding:8px 10px;">Referred by</th>'
-    + '<th style="text-align:right;padding:8px 10px;">â‚¹51</th>'
+    + '<th style="text-align:right;padding:8px 10px;">₹51</th>'
     + '</tr>';
   const body = rows.map(function (r) {
     const customer = (r.email || r.name || r.customer_user_id);
@@ -5925,7 +5925,7 @@ function renderSubscriptions(rows) {
       : '<span style="color:#999;font-size:12px;">not referred</span>';
     const commission = r.commission_amount != null
       ? referralMoney(r.commission_amount) + '<div style="font-size:11px;color:#888;">' + esc(r.commission_status || '') + '</div>'
-      : '<span style="color:#999;font-size:12px;">â€”</span>';
+      : '<span style="color:#999;font-size:12px;">—</span>';
     const statusCell = r.is_active
       ? '<span style="background:#dcfce7;color:#166534;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">ACTIVE</span>'
       : '<span style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">' +
@@ -5934,10 +5934,10 @@ function renderSubscriptions(rows) {
       + '<td style="padding:8px 10px;"><div style="font-weight:600;">' + esc(customer) + '</div>'
       + '<div style="font-size:11px;color:#888;">' + esc(r.customer_user_id) + '</div></td>'
       + '<td style="padding:8px 10px;text-align:center;">' + subRailBadge(r.rail) + '</td>'
-      + '<td style="padding:8px 10px;font-size:12px;">' + esc(r.product_id || 'â€”') + '</td>'
+      + '<td style="padding:8px 10px;font-size:12px;">' + esc(r.product_id || '—') + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + statusCell + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(r.current_end) + '</td>'
-      + '<td style="padding:8px 10px;font-family:monospace;font-size:11px;">' + esc(r.store_ref || 'â€”') + '</td>'
+      + '<td style="padding:8px 10px;font-family:monospace;font-size:11px;">' + esc(r.store_ref || '—') + '</td>'
       + '<td style="padding:8px 10px;">' + refBy + '</td>'
       + '<td style="padding:8px 10px;text-align:right;">' + commission + '</td>'
       + '</tr>';
@@ -6264,7 +6264,7 @@ function createCardColorController(cfg) {
         const ratio = contrastRatio(bg, text);
         const ok = ratio >= 4.5;
         contrastEl.textContent =
-          'Contrast ' + ratio.toFixed(1) + ':1' + (ok ? ' â€” readable' : ' â€” too low, text may be hard to read');
+          'Contrast ' + ratio.toFixed(1) + ':1' + (ok ? ' — readable' : ' — too low, text may be hard to read');
         contrastEl.className = ok ? 'contrast-ok' : 'contrast-bad';
       } else if (bg) {
         contrastEl.textContent = 'Text color auto (contrast ' +
@@ -6418,7 +6418,7 @@ function clearAlbumColor(which) {
 //
 // Deliberately NOT folded into trackColorCtl. That controller is a
 // background+TEXT PAIR with a live preview of a CARD, whereas this is a single
-// colour for a different surface â€” the compact player bar at the bottom of the
+// colour for a different surface — the compact player bar at the bottom of the
 // screen. Sharing the pair would make its live preview claim to show something it
 // does not control, and would put a "text color" field on the form that the mini
 // player has no use for.
@@ -6502,10 +6502,10 @@ function setPaletteHint(id, text, cls) {
 // admin-only same-origin proxy so the feature still works on every host.
 async function loadPaletteFor(url, hintId, swatchId, ctl, label) {
   if (!url) {
-    setPaletteHint(hintId, 'No cover uploaded for this ' + label + ' yet ï¿½ set a color manually below.', 'error');
+    setPaletteHint(hintId, 'No cover uploaded for this ' + label + ' yet � set a color manually below.', 'error');
     return;
   }
-  setPaletteHint(hintId, 'Reading coverï¿½', 'loading');
+  setPaletteHint(hintId, 'Reading cover�', 'loading');
 
   const collect = (img) => extractPaletteFromImage(img);
   let colors = null;
@@ -6530,7 +6530,7 @@ async function loadPaletteFor(url, hintId, swatchId, ctl, label) {
     return;
   }
   renderPaletteSwatches(swatchId, colors, ctl);
-  setPaletteHint(hintId, 'Top colors from the cover ï¿½ click one to use it:', 'hint');
+  setPaletteHint(hintId, 'Top colors from the cover � click one to use it:', 'hint');
 }
 
 // The cover currently shown in the track form: the uploaded thumbnail, or the
@@ -6791,7 +6791,7 @@ async function saveTrack() {
     toast(id ? 'Updated' : 'Created');
     closeModal();
     loadTracks();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
   finally { unlock(); }
 }
 
@@ -6803,7 +6803,7 @@ async function deleteTrack(id) {
     if (!res.ok) throw new Error('Delete failed');
     toast('Deleted');
     loadTracks();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
   finally { showLoading(false); unlock(); }
 }
 
@@ -6835,17 +6835,17 @@ function playAudioUpload(kind) {
   const isPlaying = !audio.paused && !audio.ended;
   if (isPlaying) {
     audio.pause();
-    if (btn) btn.textContent = 'â–¶ Play';
+    if (btn) btn.textContent = '▶ Play';
     if (statusEl) statusEl.textContent = 'Paused';
     return;
   }
   audio.pause();
   audio.src = '/api/admin/audio/file?path=' + encodeURIComponent(path);
   audio.play().then(function () {
-    if (btn) btn.textContent = 'â¸ Pause';
-    if (statusEl) statusEl.textContent = 'Playing â–¶';
+    if (btn) btn.textContent = '⏸ Pause';
+    if (statusEl) statusEl.textContent = 'Playing ▶';
   }).catch(function () {
-    if (btn) btn.textContent = 'â–¶ Play';
+    if (btn) btn.textContent = '▶ Play';
     if (statusEl) statusEl.textContent = 'Playback error';
   });
 }
@@ -6874,7 +6874,7 @@ async function handleKaraokeUpload(input) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Upload failed');
     document.getElementById('fKaraoke').value = data.storage_path;
-    document.getElementById('karaokeStatus').textContent = 'Uploaded âœ“ ' + (data.storage_path.split('/').pop() || '');
+    document.getElementById('karaokeStatus').textContent = 'Uploaded ✓ ' + (data.storage_path.split('/').pop() || '');
   } catch (e) { document.getElementById('karaokeStatus').textContent = 'Error: ' + e.message; }
   input.value = '';
 }
@@ -6915,8 +6915,8 @@ function playRingtoneUpload() {
   audio.play().catch(() => { statusEl.textContent = 'Could not play ringtone (check bucket CORS)'; });
 }
 
-// Full-length ringtone SOURCE (migration 066, item 25). Same MP3 rule and the same
-// R2 preview as the short clip, uploaded under its own kind so the two files stay
+// Full-length ringtone SOURCE (migration 066, item 25). Same MP3 rule and the same R2
+// preview as the short clip, uploaded under its own kind so the two files stay
 // separate: the clip is the ready-made ringtone, the source is what the app cuts
 // 25-30 s windows from.
 async function handleRingtoneSourceUpload(input) {
@@ -6951,10 +6951,10 @@ function playRingtoneSourceUpload() {
   audio.src = r2Base + '/' + path.split('/').map(encodeURIComponent).join('/');
   audio.play().catch(() => { statusEl.textContent = 'Could not play the source (check bucket CORS)'; });
 }
-
-async function handleThumbUpload(input) {  const file = input.files[0];
+async function handleThumbUpload(input) {
+  const file = input.files[0];
   if (!file) return;
-  // Strict: track thumbnails must be WebP and exactly 1024Ã—1024.
+  // Strict: track thumbnails must be WebP and exactly 1024×1024.
   if (!file.type || file.type !== 'image/webp') { toast('Thumbnail must be a WebP image'); input.value = ''; return; }
   const dims = await new Promise((resolve) => {
     const img = new Image();
@@ -6964,7 +6964,7 @@ async function handleThumbUpload(input) {  const file = input.files[0];
     img.src = url;
   });
   if (!dims) { toast('Could not read the thumbnail image'); input.value = ''; return; }
-  if (dims.w !== 1024 || dims.h !== 1024) { toast('Thumbnail must be exactly 1024Ã—1024 pixels'); input.value = ''; return; }
+  if (dims.w !== 1024 || dims.h !== 1024) { toast('Thumbnail must be exactly 1024×1024 pixels'); input.value = ''; return; }
   document.getElementById('thumbStatus').textContent = 'Uploading...';
   const form = new FormData(); form.append('file', file); form.append('kind', 'track_thumb');
   try {
@@ -6995,8 +6995,8 @@ async function loadAffiliates() {
     // Populate the coupon-affiliate dropdown
     const sel = document.getElementById('cpAffiliate');
     sel.innerHTML = data.length === 0
-      ? '<option value="">â€” no affiliates yet â€”</option>'
-      : data.map(a => `<option value="${a.id}">${esc(a.name)}${a.commission_amount ? ' (â‚¹' + a.commission_amount + '/sale)' : ''}</option>`).join('');
+      ? '<option value="">— no affiliates yet —</option>'
+      : data.map(a => `<option value="${a.id}">${esc(a.name)}${a.commission_amount ? ' (₹' + a.commission_amount + '/sale)' : ''}</option>`).join('');
 
     const couponsRes = await authedFetch('/api/admin/coupons', { credentials: 'same-origin' });
     const coupons = await couponsRes.json();
@@ -7005,19 +7005,19 @@ async function loadAffiliates() {
 
     const tbody = document.getElementById('affTbody');
     if (data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No affiliates yet â€” create one above.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No affiliates yet — create one above.</td></tr>';
       return;
     }
     const rows = [];
     data.forEach(a => {
       const ac = couponByAff[a.id] || [];
-      const refCode = a.referrer_code ? `<b>${esc(a.referrer_code)}</b>` : '<span style="color:#aaa;">â€” none â€”</span>';
+      const refCode = a.referrer_code ? `<b>${esc(a.referrer_code)}</b>` : '<span style="color:#aaa;">— none —</span>';
       if (ac.length === 0) {
         rows.push(`<tr>
           <td>${esc(a.name)}</td>
           <td>${refCode}</td>
-          <td style="color:#aaa;">â€” no coupon yet â€”</td>
-          <td>â‚¹${a.commission_amount || 0}</td>
+          <td style="color:#aaa;">— no coupon yet —</td>
+          <td>₹${a.commission_amount || 0}</td>
           <td>-</td>
           <td>-</td>
           <td class="actions">
@@ -7030,7 +7030,7 @@ async function loadAffiliates() {
           <td>${esc(a.name)}</td>
           <td>${refCode}</td>
           <td><b>${esc(c.code)}</b></td>
-          <td>â‚¹${a.commission_amount || 0}</td>
+          <td>₹${a.commission_amount || 0}</td>
           <td>${c.redemption_count || 0}${c.max_redemptions ? ' / ' + c.max_redemptions : ''}</td>
           <td>${c.status === 'active' ? '<span style="color:#22c55e;">active</span>' : '<span style="color:#ef4444;">paused</span>'}</td>
           <td class="actions">
@@ -7052,13 +7052,13 @@ async function loadCommissions() {
     const data = await res.json();
     const tbody = document.getElementById('commTbody');
     tbody.innerHTML = data.length === 0
-      ? '<tr><td colspan="6" class="empty-state">No commissions yet â€” they appear after verified yearly purchases.</td></tr>'
+      ? '<tr><td colspan="6" class="empty-state">No commissions yet — they appear after verified yearly purchases.</td></tr>'
       : data.map(c => `<tr>
           <td>${c.created_at ? new Date(c.created_at).toLocaleString() : ''}</td>
           <td>${esc(c.affiliate?.name || c.affiliate_id)}</td>
           <td>${esc(c.purchaser_user_id)}</td>
           <td>${esc(c.product_id)}</td>
-          <td><b>â‚¹${c.commission_amount || 0}</b></td>
+          <td><b>₹${c.commission_amount || 0}</b></td>
           <td>${esc(c.status)}</td>
         </tr>`).join('');
   } catch (e) { toast('Failed to load commissions: ' + e.message); }
@@ -7088,7 +7088,7 @@ async function createAffiliate() {
     document.getElementById('afAmount').value = '';
     document.getElementById('afRef').value = '';
     loadAffiliates();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
   finally { showLoading(false); unlock(); }
 }
 
@@ -7104,9 +7104,9 @@ async function showAffiliateQr(id, name) {
     const dl = document.getElementById('qrDownload');
     dl.href = url;
     dl.setAttribute('download', (name || 'affiliate').replace(/[^a-z0-9]+/gi, '-') + '-qr.png');
-    document.getElementById('qrTitle').textContent = 'QR Code â€” ' + name;
+    document.getElementById('qrTitle').textContent = 'QR Code — ' + name;
     document.getElementById('qrModal').style.display = 'flex';
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
 }
 
 function closeQrModal() { document.getElementById('qrModal').style.display = 'none'; }
@@ -7134,7 +7134,7 @@ async function createCoupon() {
     document.getElementById('cpMax').value = '';
     document.getElementById('cpExpires').value = '';
     loadAffiliates();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
   finally { showLoading(false); unlock(); }
 }
 
@@ -7149,7 +7149,7 @@ async function toggleCoupon(id, status) {
     if (!res.ok) { const e = await res.json(); throw new Error(e.error || 'Update failed'); }
     toast('Coupon ' + status);
     loadAffiliates();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
   finally { unlock(); }
 }
 
@@ -7165,12 +7165,12 @@ async function deleteAffiliate(id) {
     if (!res.ok) { const e = await res.json(); throw new Error(e.error || 'Delete failed'); }
     toast('Affiliate deleted');
     loadAffiliates();
-  } catch (e) { if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message); }
+  } catch (e) { if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message); }
   finally { showLoading(false); unlock(); }
 }
 
 // ==================================================================
-// Partner Program â€” review queue, due diligence and approval
+// Partner Program — review queue, due diligence and approval
 // ==================================================================
 //
 // Workflow this panel implements:
@@ -7243,24 +7243,24 @@ async function loadPartners() {
       var issued = p.referrerCode
         ? '<div style="font-size:12px;"><b>' + esc(p.referrerCode) + '</b></div>' +
           (p.couponCode ? '<div style="font-size:12px;color:#666;">' + esc(p.couponCode) + '</div>' : '')
-        : '<span style="color:#aaa;">â€”</span>';
+        : '<span style="color:#aaa;">—</span>';
       var emailCell = p.emailVerified
         ? '<span style="color:#22c55e;font-size:12px;">verified</span>'
         : '<span style="color:#d97706;font-size:12px;">unverified</span>';
       var name = p.displayName || p.legalName || '(no name yet)';
       return '<tr>' +
         '<td><b>' + esc(name) + '</b><div style="font-size:12px;color:#666;">' + esc(p.email) + '</div></td>' +
-        '<td>' + esc(p.applicantType || 'â€”') + (p.entityType ? '<div style="font-size:12px;color:#666;">' + esc(p.entityType) + '</div>' : '') + '</td>' +
+        '<td>' + esc(p.applicantType || '—') + (p.entityType ? '<div style="font-size:12px;color:#666;">' + esc(p.entityType) + '</div>' : '') + '</td>' +
         '<td>' + partnerStatusBadge(p.status) + '</td>' +
         '<td>' + emailCell + '</td>' +
         '<td>' + (p.documentCount || 0) + '</td>' +
-        '<td style="font-size:12px;">' + (p.submittedAt ? new Date(p.submittedAt).toLocaleString() : 'â€”') + '</td>' +
+        '<td style="font-size:12px;">' + (p.submittedAt ? new Date(p.submittedAt).toLocaleString() : '—') + '</td>' +
         '<td>' + issued + '</td>' +
         '<td class="actions"><button class="btn btn-secondary btn-sm" onclick="openPartner(\'' + p.id + '\')">Review</button></td>' +
         '</tr>';
     }).join('');
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Failed to load partners: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Failed to load partners: ' + e.message);
   } finally { showLoading(false); }
 }
 
@@ -7294,7 +7294,7 @@ async function openPartner(id) {
     // style.display, NOT classList.add('open').
     //
     // This used to be classList.add('open'), and THERE IS NO `.open` CSS RULE
-    // ANYWHERE in this file â€” not for .modal, not for #partnerModal. Adding a
+    // ANYWHERE in this file — not for .modal, not for #partnerModal. Adding a
     // class with no rule changes nothing, so `.modal { display: none }` won and
     // the modal NEVER APPEARED for anyone. The symptom was exactly what an
     // operator reported: clicking Review showed the loading spinner, the request
@@ -7304,7 +7304,7 @@ async function openPartner(id) {
     // confirmModal, credModal). This now matches them.
     document.getElementById('partnerModal').style.display = 'flex';
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Failed to load application: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Failed to load application: ' + e.message);
   } finally { showLoading(false); }
 }
 
@@ -7318,8 +7318,8 @@ function renderPartnerModal(data) {
 
   document.getElementById('pmTitle').textContent = p.displayName || p.legalName || 'Partner application';
   document.getElementById('pmSubtitle').innerHTML =
-    esc(p.email) + ' &nbsp;Â·&nbsp; ' + partnerStatusBadge(p.status) +
-    ' &nbsp;Â·&nbsp; applied ' + (p.submittedAt ? new Date(p.submittedAt).toLocaleString() : 'â€”');
+    esc(p.email) + ' &nbsp;·&nbsp; ' + partnerStatusBadge(p.status) +
+    ' &nbsp;·&nbsp; applied ' + (p.submittedAt ? new Date(p.submittedAt).toLocaleString() : '—');
 
   // Reviewer guidance, shown for the states that need a human decision.
   var notice = '';
@@ -7337,7 +7337,7 @@ function renderPartnerModal(data) {
       '</div>';
   } else if (p.status === 'approved') {
     notice = '<div style="background:#e8f5ec;border:1px solid #cfe6d6;border-radius:8px;padding:12px;margin:12px 0;font-size:13px;color:#1f7a45;">' +
-      '<b>Approved</b> â€” the QR referrer code and discount coupon below are live. Re-approving would return the same artefacts, not create new ones.</div>';
+      '<b>Approved</b> — the QR referrer code and discount coupon below are live. Re-approving would return the same artefacts, not create new ones.</div>';
   } else if (p.status === 'rejected') {
     notice = '<div style="background:#fdeceb;border:1px solid #f2cfcc;border-radius:8px;padding:12px;margin:12px 0;font-size:13px;color:#a32b2b;">' +
       '<b>Not approved</b>' + (p.decisionNote ? ': ' + esc(p.decisionNote) : '') + '</div>';
@@ -7346,7 +7346,7 @@ function renderPartnerModal(data) {
 
   // --- Identity block ---
   function row(label, value, mono) {
-    var v = (value === null || value === undefined || value === '') ? '<span style="color:#aaa;">â€”</span>' : esc(value);
+    var v = (value === null || value === undefined || value === '') ? '<span style="color:#aaa;">—</span>' : esc(value);
     return '<div style="display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px solid #f3f3f3;font-size:13px;">' +
       '<span style="color:#666;">' + esc(label) + '</span>' +
       '<span style="font-weight:' + (mono ? '600' : '500') + ';text-align:right;font-family:' + (mono ? 'ui-monospace,monospace' : 'inherit') + ';">' + v + '</span></div>';
@@ -7375,11 +7375,11 @@ function renderPartnerModal(data) {
   sections.push('<h3 style="font-size:14px;margin:18px 0 6px;">Identifiers</h3>' +
     row('PAN', p.panNumber, true) +
     row('GSTIN', p.gstin, true) +
-    row('Aadhaar (last 4)', p.aadhaarLast4 ? ('â€¢â€¢â€¢â€¢ ' + p.aadhaarLast4 + (p.aadhaarConsent ? ' (consented)' : '')) : null));
+    row('Aadhaar (last 4)', p.aadhaarLast4 ? ('•••• ' + p.aadhaarLast4 + (p.aadhaarConsent ? ' (consented)' : '')) : null));
 
   sections.push('<h3 style="font-size:14px;margin:18px 0 6px;">Payout details</h3>' +
     row('Account holder', p.bankAccountName) +
-    row('Account number', p.bankAccountLast4 ? ('â€¢â€¢â€¢â€¢' + p.bankAccountLast4) : null) +
+    row('Account number', p.bankAccountLast4 ? ('••••' + p.bankAccountLast4) : null) +
     row('IFSC', p.bankIfsc, true));
 
   sections.push('<h3 style="font-size:14px;margin:18px 0 6px;">Promotion</h3>' +
@@ -7387,10 +7387,10 @@ function renderPartnerModal(data) {
     row('Plan', p.promotionPlan));
 
   sections.push('<h3 style="font-size:14px;margin:18px 0 6px;">Consent recorded</h3>' +
-    row('Terms accepted', p.termsAccepted ? ('yes Â· v' + (p.termsVersion || 'â€”') + ' Â· ' + fmtTs(p.termsAcceptedAt)) : 'no') +
-    row('Privacy accepted', p.privacyAcceptedAt ? ('yes Â· v' + (p.privacyVersion || 'â€”') + ' Â· ' + fmtTs(p.privacyAcceptedAt)) : 'no') +
+    row('Terms accepted', p.termsAccepted ? ('yes · v' + (p.termsVersion || '—') + ' · ' + fmtTs(p.termsAcceptedAt)) : 'no') +
+    row('Privacy accepted', p.privacyAcceptedAt ? ('yes · v' + (p.privacyVersion || '—') + ' · ' + fmtTs(p.privacyAcceptedAt)) : 'no') +
     row('Truthfulness declared', p.truthfulnessDeclared ? 'yes' : 'no') +
-    row('Email verified', p.emailVerified ? ('yes Â· ' + fmtTs(p.emailVerifiedAt)) : 'no'));
+    row('Email verified', p.emailVerified ? ('yes · ' + fmtTs(p.emailVerifiedAt)) : 'no'));
 
   if (p.purgeAfter) {
     sections.push('<div style="background:#f5f5f5;border-radius:6px;padding:8px 10px;margin-top:12px;font-size:12px;color:#666;">' +
@@ -7406,13 +7406,13 @@ function renderPartnerModal(data) {
       var badgeColor = d.reviewStatus === 'accepted' ? '#22c55e'
         : d.reviewStatus === 'rejected' ? '#ef4444' : '#d97706';
       var mismatch = (d.sniffedMimeType && d.mimeType && d.sniffedMimeType !== d.mimeType)
-        ? '<div style="color:#ef4444;font-size:11.5px;">âš  declared ' + esc(d.mimeType) + ' but file is ' + esc(d.sniffedMimeType) + '</div>' : '';
+        ? '<div style="color:#ef4444;font-size:11.5px;">⚠ declared ' + esc(d.mimeType) + ' but file is ' + esc(d.sniffedMimeType) + '</div>' : '';
       return '<div style="border:1px solid #eee;border-radius:8px;padding:12px;margin-bottom:10px;">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;">' +
         '<div style="min-width:0;">' +
         '<b style="font-size:13.5px;">' + esc(d.label) + '</b>' +
-        '<div style="font-size:12px;color:#666;word-break:break-all;">' + esc(d.originalFilename || 'document') + ' Â· ' + fmtBytesAdmin(d.sizeBytes) + ' Â· ' + esc(fmtTs(d.uploadedAt)) + '</div>' +
-        '<div style="font-size:11px;color:#999;font-family:ui-monospace,monospace;word-break:break-all;">sha256 ' + esc(String(d.sha256 || '').slice(0, 24)) + 'â€¦</div>' +
+        '<div style="font-size:12px;color:#666;word-break:break-all;">' + esc(d.originalFilename || 'document') + ' · ' + fmtBytesAdmin(d.sizeBytes) + ' · ' + esc(fmtTs(d.uploadedAt)) + '</div>' +
+        '<div style="font-size:11px;color:#999;font-family:ui-monospace,monospace;word-break:break-all;">sha256 ' + esc(String(d.sha256 || '').slice(0, 24)) + '…</div>' +
         mismatch +
         (d.reviewNote ? '<div style="font-size:12px;color:#a32b2b;margin-top:4px;">' + esc(d.reviewNote) + '</div>' : '') +
         '</div>' +
@@ -7436,7 +7436,7 @@ function renderPartnerModal(data) {
       row('Coupon code', data.issued.coupon ? data.issued.coupon.code : null, true) +
       row('Coupon status', data.issued.coupon ? data.issued.coupon.status : null) +
       row('Redemptions', data.issued.coupon ? (data.issued.coupon.redemptionCount + (data.issued.coupon.maxRedemptions ? ' / ' + data.issued.coupon.maxRedemptions : '')) : null) +
-      row('Commission / yearly sale', 'â‚¹' + (data.issued.commissionAmount || 0)) +
+      row('Commission / yearly sale', '₹' + (data.issued.commissionAmount || 0)) +
       '</div>' +
       '<div style="font-size:11.5px;color:#666;margin-top:8px;word-break:break-all;">' + esc(data.issued.installUrl || '') + '</div>' +
       '</div>';
@@ -7462,8 +7462,8 @@ function ageFromDob(dob) {
 }
 
 function fmtTs(v) {
-  if (!v) return 'â€”';
-  try { return new Date(v).toLocaleString(); } catch (e) { return 'â€”'; }
+  if (!v) return '—';
+  try { return new Date(v).toLocaleString(); } catch (e) { return '—'; }
 }
 
 function fmtBytesAdmin(n) {
@@ -7476,7 +7476,7 @@ function fmtBytesAdmin(n) {
 async function viewPartnerDoc(partnerId, docId) {
   // The document is streamed through our own route (not a public URL) and is
   // audited server-side on every open. Opening it is therefore a deliberate,
-  // recorded action â€” hence the confirmation.
+  // recorded action — hence the confirmation.
   if (!confirm('Open this document? Your access will be recorded in the audit trail.')) return;
   try {
     showLoading(true);
@@ -7492,7 +7492,7 @@ async function viewPartnerDoc(partnerId, docId) {
     // Give the new tab a moment, then release the object URL.
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast(e.message);
+    if (e.message !== 'Session expired — sign in again.') toast(e.message);
   } finally { showLoading(false); }
 }
 
@@ -7517,7 +7517,7 @@ async function reviewPartnerDoc(partnerId, docId, status) {
     await openPartner(partnerId);
     loadPartners();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   } finally { showLoading(false); unlock(); }
 }
 
@@ -7526,7 +7526,7 @@ function renderPartnerActions(data) {
   var host = document.getElementById('pmActions');
   var parts = [];
 
-  // EMAIL ATTESTATION â€” the replacement for the emailed verification link.
+  // EMAIL ATTESTATION — the replacement for the emailed verification link.
   //
   // Shown FIRST and for any status, because it is the gate on everything else:
   // an unattested partner cannot complete their details, upload documents or
@@ -7567,7 +7567,7 @@ function renderPartnerActions(data) {
     '<p style="font-size:12.5px;color:#555;margin:6px 0 12px;">' +
     'This creates the affiliate record, the QR referrer code and the discount coupon in one transaction. Leave the codes blank to have them generated securely.</p>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">' +
-    '<div><label>Commission per yearly sale (â‚¹)</label><input id="apCommission" type="number" min="0" value="0" style="width:160px;"></div>' +
+    '<div><label>Commission per yearly sale (₹)</label><input id="apCommission" type="number" min="0" value="0" style="width:160px;"></div>' +
     '<div><label>Referrer code (optional)</label><input id="apRef" placeholder="auto" style="width:170px;"></div>' +
     '<div><label>Coupon code (optional)</label><input id="apCoupon" placeholder="auto" style="width:170px;"></div>' +
     '<div><label>Max redemptions (optional)</label><input id="apMax" type="number" min="1" placeholder="unlimited" style="width:150px;"></div>' +
@@ -7611,7 +7611,7 @@ async function partnerDecision(id, decision) {
     closePartnerModal();
     loadPartners();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   } finally { showLoading(false); unlock(); }
 }
 
@@ -7649,11 +7649,11 @@ async function approvePartner(id) {
     });
     if (!res.ok) { var e = await res.json(); throw new Error(e.error || 'Approval failed'); }
     var d = await res.json();
-    toast('Partner approved â€” referrer ' + d.referrerCode + ', coupon ' + d.couponCode);
+    toast('Partner approved — referrer ' + d.referrerCode + ', coupon ' + d.couponCode);
     await openPartner(id);
     loadPartners();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   } finally { showLoading(false); unlock(); }
 }
 
@@ -7691,7 +7691,7 @@ async function attestPartnerEmail(id) {
     await openPartner(id);
     loadPartners();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   } finally { showLoading(false); unlock(); }
 }
 
@@ -7699,7 +7699,7 @@ async function attestPartnerEmail(id) {
 //
 // THIS REVERSES AN EARLIER DESIGN, DELIBERATELY. The comment here used to read
 // that the admin "never chooses or sees" the password, because it was emailed
-// by the server â€” which also kept this screen from becoming a place a password
+// by the server — which also kept this screen from becoming a place a password
 // is displayed and copied around.
 //
 // The portal now sends no automatic email at all, so the admin IS the delivery
@@ -7715,7 +7715,7 @@ async function issuePartnerCredentials(id) {
   if (!confirm(
     'Issue NEW sign-in credentials for this partner?\n\n' +
     'Their Partner ID stays the same. A new password will be generated and ' +
-    'shown to you ONCE to pass on to them â€” it is not emailed, and it cannot ' +
+    'shown to you ONCE to pass on to them — it is not emailed, and it cannot ' +
     'be retrieved afterwards. Any existing password will stop working. If they ' +
     'were locked out, this also unlocks the account.'
   )) return;
@@ -7745,7 +7745,7 @@ async function issuePartnerCredentials(id) {
     }
     await openPartner(id);
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   } finally { showLoading(false); unlock(); }
 }
 
@@ -7804,7 +7804,7 @@ function fallbackCopy(text, done) {
   document.body.appendChild(ta);
   ta.select();
   try { document.execCommand('copy'); done(); }
-  catch (e) { toast('Could not copy automatically â€” select the password and copy it manually.'); }
+  catch (e) { toast('Could not copy automatically — select the password and copy it manually.'); }
   document.body.removeChild(ta);
 }
 
@@ -7828,7 +7828,7 @@ function renderPartnerAudit(rows) {
           .join(', ');
       }
       var transition = (a.from_status && a.to_status)
-        ? (' <span style="color:#666;">(' + esc(a.from_status) + ' â†’ ' + esc(a.to_status) + ')</span>') : '';
+        ? (' <span style="color:#666;">(' + esc(a.from_status) + ' → ' + esc(a.to_status) + ')</span>') : '';
       return '<tr>' +
         '<td style="font-size:12px;">' + esc(fmtTs(a.created_at)) + '</td>' +
         '<td style="font-size:12px;">' + esc(a.actor || a.actor_type) + '</td>' +
@@ -7880,13 +7880,13 @@ function arrangeTrackSearchResults() {
   }
   const el = document.getElementById('arrangeTrackResults');
   if (!list.length) {
-    el.innerHTML = '<span class="empty-state" style="color:#999;">' + (q ? 'No matching songs.' : 'No songs left â€” every song is already featured.') + '</span>';
+    el.innerHTML = '<span class="empty-state" style="color:#999;">' + (q ? 'No matching songs.' : 'No songs left — every song is already featured.') + '</span>';
     return;
   }
   // Show at most 50 search hits so the panel stays light even with 10k tracks.
   el.innerHTML = list.slice(0, 50).map((t) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f3f4f6;">
     ${t.thumbnail ? '<img class="thumb-preview" src="'+esc(t.thumbnail)+'" onerror="this.style.display=\'none\'">' : ''}
-    <div style="flex:1;min-width:0;"><b style="font-size:13px;">${esc(t.title)}</b><div style="font-size:12px;color:#666;">${esc(t.artist_names_text || (t.artist_names || []).join(', '))}${t.album ? ' Â· ' + esc(t.album) : ''}</div></div>
+    <div style="flex:1;min-width:0;"><b style="font-size:13px;">${esc(t.title)}</b><div style="font-size:12px;color:#666;">${esc(t.artist_names_text || (t.artist_names || []).join(', '))}${t.album ? ' · ' + esc(t.album) : ''}</div></div>
     <button class="btn btn-primary btn-sm" onclick="pinTrack('${t.id}')">Pin</button>
   </div>`).join('');
 }
@@ -7903,8 +7903,8 @@ function renderArrangeTracks() {
       ${t.thumbnail ? '<img class="thumb-preview" src="'+esc(t.thumbnail)+'" onerror="this.style.display=\'none\'">' : ''}
       <div style="flex:1;min-width:0;"><b style="font-size:13px;">${esc(t.title)}</b><div style="font-size:12px;color:#666;">${esc(t.artist_names_text || (t.artist_names || []).join(', '))}</div></div>
       <div class="actions">
-        <button class="btn btn-secondary btn-sm" ${i === 0 ? 'disabled' : ''} onclick="moveTrack('${t.id}', -1)" title="Move up">â–²</button>
-        <button class="btn btn-secondary btn-sm" ${i === f.length - 1 ? 'disabled' : ''} onclick="moveTrack('${t.id}', 1)" title="Move down">â–¼</button>
+        <button class="btn btn-secondary btn-sm" ${i === 0 ? 'disabled' : ''} onclick="moveTrack('${t.id}', -1)" title="Move up">▲</button>
+        <button class="btn btn-secondary btn-sm" ${i === f.length - 1 ? 'disabled' : ''} onclick="moveTrack('${t.id}', 1)" title="Move down">▼</button>
         <button class="btn btn-danger btn-sm" onclick="unpinTrack('${t.id}')">Remove</button>
       </div>
     </div>`).join('');
@@ -7924,8 +7924,8 @@ function renderArrangeAlbums() {
       ${a.cover_url ? '<img class="thumb-preview" src="'+esc(a.cover_url)+'" onerror="this.style.display=\'none\'">' : ''}
       <div style="flex:1;min-width:0;"><b style="font-size:13px;">${esc(a.name)}</b></div>
       <div class="actions">
-        <button class="btn btn-secondary btn-sm" ${i === 0 ? 'disabled' : ''} onclick="moveAlbum('${a.id}', -1)" title="Move up">â–²</button>
-        <button class="btn btn-secondary btn-sm" ${i === f.length - 1 ? 'disabled' : ''} onclick="moveAlbum('${a.id}', 1)" title="Move down">â–¼</button>
+        <button class="btn btn-secondary btn-sm" ${i === 0 ? 'disabled' : ''} onclick="moveAlbum('${a.id}', -1)" title="Move up">▲</button>
+        <button class="btn btn-secondary btn-sm" ${i === f.length - 1 ? 'disabled' : ''} onclick="moveAlbum('${a.id}', 1)" title="Move down">▼</button>
         <button class="btn btn-danger btn-sm" onclick="unpinAlbum('${a.id}')">Remove</button>
       </div>
     </div>`).join('');
@@ -7950,7 +7950,7 @@ async function loadArrangeTracks() {
     renderTracks();
     renderArrangeTracks();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Failed: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Failed: ' + e.message);
   } finally { showLoading(false); }
 }
 
@@ -7961,7 +7961,7 @@ async function loadArrangeAlbums() {
     albums = await res.json();
     renderArrangeAlbums();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Failed to load albums: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Failed to load albums: ' + e.message);
   } finally { showLoading(false); }
 }
 
@@ -7980,7 +7980,7 @@ async function saveFeaturedTracks() {
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || 'Save failed'); }
     toast('Song order saved');
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   } finally { showLoading(false); unlock(); }
 }
 
@@ -7998,7 +7998,7 @@ async function saveFeaturedAlbums() {
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || 'Save failed'); }
     toast('Album order saved');
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   } finally { showLoading(false); unlock(); }
 }
 
@@ -8090,7 +8090,7 @@ function notTrendingTracks() {
 
 function trendingTrackSubtitle(t) {
   const artists = t.artist_names_text || (t.artist_names || []).join(', ');
-  return esc(artists) + (t.album ? ' Â· ' + esc(t.album) : '');
+  return esc(artists) + (t.album ? ' · ' + esc(t.album) : '');
 }
 
 // ----- Top Trending: play-count bonus (round 5, item 10) -----
@@ -8155,7 +8155,7 @@ function renderArrangeTrending() {
             <button class="btn btn-secondary btn-sm" onclick="saveTrendingBonus('${t.id}', 0)" title="Remove the bonus">Clear</button>
           </div>
         </div>`).join('')
-      : '<span class="empty-state" style="color:#999;">No bonuses set â€” Top Trending is ranked by real global play count alone, which is the normal state.</span>';
+      : '<span class="empty-state" style="color:#999;">No bonuses set — Top Trending is ranked by real global play count alone, which is the normal state.</span>';
   }
   renderTrendingSearchResults();
 }
@@ -8198,7 +8198,7 @@ async function loadArrangeTrending() {
     renderTracks();
     renderArrangeTrending();
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Failed to load songs: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Failed to load songs: ' + e.message);
   } finally { showLoading(false); }
 }
 
@@ -8219,7 +8219,7 @@ async function saveTrendingTracks() {
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || 'Save failed'); }
     toast('Trending order saved');
   } catch (e) {
-    if (e.message !== 'Session expired â€” sign in again.') toast('Error: ' + e.message);
+    if (e.message !== 'Session expired — sign in again.') toast('Error: ' + e.message);
   } finally { showLoading(false); unlock(); }
 }
 
@@ -8258,12 +8258,12 @@ checkSession();
 </script>
 <script id="syncStudioScript">
 /* ======================================================================
-   LYRICS SYNC STUDIO  â€”  real-time Telugu lyric timing â†’ SRT
+   LYRICS SYNC STUDIO  —  real-time Telugu lyric timing → SRT
    ======================================================================
    WHAT IT DOES
      Plays the track's own audio (or a local audio/video reference file),
      lets the admin stamp each Telugu lyric line at the live playhead, and
-     writes the result into `synced_lyrics` â€” the exact SRT contract the
+     writes the result into `synced_lyrics` — the exact SRT contract the
      Flutter parser (`lib/modules/lyrics/lyric_parsing.dart`) and the admin
      validator (`isValidSrt`) already use.
 
@@ -8374,14 +8374,14 @@ checkSession();
     return Math.round(n * 1000) / 1000;
   }
 
-  /** mm:ss.mmm â€” the studio's own display format (matches the reference tool). */
+  /** mm:ss.mmm — the studio's own display format (matches the reference tool). */
   function fmtShort(sec) {
-    if (sec == null || !isFinite(sec)) return 'â€”';
+    if (sec == null || !isFinite(sec)) return '—';
     var ms = Math.round(Math.max(0, sec) * 1000);
     return pad(Math.floor(ms / 60000), 2) + ':' + pad(Math.floor((ms % 60000) / 1000), 2) + '.' + pad(ms % 1000, 3);
   }
 
-  /** mm:ss â€” for durations. */
+  /** mm:ss — for durations. */
   function fmtDur(sec) {
     var s = Math.max(0, Math.round(Number(sec) || 0));
     var h = Math.floor(s / 3600);
@@ -8389,7 +8389,7 @@ checkSession();
     return h ? h + ':' + body : body;
   }
 
-  /** HH:MM:SS,mmm â€” SubRip's own format, the only one this tool writes. */
+  /** HH:MM:SS,mmm — SubRip's own format, the only one this tool writes. */
   function fmtSrt(sec) {
     var ms = Math.round(Math.max(0, Number(sec) || 0) * 1000);
     return pad(Math.floor(ms / 3600000), 2) + ':' + pad(Math.floor((ms % 3600000) / 60000), 2) +
@@ -8398,7 +8398,7 @@ checkSession();
 
   /**
    * Parses `mm:ss.mmm`, `hh:mm:ss,mmm`, `mm:ss` or a bare `ss`.
-   * Returns null when the value is not a timestamp at all â€” the callers
+   * Returns null when the value is not a timestamp at all — the callers
    * report that back to the admin instead of guessing a default.
    */
   function parseTime(str) {
@@ -9639,8 +9639,8 @@ checkSession();
   // note, onsets inside 1.5 ms across 88 ground-truth cases).
   var PITCH_HOP = 0.04;         // seconds between analysis frames
   var PITCH_WIN = 640;          // analysis window, samples (~58 ms at 11025 Hz)
-  var PITCH_FMIN = 64;          // Hz â€” below C2, under the lowest singing voice
-  var PITCH_FMAX = 1000;        // Hz â€” above A5, over the highest singing voice
+  var PITCH_FMIN = 64;          // Hz — below C2, under the lowest singing voice
+  var PITCH_FMAX = 1000;        // Hz — above A5, over the highest singing voice
   var PITCH_THRESHOLD = 0.22;   // YIN absolute threshold
   var PITCH_REJECT = 0.55;      // above this a frame is unvoiced
   var PITCH_GATE = 0.045;       // RMS gate as a share of the loudest frame
@@ -9673,7 +9673,7 @@ checkSession();
     hover: null,
     dragging: false,
     // voice-note layer
-    pitch: null,           // { frames, hopSec, stats } â€” null until ready
+    pitch: null,           // { frames, hopSec, stats } — null until ready
     notes: [],             // [{ start, end, midi }]
     onsets: [],            // [seconds], sample-accurate
     pitchStatus: 'idle',   // idle | running | done | none | off
@@ -9682,7 +9682,7 @@ checkSession();
     pitchJob: null,
     pitchEntry: null,      // the cache entry this analysis belongs to
     pitchWindow: { lo: 48, hi: 72 },
-    flash: null,           // { t, until } â€” an onset the admin just snapped to
+    flash: null,           // { t, until } — an onset the admin just snapped to
     showNotes: true,
     snap: true
   };
@@ -10192,7 +10192,7 @@ checkSession();
     var i;
 
     if (job.phase === 0) {
-      // Pass 1 â€” frame RMS. The voicing gate is relative to the loudest frame,
+      // Pass 1 — frame RMS. The voicing gate is relative to the loudest frame,
       // so a quiet master and a hot master behave the same.
       while (job.frame < job.frames) {
         var base0 = job.frame * job.hopN;
@@ -10215,7 +10215,7 @@ checkSession();
       job.frame = 0;
     }
 
-    // Pass 2 â€” one YIN frame at a time.
+    // Pass 2 — one YIN frame at a time.
     while (job.frame < job.frames) {
       if (job.rms[job.frame] >= job.gate) yinFrame(job, job.frame);
       job.frame++;
@@ -10306,7 +10306,7 @@ checkSession();
 
   /**
    * Groups consecutive voiced frames whose pitch stays within `NOTE_TOLERANCE`
-   * semitones into notes â€” the piano-roll blocks. A one-frame excursion is
+   * semitones into notes — the piano-roll blocks. A one-frame excursion is
    * vibrato, not a new note, so a split needs two frames in a row.
    */
   function pitchNotes(job) {
@@ -10345,7 +10345,7 @@ checkSession();
    *
    * A squared-sum envelope ripples by several times inside one pitch period,
    * which makes a walk-back stop in the middle of the attack, so the envelope is
-   * the per-window peak of |x| â€” flat within a note, steep at its edge.
+   * the per-window peak of |x| — flat within a note, steep at its edge.
    */
   function pitchOnsets(job) {
     var rms = job.rms;
@@ -10599,7 +10599,7 @@ checkSession();
    * off the block it belongs to.
    *
    * The half-block of padding at the top and bottom is what stops the highest
-   * note of a song being clipped by the edge of the roll â€” the first version of
+   * note of a song being clipped by the edge of the roll — the first version of
    * this packer put C5 at two pixels from the top, which read as a line rather
    * than a note.
    */
