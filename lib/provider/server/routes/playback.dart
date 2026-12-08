@@ -91,6 +91,22 @@ class ServerPlaybackRoutes {
           ),
         );
 
+  /// Resolutions currently in progress, keyed exactly like the cache.
+  ///
+  /// Why this exists (owner's round-5 item 13: "playing a track takes 1-2 s").
+  /// mpv does not make one request per track: it sends HEAD, then GET, then
+  /// retries - and the route used to answer each of those independently, because
+  /// [_sourcedTrackCache] is only written AFTER the first resolve completes. So
+  /// every request that arrived while the first was still waiting on Supabase
+  /// started its OWN row read and signed-URL mint, and the first byte waited for
+  /// the slowest of several parallel round trips.
+  ///
+  /// With this map, the second and later requests for the same key JOIN the
+  /// resolution already running instead of repeating it: one Supabase round trip
+  /// per track, however many requests mpv makes. Failure is shared too, so a
+  /// track that cannot be resolved does not get re-queried three times.
+  final Map<String, Future<SourcedTrack?>> _inFlightSourcedTrack = {};
+
   Future<SourcedTrack?> _getSourcedTrack(
     Request request,
     String trackId, {
@@ -98,8 +114,7 @@ class ServerPlaybackRoutes {
   }) async {
     final key = _cacheKey(trackId, karaoke: karaoke);
 
-    // Return cached result if available — mpv sends HEAD, GET, and retries,
-    // so without caching we hit Supabase 3-4× per track (~2-3s wasted each).
+    // Return cached result if available — mpv sends HEAD, GET, and retries.
     // A cached URL older than [_streamUrlMaxAge] is treated as a miss so a
     // stale/expired URL is re-resolved fresh on retry.
     final cached = _sourcedTrackCache[key];
@@ -114,6 +129,36 @@ class ServerPlaybackRoutes {
       _log('_getSourcedTrack: cached URL stale for $key, re-resolving...');
     }
 
+    // Join an in-flight resolution for the same key, if there is one.
+    final existing = _inFlightSourcedTrack[key];
+    if (existing != null) {
+      _log('_getSourcedTrack: joining in-flight resolve for $key');
+      return existing;
+    }
+
+    late final Future<SourcedTrack?> started;
+    started = _resolveSourcedTrackUncached(
+      request,
+      trackId,
+      karaoke: karaoke,
+    ).whenComplete(() {
+      // Only clear the slot if it is still THIS resolution: a newer one may
+      // legitimately have replaced it after the URL aged out.
+      if (identical(_inFlightSourcedTrack[key], started)) {
+        _inFlightSourcedTrack.remove(key);
+      }
+    });
+    _inFlightSourcedTrack[key] = started;
+    return started;
+  }
+
+  /// The actual resolve, without the cache or in-flight layers (see
+  /// [_getSourcedTrack] for both).
+  Future<SourcedTrack?> _resolveSourcedTrackUncached(
+    Request request,
+    String trackId, {
+    bool karaoke = false,
+  }) async {
     _log(
         '_getSourcedTrack: trackId=$trackId (karaoke=$karaoke), playlist.tracks=${playlist.tracks.length}');
 
