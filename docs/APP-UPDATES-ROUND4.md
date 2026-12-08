@@ -130,6 +130,18 @@ Options are derived from the catalogue (`availableContentLanguagesProvider`), so
 only languages that actually exist in Supabase can appear — today **Telugu (88
 tracks)** and **Sanskrit (16)** — plus **All languages**.
 
+**Proven end to end on the device, after migration 062 was applied:**
+
+| Step | Account value (admin diagnostic) |
+|---|---|
+| before | `contentLanguage: null` |
+| picked **Telugu** in the app's picker | `contentLanguage: "Telugu"`, `updatedAt 2026-12-08T12:45:47Z` |
+| picked **All languages** again | `contentLanguage: null`, `updatedAt 2026-12-08T12:46:38Z` |
+
+The picker itself was captured too: **All languages (selected by default)**,
+**తెలుగు / Telugu**, **संस्कृतम् / Sanskrit**, "More languages coming soon" — i.e.
+only catalogue languages plus All languages, exactly as specified.
+
 Why a dedicated column rather than the existing preferences blob: `PUT
 /api/me/preferences` is gated on the **analytics** consent and replaces the whole
 blob. A language choice is app functionality, must survive a listener who
