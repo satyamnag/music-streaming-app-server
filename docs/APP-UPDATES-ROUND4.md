@@ -95,11 +95,25 @@ key that the API accepts — see "Owner actions".
 
 | File | Change |
 |---|---|
-| `server/migrations/061_content_language.sql` | adds `user_profiles.content_language` (NULL = All languages) |
-| `server/user_data_routes.mjs` | `GET`/`PUT /api/me/content-language`, not behind the analytics-consent gate, 503 + named migration hint when the column is missing |
+| `server/migrations/062_user_content_preferences.sql` | new `user_content_preferences` table keyed by the **Clerk** id (text) |
+| `server/user_data_routes.mjs` | `GET`/`PUT /api/me/content-language`, not behind the analytics-consent gate, 503 + named migration hint when the table is missing |
+| `server/app.js` | `GET /api/admin/users/:userId/content-language` — admin diagnostic that reads the stored value with the service role |
 | `lib/services/content_language/content_language_sync.dart` | never-throwing client; pure `normalizeContentLanguage` |
 | `lib/provider/content_language/content_language_provider.dart` | `select(..., pushToAccount:)` mirrors the choice to the account |
 | `lib/pages/home/home.dart` | prompt driven by sign-in, not by "first run" |
+
+**Why 062 and not the `user_profiles` column added by 061.** Migration 061 added
+`user_profiles.content_language`, but that table's `id` is a **UUID** and Clerk
+user ids look like `user_3HyLFq…`, so every write failed with
+`invalid input syntax for type uuid` and nothing was ever persisted. Found on a
+real account: picking **Telugu** changed the app locally (chip + filtered home)
+but no row appeared. The pre-existing `GET/POST /api/user-profile` routes return
+500 for *every* real account for the same reason — a separate bug, reported and
+not fixed here. `user_preferences` is the table that is Clerk-keyed, but its HTTP
+route is analytics-consent gated and replaces the whole blob, so a language
+choice stored there could be wiped; hence the small dedicated table. Migration
+061's column is left in place (unused) rather than dropping a column a deployed
+server might still reference.
 
 The behaviour now matches the owner's rule exactly:
 
@@ -219,9 +233,10 @@ since the home PAGE now reads auth for the language prompt.
 
 ## Owner actions
 
-1. **Run migration 061** in the Supabase SQL editor (`server/migrations/061_content_language.sql`).
-   Without it, saving the language is a no-op (the server answers 503 + the
-   migration name; the app ignores it).
+1. **Run migration 062** (`server/migrations/062_user_content_preferences.sql`) in
+   the Supabase SQL editor. Without it the table is absent: the endpoint answers
+   503 and names the migration, and the app's save is a harmless no-op. (061 is
+   applied but unusable — see the uuid note above.)
 2. **Rebuild the APK** (`android-release.yml`) to see items 1–5 on a device.
 3. **Verify OneSignal delivery** (item 3). The inbox side is wired, unit-tested,
    and the SDK is confirmed initialising on the device; what has not been proven
