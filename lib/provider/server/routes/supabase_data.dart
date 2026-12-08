@@ -551,6 +551,56 @@ class ServerSupabaseDataRoutes {
     }
   }
 
+  /// GET /supabase/language-orders
+  ///
+  /// The admin's saved track sequence for each "<Language> Songs" shelf, as
+  /// `{orders: {language: [track_id, ...]}}`, in position order.
+  ///
+  /// Owner's round-5 item 9. Read through the anon key exactly like
+  /// `album_songs` (migration 015), so the app can apply the sequence the admin
+  /// saved; writes stay service-role only. A language with no saved order is
+  /// absent from the map, and the app keeps the catalogue order it already shows -
+  /// so this is a no-op until the admin sequences something, and a no-op if
+  /// migration 065 has not been run (the read throws and is swallowed).
+  Future<Response> getLanguageOrders(Request request) async {
+    try {
+      final rows = await CatalogCache.instance.rows(
+        'language-song-order',
+        ttl: _catalogueTtl,
+        fetch: () async {
+          final sb = await _supabase;
+          final raw = await sb
+              .from('language_song_order')
+              .select('language, track_id, position')
+              .order('position', ascending: true);
+          final maps = <Map<String, dynamic>>[];
+          for (final row in raw as List<dynamic>) {
+            final m = (row as Map).cast<String, dynamic>();
+            final language = m['language']?.toString().trim() ?? '';
+            final trackId = m['track_id']?.toString().trim() ?? '';
+            if (language.isEmpty || trackId.isEmpty) continue;
+            maps.add(m);
+          }
+          return maps;
+        },
+      );
+
+      final orders = <String, List<String>>{};
+      for (final row in rows) {
+        final language = row['language']?.toString().trim() ?? '';
+        final trackId = row['track_id']?.toString().trim() ?? '';
+        if (language.isEmpty || trackId.isEmpty) continue;
+        (orders[language] ??= <String>[]).add(trackId);
+      }
+      return Response.ok(
+        jsonEncode({'orders': orders}),
+        headers: {'content-type': 'application/json'},
+      );
+    } catch (_) {
+      return Response.ok(jsonEncode({'orders': <String, List<String>>{}}));
+    }
+  }
+
   /// GET /supabase/search
   ///
   /// Search the tracks catalog. Behaviour:

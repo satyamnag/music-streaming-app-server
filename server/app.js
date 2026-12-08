@@ -5603,6 +5603,126 @@ app.put('/api/admin/albums/:id/tracks', requireAdmin, async (req, res, next) => 
   } catch (err) { next(err) }
 })
 
+// ----- "<Language> Songs" sequencing (owner's round-5 item 9) -----
+//
+// The language shelves are grouped by `tracks.language`, so their order was
+// whatever the catalogue returned. These two routes let the admin sequence each
+// language's tracks, mirroring the album-ordering pattern one screen above
+// (`album_songs.position`) rather than inventing a second mechanism.
+//
+// Read: every language that HAS a saved order, as { language: [trackId, ...] } in
+// position order. A language with no order is simply absent, which is what "no
+// custom order" means.
+app.get('/api/admin/language-orders', requireAdmin, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase
+      .from('language_song_order')
+      .select('language, track_id, position')
+      .order('position', { ascending: true })
+    if (error) {
+      const message = String(error.message || '')
+      // Migration 065 not applied yet: report it by name instead of a raw PostgREST
+      // error, and let the panel keep working with no custom orders.
+      if (error.code === '42P01' || error.code === 'PGRST205' || message.includes('does not exist') || message.includes('schema cache')) {
+        return res.status(503).json({
+          error: 'run server/migrations/065_language_song_order.sql in Supabase once',
+        })
+      }
+      return res.status(500).json({ error: message })
+    }
+    const orders = {}
+    for (const row of Array.isArray(data) ? data : []) {
+      const language = String(row.language || '').trim()
+      const trackId = String(row.track_id || '').trim()
+      if (!language || !trackId) continue
+      ;(orders[language] = orders[language] || []).push(trackId)
+    }
+    res.set('Cache-Control', 'no-store')
+    res.json({ orders })
+  } catch (err) { next(err) }
+})
+
+// Write ONE language's order. The position of each id IS the play order.
+//
+// Unlike albums, pruning here is harmless and intended: membership of a language
+// comes from `tracks.language`, NOT from this table, so dropping a row only means
+// "this track keeps the catalogue order" - it never removes the track from the
+// language shelf.
+app.put('/api/admin/language-orders/:language/tracks', requireAdmin, async (req, res, next) => {
+  try {
+    const language = String(req.params.language || '').trim()
+    if (!language) return res.status(400).json({ error: 'language is required' })
+    if (language.length > 60) return res.status(400).json({ error: 'language name is too long' })
+
+    const raw = Array.isArray(req.body?.trackIds) ? req.body.trackIds : null
+    if (!raw) return res.status(400).json({ error: 'trackIds array required' })
+    if (raw.length > 500) return res.status(400).json({ error: 'too many tracks' })
+
+    const trackIds = []
+    const seen = new Set()
+    for (const value of raw) {
+      const id = String(value ?? '').trim()
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      trackIds.push(id)
+    }
+
+    if (!trackIds.length) {
+      // An empty list clears the custom order for this language.
+      const { error } = await supabase
+        .from('language_song_order')
+        .delete()
+        .eq('language', language)
+      if (error) return res.status(500).json({ error: error.message })
+      return res.json({ language, trackIds: [] })
+    }
+
+    const rows = trackIds.map((trackId, position) => ({
+      language,
+      track_id: trackId,
+      position,
+    }))
+    const { error } = await supabase
+      .from('language_song_order')
+      .upsert(rows, { onConflict: 'language,track_id' })
+    if (error) {
+      // 23503 = foreign key violation: one of those ids is not a track.
+      if (error.code === '23503') {
+        return res.status(400).json({ error: 'one of those track ids no longer exists' })
+      }
+      const message = String(error.message || '')
+      if (error.code === '42P01' || error.code === 'PGRST205' || message.includes('does not exist') || message.includes('schema cache')) {
+        return res.status(503).json({
+          error: 'run server/migrations/065_language_song_order.sql in Supabase once',
+        })
+      }
+      return res.status(500).json({ error: message })
+    }
+
+    // Drop anything this list no longer mentions, so re-ordering repeatedly cannot
+    // accumulate stale rows (they would be ignored anyway, but they would grow).
+    const keep = new Set(trackIds)
+    const { data: current, error: readError } = await supabase
+      .from('language_song_order')
+      .select('track_id')
+      .eq('language', language)
+    if (readError) return res.status(500).json({ error: readError.message })
+    const stale = (Array.isArray(current) ? current : [])
+      .map((r) => String(r.track_id))
+      .filter((id) => !keep.has(id))
+    if (stale.length) {
+      const { error: deleteError } = await supabase
+        .from('language_song_order')
+        .delete()
+        .eq('language', language)
+        .in('track_id', stale)
+      if (deleteError) return res.status(500).json({ error: deleteError.message })
+    }
+
+    res.json({ language, trackIds })
+  } catch (err) { next(err) }
+})
+
 // Create an admin album (name + cover photo URL).
 app.post('/api/admin/albums', requireAdmin, async (req, res, next) => {
   try {

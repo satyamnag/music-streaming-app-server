@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/provider/content_language/content_language_provider.dart';
@@ -108,6 +109,35 @@ class HomeSections {
 /// playlists row (most played song's cover). Empty map on failure.
 final globalPlayCountsProvider = FutureProvider<Map<String, int>>((ref) async {
   return _fetchGlobalPlayCounts(ref);
+});
+
+/// The admin's saved track sequence per "<Language> Songs" shelf (migration 065).
+///
+/// Owner's round-5 item 9. Empty when nothing has been sequenced yet, when the
+/// migration has not run, or when the local server is unreachable - in every one of
+/// those cases the shelves keep the catalogue order they already had, so this can
+/// never make a language list disappear or reorder itself by accident.
+final languageSongOrderProvider =
+    FutureProvider<Map<String, List<String>>>((ref) async {
+  try {
+    await SangeetMedia.ensurePortReady();
+    final response = await globalDio.get(
+      'http://127.0.0.1:${SangeetMedia.serverPort}/supabase/language-orders',
+      options: Options(
+        validateStatus: (status) => status != null && status < 500,
+      ),
+    );
+    if (response.statusCode != 200) return const {};
+    final data = response.data as Map<String, dynamic>;
+    final raw = data['orders'] as Map<String, dynamic>? ?? const {};
+    return {
+      for (final entry in raw.entries)
+        entry.key:
+            (entry.value as List<dynamic>).map((e) => e.toString()).toList(),
+    };
+  } catch (_) {
+    return const {};
+  }
 });
 
 /// Fetches the admin-created albums (name + cover + assigned tracks) from the
@@ -221,7 +251,9 @@ final homeSectionsProvider = FutureProvider<HomeSections>((ref) async {
   final albums = _buildAlbums(tracks, playCounts);
   // Merge admin-created albums (with covers) ahead of the auto-grouped ones.
   final adminAlbums = await ref.watch(homeAdminAlbumsProvider.future);
-  final languages = _buildLanguageGroups(tracks, playCounts);
+  // The admin's per-language sequence (item 9). Absent = catalogue order.
+  final languageOrders = await ref.watch(languageSongOrderProvider.future);
+  final languages = _buildLanguageGroups(tracks, playCounts, languageOrders);
 
   // Deduplicate the merged album list by album name. Admin-created albums
   // (which carry the real album cover) come first, so when tracks are also
@@ -327,10 +359,38 @@ List<HomeAlbum> _buildAlbums(
 /// (e.g. "Telugu Songs"). Each group carries that language's tracks sorted by
 /// total play count (most played first), then name. Tracks without a
 /// `language` are ignored. Sort is by total play count (most played first).
-List<HomeLanguageGroup> _buildLanguageGroups(
+/// Orders ONE language's tracks: the admin's saved ids first, in exactly that
+/// order, then everything else by play count and name (as before).
+///
+/// Extracted and exposed for testing because this is the whole rule that item 9
+/// adds - and because it must be a no-op when [orderedIds] is empty, which is the
+/// state of every language until the admin sequences one.
+@visibleForTesting
+List<SangeetTrackObject> orderLanguageTracks(
   List<SangeetTrackObject> tracks,
   Map<String, int> playCounts,
+  List<String> orderedIds,
 ) {
+  final positionOf = <String, int>{
+    for (var i = 0; i < orderedIds.length; i++) orderedIds[i]: i,
+  };
+  return [...tracks]..sort((a, b) {
+      final aPos = positionOf[a.id];
+      final bPos = positionOf[b.id];
+      if (aPos != null && bPos != null) return aPos.compareTo(bPos);
+      if (aPos != null) return -1;
+      if (bPos != null) return 1;
+      final cmp = (playCounts[b.id] ?? 0).compareTo(playCounts[a.id] ?? 0);
+      if (cmp != 0) return cmp;
+      return a.name.compareTo(b.name);
+    });
+}
+
+List<HomeLanguageGroup> _buildLanguageGroups(
+  List<SangeetTrackObject> tracks,
+  Map<String, int> playCounts, [
+  Map<String, List<String>> orders = const {},
+]) {
   final byLanguage = <String, List<SangeetTrackObject>>{};
   for (final track in tracks) {
     final lang =
@@ -340,11 +400,13 @@ List<HomeLanguageGroup> _buildLanguageGroups(
   }
 
   final groups = byLanguage.entries.map((entry) {
-    final langTracks = [...entry.value]..sort((a, b) {
-        final cmp = (playCounts[b.id] ?? 0).compareTo(playCounts[a.id] ?? 0);
-        if (cmp != 0) return cmp;
-        return a.name.compareTo(b.name);
-      });
+    // The admin's sequence for THIS language (item 9). An empty/absent sequence
+    // therefore behaves exactly as before.
+    final langTracks = orderLanguageTracks(
+      entry.value,
+      playCounts,
+      orders[entry.key] ?? const <String>[],
+    );
     return (language: entry.key, tracks: langTracks);
   }).toList();
 

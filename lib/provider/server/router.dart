@@ -75,6 +75,10 @@ final serverRouterProvider = Provider((ref) {
   router.post("/supabase/plays", supabaseRoutes.recordPlay);
   router.get("/supabase/plays/trending", supabaseRoutes.getPlayCounts);
 
+  // Admin sequencing for the "<Language> Songs" shelves (migration 065). Read-only
+  // here: the order is written from the web admin through the service role.
+  router.get("/supabase/language-orders", supabaseRoutes.getLanguageOrders);
+
   // Referral / affiliate program
   router.get(
       "/supabase/referrals/<userId>/code", supabaseRoutes.getReferralCode);
