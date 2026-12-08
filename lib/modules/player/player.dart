@@ -218,9 +218,14 @@ class PlayerView extends HookConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       Expanded(
+                        flex: 4,
                         child: OutlineButton(
                           leading: const PlayerGlyph(SangeetIcons.queue),
-                          child: Text(context.l10n.queue),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.center,
+                            child: Text(context.l10n.queue),
+                          ),
                           onPressed: () {
                             if (!context.mounted) return;
                             context.pushRoute(const PlayerQueueRoute());
@@ -232,14 +237,26 @@ class PlayerView extends HookConsumerWidget {
                       // Ringtone, Lyrics - all labelled. Ringtone lives here and
                       // nowhere else now, and shows as a disabled button when the
                       // track has no ringtone file, so the row keeps three slots.
+                      //
+                      // The middle slot gets extra flex because "Add Ringtone" is
+                      // three times the length of "Queue" or "Lyrics"; with three
+                      // equal slots its label had ~100 px and wrapped onto three
+                      // lines (measured on a 720 px device). The label also scales
+                      // down rather than wrapping (see RingtoneActionButton).
                       const Expanded(
+                        flex: 6,
                         child: RingtoneActionButton(showLabel: true),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
+                        flex: 4,
                         child: OutlineButton(
                           leading: const PlayerGlyph(SangeetIcons.music),
-                          child: Text(context.l10n.lyrics),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.center,
+                            child: Text(context.l10n.lyrics),
+                          ),
                           onPressed: () {
                             if (!context.mounted) return;
                             context.pushRoute(const PlayerLyricsRoute());

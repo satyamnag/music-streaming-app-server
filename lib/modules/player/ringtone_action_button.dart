@@ -75,7 +75,17 @@ class RingtoneActionButton extends HookConsumerWidget {
                   storagePath: storagePath,
                 )
             : null,
-        child: const Text('Add Ringtone'),
+        // "Add Ringtone" is by far the longest label in the labelled row, and on a
+        // 720 px-wide phone the row's three equal slots gave it ~100 px of text
+        // space: it wrapped onto THREE lines ("Add Ri / ngton / e") and grew to
+        // 144 px tall beside neighbours of 80. FittedBox(scaleDown) keeps the full
+        // wording on one line by shrinking it to the space available, instead of
+        // truncating to "Add Ringt…" or letting the button tower over the row.
+        child: const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.center,
+          child: Text('Add Ringtone'),
+        ),
       );
     }
 
