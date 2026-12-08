@@ -65,6 +65,11 @@ derived from the same flags.
 
 **Delivery verification — what is proven, and what is not.**
 
+> **STATUS: DEFERRED by the owner on 2026-12-08.** "We will test the OneSignal
+> part later." Nothing else in this document is waiting on it. When it is picked
+> up again, start at "Owner actions" below (item 3): the app half is finished and
+> tested, and only one real push needs to be sent and observed.
+
 Proven on the device (`2302EPCC4I`, Android 13):
 
 * `android.permission.POST_NOTIFICATIONS: granted=true` for `com.soulfulbhakti.app`;
@@ -246,18 +251,26 @@ since the home PAGE now reads auth for the language prompt.
 ## Owner actions
 
 1. **Run migration 062** (`server/migrations/062_user_content_preferences.sql`) in
-   the Supabase SQL editor. Without it the table is absent: the endpoint answers
-   503 and names the migration, and the app's save is a harmless no-op. (061 is
-   applied but unusable — see the uuid note above.)
-2. **Rebuild the APK** (`android-release.yml`) to see items 1–5 on a device.
-3. **Verify OneSignal delivery** (item 3). The inbox side is wired, unit-tested,
-   and the SDK is confirmed initialising on the device; what has not been proven
-   is a real push landing, because the two stored OneSignal credentials are both
-   rejected by the send API (401 — see the table above). Two ways to finish it:
+   the Supabase SQL editor. ✅ **DONE — applied 2026-12-08**, and the round trip is
+   verified (see item 4). Nothing to do here.
+2. **Rebuild the APK** (`android-release.yml`) when convenient, to put the splash
+   padding and the notification-mapping refactor on the device. Items 1, 2, 3 and 5
+   were already verified on the installed build; this is hygiene, not a fix.
+3. **Verify OneSignal delivery** (item 3). ⏸ **DEFERRED by the owner on
+   2026-12-08** — "we will test the OneSignal part later". The inbox side is wired,
+   unit-tested, and the SDK is confirmed initialising on the device; what has not
+   been proven is a real push landing, because the two stored OneSignal credentials
+   are both rejected by the send API (401 — see the table above). Two ways to
+   finish it when the time comes:
    * send one push from the OneSignal **dashboard** to a single device, then open
      the app's Notifications screen and confirm it appears unseen; or
    * supply a REST/App API key that `api.onesignal.com` accepts, plus the target
-     (the device's push subscription id, or the Clerk user id — the app calls
+     (the device's push subscription id, or the Clerk user id
+     `user_3HyLFqjagXaEZLBuw3dmV2S8Bqu` — the app calls
      `OneSignal.login(<clerk user id>)` on sign-in), and it can be sent from here
      and verified through logcat and the inbox.
+
+   Then exercise the three inbox operations on the entry that arrives: **mark it
+   unseen**, **mark it seen** again, and **delete** it (plus "Clear all" if more
+   than one is present). That is the remaining acceptance criterion for item 3.
 
