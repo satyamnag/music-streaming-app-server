@@ -2279,7 +2279,7 @@ app.get('/api/admin/tracks/:id/audio-status', requireAdmin, async (req, res, nex
   try {
     const { data, error } = await supabase
       .from('tracks')
-      .select('id, title, storage_path, karaoke_storage_path, ringtone_storage_path, updated_at')
+      .select('id, title, storage_path, karaoke_storage_path, ringtone_storage_path, ringtone_source_storage_path, updated_at')
       .eq('id', req.params.id)
       .maybeSingle()
     if (error) return res.status(500).json({ error: error.message })
@@ -2289,6 +2289,10 @@ app.get('/api/admin/tracks/:id/audio-status', requireAdmin, async (req, res, nex
       { key: 'original', column: 'storage_path', label: 'Original Audio File' },
       { key: 'karaoke', column: 'karaoke_storage_path', label: 'Karaoke Audio File' },
       { key: 'ringtone', column: 'ringtone_storage_path', label: 'Ringtone File' },
+      // Optional FULL-LENGTH MP3 the custom-ringtone picker cuts windows from
+      // (migration 066, round-5 item 25). Reported by the same audit so a missing or
+      // stale source is as visible as a missing original.
+      { key: 'ringtone_source', column: 'ringtone_source_storage_path', label: 'Ringtone Source (full MP3)' },
     ]
     const statuses = await Promise.all(kinds.map(async (k) => {
       const path = (data[k.column] || '').trim()
@@ -3491,6 +3495,9 @@ async function cleanupReplacedR2Files(existing, updates) {
     [updates && updates.storage_path, existing.storage_path],
     [updates && updates.karaoke_storage_path, existing.karaoke_storage_path],
     [updates && updates.ringtone_storage_path, existing.ringtone_storage_path],
+    // The full-length ringtone source is an R2 object like the others: replacing or
+    // clearing it must not leave the old object behind.
+    [updates && updates.ringtone_source_storage_path, existing.ringtone_source_storage_path],
   ]
   for (const [next, prev] of pairs) {
     if (typeof next === 'string' && typeof prev === 'string' && next !== prev) {
@@ -3822,7 +3829,7 @@ function isMissingTrackInfoColumn(error) {
 // Create track
 app.post('/api/admin/tracks', requireAdmin, async (req, res, next) => {
   try {
-    const { title, artist_names, album, album_id, album_ids, duration, thumbnail, storage_path, karaoke_storage_path, ringtone_storage_path, status, lyrics, synced_lyrics, synced_lyrics_en, synced_lyrics_hi, synced_lyrics_en_tr, synced_lyrics_hi_tr, plain_lyrics, plain_lyrics_en, plain_lyrics_hi, plain_lyrics_en_tr, plain_lyrics_hi_tr, language, tags, featured_order, trending_bonus } = req.body || {}
+    const { title, artist_names, album, album_id, album_ids, duration, thumbnail, storage_path, karaoke_storage_path, ringtone_storage_path, ringtone_source_storage_path, status, lyrics, synced_lyrics, synced_lyrics_en, synced_lyrics_hi, synced_lyrics_en_tr, synced_lyrics_hi_tr, plain_lyrics, plain_lyrics_en, plain_lyrics_hi, plain_lyrics_en_tr, plain_lyrics_hi_tr, language, tags, featured_order, trending_bonus } = req.body || {}
     if (typeof title !== 'string' || !title.trim()) return res.status(400).json({ error: 'title is required' })
     if (typeof storage_path !== 'string' || !storage_path.trim()) return res.status(400).json({ error: 'storage_path is required' })
     const createLyricsError = syncedLyricsRejection(req.body || {})
@@ -3909,7 +3916,7 @@ app.post('/api/admin/tracks', requireAdmin, async (req, res, next) => {
 // Update track
 app.put('/api/admin/tracks/:id', requireAdmin, async (req, res, next) => {
   try {
-    const { title, artist_names, album, album_id, album_ids, duration, thumbnail, storage_path, karaoke_storage_path, ringtone_storage_path, status, lyrics, synced_lyrics, synced_lyrics_en, synced_lyrics_hi, synced_lyrics_en_tr, synced_lyrics_hi_tr, plain_lyrics, plain_lyrics_en, plain_lyrics_hi, plain_lyrics_en_tr, plain_lyrics_hi_tr, language, tags, featured_order, trending_bonus } = req.body || {}
+    const { title, artist_names, album, album_id, album_ids, duration, thumbnail, storage_path, karaoke_storage_path, ringtone_storage_path, ringtone_source_storage_path, status, lyrics, synced_lyrics, synced_lyrics_en, synced_lyrics_hi, synced_lyrics_en_tr, synced_lyrics_hi_tr, plain_lyrics, plain_lyrics_en, plain_lyrics_hi, plain_lyrics_en_tr, plain_lyrics_hi_tr, language, tags, featured_order, trending_bonus } = req.body || {}
     // Refuse non-SRT timed lyrics before anything is read or written: this is
     // the same contract the admin page enforces, now enforced for every caller.
     const updateLyricsError = syncedLyricsRejection(req.body || {})
@@ -3950,6 +3957,14 @@ app.put('/api/admin/tracks/:id', requireAdmin, async (req, res, next) => {
     }
     if (ringtone_storage_path !== undefined) {
       updates.ringtone_storage_path = typeof ringtone_storage_path === 'string' && ringtone_storage_path.trim() ? ringtone_storage_path.trim() : null
+    }
+    if (ringtone_source_storage_path !== undefined) {
+      // Optional FULL-LENGTH MP3 the custom-ringtone picker cuts 25-30 s windows from
+      // (migration 066, round-5 item 25). Same shape as the short clip.
+      updates.ringtone_source_storage_path =
+        typeof ringtone_source_storage_path === 'string' && ringtone_source_storage_path.trim()
+          ? ringtone_source_storage_path.trim()
+          : null
     }
     if (status !== undefined) updates.status = status === 'paid' ? 'paid' : 'free'
     if (lyrics !== undefined) updates.lyrics = typeof lyrics === 'string' && lyrics.trim() ? lyrics : null

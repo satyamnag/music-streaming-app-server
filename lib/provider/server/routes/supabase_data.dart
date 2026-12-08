@@ -718,7 +718,7 @@ class ServerSupabaseDataRoutes {
             body: '{"error":"Track not found"}');
       }
       // Listening requires a signed-in user for EVERY track, free or paid, so no
-      // stream URL is handed out without a session — same rule the /stream/<id>
+      // stream URL is handed out without a session â€” same rule the /stream/<id>
       // proxy enforces (see playback.dart). Refusing here closes the second way
       // to obtain playable audio from the local server.
       if (!PremiumAccess.isPlaybackAllowed(ref)) {
@@ -728,7 +728,7 @@ class ServerSupabaseDataRoutes {
           headers: {'content-type': 'application/json'},
         );
       }
-      // Paid tracks are locked for free users — refuse to hand out a stream
+      // Paid tracks are locked for free users â€” refuse to hand out a stream
       // URL even if a client bypasses the UI.
       if (raw['status'] == 'paid' && !PremiumAccess.isPremiumUser(ref)) {
         return Response.forbidden(
@@ -889,7 +889,7 @@ class ServerSupabaseDataRoutes {
   ///
   /// Returns a single playlist. Supports:
   ///  - owner playlists: `supabase-all-tracks` (the whole catalog) and
-  ///    per-artist playlists `artist-<slug>` ("<Artist> — all songs").
+  ///    per-artist playlists `artist-<slug>` ("<Artist> â€” all songs").
   ///  - local user playlists: `local-<id>` (stored in the on-device drift DB).
   Future<Response> getPlaylist(Request request, String id) async {
     try {
@@ -1706,7 +1706,7 @@ class ServerSupabaseDataRoutes {
           },
         );
       } catch (_) {
-        // migration 015 not applied — fall back to the legacy album_id column.
+        // migration 015 not applied â€” fall back to the legacy album_id column.
         // Deliberately not cached: the next attempt should try again, exactly
         // as it did before this cache existed.
       }
@@ -1819,7 +1819,7 @@ class ServerSupabaseDataRoutes {
   /// GET /supabase/specials
   ///
   /// Returns the home "Specials" shelves. The DATABASE is the only source of
-  /// truth — the app carries no built-in shelf list any more:
+  /// truth â€” the app carries no built-in shelf list any more:
   /// `{items: [{id, title, subtitle, bannerUrl, keywords, matchKeywords,
   /// trackIds, sortOrder, isHidden}]}`.
   ///
@@ -1877,6 +1877,64 @@ class ServerSupabaseDataRoutes {
       return Response.ok(
         jsonEncode({'items': items}),
         headers: {'content-type': 'application/json'},
+      );
+    } catch (e) {
+      return Response.internalServerError(body: '{"error":"${e.toString()}"}');
+    }
+  }
+
+  /// GET /supabase/ringtone-sources/<trackId>
+  ///
+  /// The ringtone paths for ONE track, fetched only when the ringtone sheet opens:
+  /// `{clip: <key|null>, source: <key|null>}`.
+  ///
+  /// Owner's round-5 item 25. `clip` is the short ready-made MP3 (`ringtone_storage_path`);
+  /// `source` is the optional FULL-LENGTH MP3 (`ringtone_source_storage_path`, migration
+  /// 066) that lets the listener pick any 25-30 s window of the whole song.
+  ///
+  /// Fetched on demand rather than carried on every track object on purpose: the value
+  /// is used by exactly one sheet, and adding a column to the catalogue model would mean
+  /// a codegen change for a field nothing else reads.
+  ///
+  /// Defensive: if migration 066 has not run, the `source` column does not exist and the
+  /// query is retried without it, so the sheet simply offers the short clip - exactly the
+  /// behaviour before this feature.
+  Future<Response> getRingtoneSources(Request request, String trackId) async {
+    final id = trackId.trim();
+    const jsonHeaders = {'content-type': 'application/json'};
+    if (id.isEmpty) {
+      return Response.badRequest(body: '{"error":"trackId required"}');
+    }
+    try {
+      final sb = await _supabase;
+      String? clip;
+      String? source;
+      try {
+        final row = await sb
+            .from('tracks')
+            .select('ringtone_storage_path, ringtone_source_storage_path')
+            .eq('id', id)
+            .maybeSingle();
+        if (row != null) {
+          clip = (row['ringtone_storage_path']?.toString() ?? '').trim();
+          source = (row['ringtone_source_storage_path']?.toString() ?? '').trim();
+        }
+      } catch (_) {
+        // Migration 066 absent (unknown column): retry for the clip alone.
+        final row = await sb
+            .from('tracks')
+            .select('ringtone_storage_path')
+            .eq('id', id)
+            .maybeSingle();
+        clip = (row?['ringtone_storage_path']?.toString() ?? '').trim();
+        source = null;
+      }
+      return Response.ok(
+        jsonEncode({
+          'clip': (clip == null || clip.isEmpty) ? null : clip,
+          'source': (source == null || source.isEmpty) ? null : source,
+        }),
+        headers: jsonHeaders,
       );
     } catch (e) {
       return Response.internalServerError(body: '{"error":"${e.toString()}"}');
@@ -1981,7 +2039,7 @@ class ServerSupabaseDataRoutes {
   /// GET /supabase/featured-playlists
   ///
   /// Returns the "Featured Playlist" chips shown as round buttons under the home
-  /// carousel. The DATABASE is the only source of truth — the app carries no
+  /// carousel. The DATABASE is the only source of truth â€” the app carries no
   /// built-in chip list any more:
   /// `{items: [{id, title, keywords, matchKeywords, colorFrom, colorTo, icon,
   /// iconUrl, trackIds, sortOrder, isHidden}]}`.
@@ -2310,7 +2368,7 @@ class ServerSupabaseDataRoutes {
   ///
   /// Validates an affiliate coupon code (attribution-only, no side effects).
   /// Body: `{code}`. Returns `{valid, affiliateName}`. The affiliate name is
-  /// public display info only — never contact or payout details.
+  /// public display info only â€” never contact or payout details.
   Future<Response> validateCoupon(Request request) async {
     try {
       final body = await request.readAsString();

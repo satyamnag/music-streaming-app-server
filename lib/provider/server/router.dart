@@ -40,6 +40,10 @@ final serverRouterProvider = Provider((ref) {
   // Social icons for the bottom of the About screen (item 24). Same app_settings
   // key/value store as the wallpaper, so no migration was needed.
   router.get("/supabase/social-links", supabaseRoutes.getSocialLinks);
+  // Ringtone paths for one track, fetched when the ringtone sheet opens (item 25):
+  // the short clip, plus the optional full-length MP3 the picker cuts windows from.
+  router.get("/supabase/ringtone-sources/<trackId>",
+      supabaseRoutes.getRingtoneSources);
   router.get(
       "/supabase/featured-playlists", supabaseRoutes.getFeaturedPlaylists);
   router.get("/supabase/stream/<id>", supabaseRoutes.getStreamUrl);
