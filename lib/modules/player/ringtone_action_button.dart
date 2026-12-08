@@ -27,7 +27,20 @@ import 'package:sangeet/services/ringtone/ringtone_service.dart';
 class RingtoneActionButton extends HookConsumerWidget {
   final ButtonSize size;
 
-  const RingtoneActionButton({this.size = ButtonSize.normal, super.key});
+  /// Renders as a labelled button ("Add Ringtone") instead of a bare icon.
+  ///
+  /// The full player's third row is a row of LABELLED actions (Queue / Add
+  /// Ringtone / Lyrics - owner's round-5 item 15), while an icon row wants just
+  /// the glyph. In labelled mode an unavailable ringtone is shown DISABLED rather
+  /// than hidden, so the row keeps its three evenly spaced slots instead of
+  /// reflowing depending on the track.
+  final bool showLabel;
+
+  const RingtoneActionButton({
+    this.size = ButtonSize.normal,
+    this.showLabel = false,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context, ref) {
@@ -45,7 +58,28 @@ class RingtoneActionButton extends HookConsumerWidget {
       [track],
     );
 
-    if (!service.isSupported || storagePath == null) {
+    final available = service.isSupported && storagePath != null;
+
+    if (showLabel) {
+      return OutlineButton(
+        enabled: available,
+        leading: const PlayerGlyph(
+          SangeetIcons.ringtone,
+          size: kPlayerIconSize,
+        ),
+        onPressed: available
+            ? () => openRingtoneOptions(
+                  context: context,
+                  ref: ref,
+                  track: track,
+                  storagePath: storagePath,
+                )
+            : null,
+        child: const Text('Add Ringtone'),
+      );
+    }
+
+    if (!available) {
       return const SizedBox.shrink();
     }
 

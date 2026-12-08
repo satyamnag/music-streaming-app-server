@@ -1,4 +1,3 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
@@ -11,7 +10,6 @@ import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/player/player_circle_shell.dart';
 import 'package:sangeet/modules/player/player_queue.dart';
 import 'package:sangeet/modules/player/player_ui_metrics.dart';
-import 'package:sangeet/modules/player/ringtone_action_button.dart';
 import 'package:sangeet/modules/player/wallpaper_action_button.dart';
 import 'package:sangeet/components/adaptive/adaptive_pop_sheet_list.dart';
 import 'package:sangeet/components/heart_button/local_heart_button.dart';
@@ -19,17 +17,26 @@ import 'package:sangeet/extensions/context.dart';
 import 'package:sangeet/extensions/duration.dart';
 import 'package:sangeet/provider/audio_player/audio_player.dart';
 import 'package:sangeet/provider/sleep_timer_provider.dart';
+import 'package:sangeet/services/share/track_share.dart';
 
 class PlayerActions extends HookConsumerWidget {
   final MainAxisAlignment mainAxisAlignment;
   final bool floatingQueue;
   final bool showQueue;
+
+  /// Whether the share action joins this row.
+  ///
+  /// Off by default so the compact desktop bottom player keeps its existing set
+  /// of controls; the full player turns it on, because item 15 of the owner's
+  /// round-5 list puts share on the same line as the other track actions.
+  final bool showShare;
   final List<Widget>? extraActions;
 
   const PlayerActions({
     this.mainAxisAlignment = MainAxisAlignment.center,
     this.floatingQueue = true,
     this.showQueue = true,
+    this.showShare = false,
     this.extraActions,
     super.key,
   });
@@ -108,49 +115,13 @@ class PlayerActions extends HookConsumerWidget {
               onArtwork: false,
             ),
           ),
-        if (playlist.activeTrack != null && !isLocalTrack)
-          PlayerCircleShell(
-            child: LocalTrackHeartButton(
-              track: playlist.activeTrack!,
-              // Same button metric as the transport row, so the like control is
-              // the same size as its neighbours instead of ButtonSize.normal.
-              size: playerButtonSize,
-              // And the same GLYPH size. Without this the heart took its size
-              // from the button's own IconTheme and painted about 30 logical
-              // pixels tall in a row where every other glyph is 22 - the most
-              // visible part of the "icons are not equal" report.
-              iconSize: kPlayerIconSize,
-            ),
-          ),
-        // Renders nothing unless the platform can set ringtones and the track
-        // actually has a ringtone file.
-        const RingtoneActionButton(),
-        // Renders nothing unless an admin uploaded wallpapers for this track, so
-        // the row is unchanged for the whole current catalogue.
-        const WallpaperActionButton(),
-        if (playlist.activeTrack != null)
-          Tooltip(
-            tooltip: TooltipContainer(
-              child: Text(context.l10n.add_to_playlist),
-            ).call,
-            child: PlayerCircleShell(
-              child: IconButton.ghost(
-                enabled: playlist.activeTrack != null,
-                icon: const PlayerGlyph(SangeetIcons.playlistAdd),
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => PlaylistAddTrackDialog(
-                      tracks: [playlist.activeTrack!],
-                      openFromPlaylist: null,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
         // Same disc as its neighbours: the sleep timer keeps its own menu
         // behaviour, and only the paint around it is unified.
+        //
+        // ORDER (owner's round-5 request, item 15): the second line is
+        // download, timer, heart, add-to-playlist, share. The timer therefore sits
+        // directly after download, which is why the three blocks that used to
+        // precede it are emitted after it below.
         PlayerCircleShell(
           child: AdaptivePopSheetList<Duration>(
             tooltip: context.l10n.sleep_timer,
@@ -240,6 +211,63 @@ class PlayerActions extends HookConsumerWidget {
             ],
           ),
         ),
+        // The three actions below used to sit above the timer; item 15 puts them
+        // after it, so the line reads download, timer, heart, add-to-playlist,
+        // share (wallpaper, when an admin uploaded any, follows).
+        if (playlist.activeTrack != null && !isLocalTrack)
+          PlayerCircleShell(
+            child: LocalTrackHeartButton(
+              track: playlist.activeTrack!,
+              // Same button metric as the transport row, so the like control is
+              // the same size as its neighbours instead of ButtonSize.normal.
+              size: playerButtonSize,
+              // And the same GLYPH size. Without this the heart took its size
+              // from the button's own IconTheme and painted about 30 logical
+              // pixels tall in a row where every other glyph is 22 - the most
+              // visible part of the "icons are not equal" report.
+              iconSize: kPlayerIconSize,
+            ),
+          ),
+        if (playlist.activeTrack != null)
+          Tooltip(
+            tooltip: TooltipContainer(
+              child: Text(context.l10n.add_to_playlist),
+            ).call,
+            child: PlayerCircleShell(
+              child: IconButton.ghost(
+                enabled: playlist.activeTrack != null,
+                icon: const PlayerGlyph(SangeetIcons.playlistAdd),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => PlaylistAddTrackDialog(
+                      tracks: [playlist.activeTrack!],
+                      openFromPlaylist: null,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        if (showShare && playlist.activeTrack != null)
+          Tooltip(
+            tooltip: TooltipContainer(child: Text(context.l10n.share)).call,
+            child: PlayerCircleShell(
+              child: IconButton.ghost(
+                icon: const PlayerGlyph(SangeetIcons.share),
+                onPressed: () {
+                  // Carries the Play Store listing, so a recipient WITHOUT the
+                  // app gets something they can act on. The share anchor is
+                  // optional; iPad presents the sheet as a popover and falls back
+                  // to a centred rect without one.
+                  TrackShare.shareTrack(playlist.activeTrack!);
+                },
+              ),
+            ),
+          ),
+        // Renders nothing unless an admin uploaded wallpapers for this track, so
+        // the row is unchanged for the whole current catalogue.
+        const WallpaperActionButton(),
         ...(extraActions ?? [])
       ],
     );
