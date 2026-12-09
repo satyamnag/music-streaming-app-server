@@ -139,3 +139,68 @@ GET /supabase/new-arrivals
 
 Measuring from `created_at` is deliberate: it is the publication date, the same value
 the (i) dialog shows as "Released date".
+
+---
+
+## 7. Owner follow-ups, 2026-12-09 (same day)
+
+### The dots-to-chips gap
+Measured on the phone before the change: the dots' tap band ended at **y=600** and the
+chip circles began at **y=668** - about **34 dp** of empty channel, which is what read
+as "extra gap". Removed, in order of effect:
+
+* the carousel's own **bottom** padding (the carousel now ends at the dots);
+* the `SliverGap` that used to sit between the carousel and the chips;
+* the chips row's **top** padding;
+* 4 dp off the chips row's fixed height (`chipDiameter + 30` -> `+ 26`), which had been
+  splitting ~8 dp of dead space above and below each circle.
+
+Nothing about the chips' own layout, labels or tap targets changed.
+
+### The language pill now matches Play Now
+Same solid maroon (`colorScheme.primary`), same gold outline
+(`BrandWordmark.goldLight`, 1.5 dp), label and chevron in `primaryForeground`. The gold
+globe is kept - it was in the owner's own reference. Because the fill is now opaque, the
+pill no longer needs the adaptive text colour that existed while it was transparent, so
+`ContentLanguageChip` takes no colour and `home.dart` builds it `const` again.
+
+### Admin: push Newest Arrivals tracks to the END
+Newest Arrivals is chronological, newest first; `tracks.featured_order` already lifts a
+track to the FRONT. This is its mirror.
+
+| Layer | What it does |
+|---|---|
+| storage | one JSON array under `app_settings['newest_arrivals_pushed_last']` - the same key/value table as the wallpaper and the social icons, so **no migration** was needed and no freezed model changed |
+| admin API | `GET /api/admin/newest-last` (ids + titles in stored order, ghost ids dropped), `PUT /api/admin/newest-last` (validated ids, deduped, max 200, one atomic write) |
+| admin UI | a "Newest Arrivals - push tracks to the end" card: catalogue picker, **Push selected to end** (appends in selection order), the current list numbered with a per-row **Restore**, and **Refresh** |
+| app server | `GET /supabase/newest-order`, reading the same key with the anon key; every failure resolves to an empty list |
+| app | `orderNewestArrivals(tracks, pushedLast)` - pure, extracted so it can be tested - sorts the pushed tracks AFTER every other track in the admin's order, and leaves featured-then-chronological behaviour untouched for the rest |
+
+The pushed list **wins over** `featured_order`: a track the admin moved to the end must
+not be dragged back to the front by an old position. The id -> index map is built once
+rather than calling `indexOf` inside the comparator.
+
+`test/newest_push_last_test.dart` (14 tests) pins all of it, including the owner's exact
+case, several pushed tracks keeping the admin's order, unknown ids being ignored, the
+featured-vs-pushed precedence, the parser, and the wiring across all five files.
+
+### The AAB, versionCode 95 (owner instruction)
+Built by GitHub Actions run **48284226338** from `789b5ed3`, and the workflow's own
+verification step read the manifest back out of the artifact:
+
+```
+Expected versionCode: 95
+Actual   versionCode: 95
+```
+
+`app-stable-release.aab`, 70.27 MB, SHA-256 `44F5B2F67F0DD50A08AA8419D466B70978F11814498561517F12BA2ABF7A71B0`.
+
+**One thing to check before uploading:** Play requires each upload to a track to carry a
+versionCode HIGHER than any previously uploaded one, and the builds installed on the
+phone so far reported `1.0.0 (120)`. If 120 already reached a Play track, this AAB (95)
+will be rejected at upload and the number has to go above 120. Nothing in the app depends
+on the number; it is a one-line change in `pubspec.yaml` and one more build.
+
+Play's other hard gate is the target API level: this build uses `compileSdkVersion 36`,
+`targetSdkVersion 36`, `minSdkVersion 26` (`android/app/build.gradle.kts`), which meets
+the current requirement for updates.
