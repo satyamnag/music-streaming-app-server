@@ -214,3 +214,47 @@ and one Windows-only teardown artefact:
 3. **Two-minute device check for item 3** (the only thing this machine cannot do):
    with the app installed and signed in, open the Notifications screen and confirm
    the test push arrived unseen, then mark unseen → seen → delete.
+
+---
+
+## Device verification performed 2026-12-09 (build `c2706e2b`, run 48224412681)
+
+A build of current `main` was produced by `android-release.yml`, installed with
+`adb install -r` (same upload key, session kept), and driven on the attached
+phone. What was seen, and what it settles:
+
+| Item | Evidence |
+|---|---|
+| 1 | Cold start: native black launch screen with the medallion → **Flutter splash reading "Soulful Bhakti Songs" + "Devotional Music" + gold spinner on black** → home. **No white frame at any point.** |
+| 2 | Home header: **no white "Soulful Bhakti" wordmark**; the top-left lockup reads "Soulful Bhakti / Songs" and is comfortably legible. |
+| 6 | The five deity round icons (Durga, Ganesha, Krishna, Rama, Venkateswara) render. |
+| 10 | **Order proven against live data**: the home row showed Muddu Muddu Maatalatho → Krishna Anare → Gajaraja Vandana, and the recorded play counts are 45 → 42 → 41 (from `song_plays`), i.e. descending, as required. **But no play-count badge was drawn on the cards** — see the defect below. |
+| 12b | The mini player shows cover, title, progress, prev/play/next only — **no ringtone icon**. |
+| 14 | The (i) dialog shows Title, Duration (m) 4, Duration (s) 263, **Released date 2026-09-12**, **Released time 22:53**, **Play Count 45 plays** — and **no Stream URL** row. The 45 matches the live play count exactly. |
+| 15 | Second row is exactly download → timer → heart → add-to-playlist → share; third row is Queue → Add Ringtone → Lyrics, all labelled. |
+| 16 | **Karaoke tab is present on a track with no karaoke, greyed out and not clickable**; "Original" is selected. |
+| 25 | End to end on the owner's real 13.64 MB source: sheet reads "Pick any 25-30 second piece of the whole song…", length slider at **0:27 (25-30 s)**, start slider over the whole song, **Preview this piece** → button becomes **Stop preview**, the playing song pauses, the window self-stops at its end and **the song resumes**. (The device first had to be granted "modify system settings" — the app's designed one-time gate.) |
+| 27 | Search and bell sit at the top-right, high on the wallpaper. |
+| 28 | Queue / Add Ringtone / Lyrics are borderless, and the volume bar no longer touches the bottom edge. |
+
+### Defect found by this pass, and fixed
+
+**Item 10's play count was never painted.** `badgeText` was plumbed from
+`_playCounts()` through `HomeTrackSection.playCounts` into `TrackCard`, and then
+nothing drew it — so every wiring test passed while the device showed no count at
+all. Fixed in `TrackCard`: a small dark pill at the cover's **top-left** (the paid
+crown owns the top-right and the sleeves carry their own title plate along the
+bottom). `test/track_card_play_count_test.dart` now asserts the label is findable,
+that it does not change the card height, and that it coexists with the crown.
+
+That fix is **not in the build used above**; it needs the next build.
+
+### Not reachable in this pass, and why
+
+| Item | Why |
+|---|---|
+| 3 | No push was sent during this pass; the device-side receipt of the earlier one was not opened. Server-side delivery is already proven (`successful: 1`). |
+| 8 (below Top Trending → Albums) | The home feed's deeper shelves could not be scrolled reliably from `adb` (the horizontal carousel/chips consume the vertical gesture). Code order is exact; the first two shelves were seen. |
+| 21 | Needs a real purchase on either rail. |
+| 29 | Needs the Clerk Dashboard change above, then a wait past the old 7-day limit. |
+| 30 | The two recorded ANR classes are fixed and guarded, but ANR absence needs a soak, not a screenshot. |

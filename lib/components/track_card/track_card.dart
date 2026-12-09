@@ -191,9 +191,16 @@ class TrackCard extends StatelessWidget {
   ///
   /// Null by default, so every existing surface renders exactly as before. Top
   /// Trending passes a play count here: the owner asked for the count to be shown
-  /// "somewhere on the track, at a suitable position", and the cover already
-  /// carries the paid-crown badge, so a small pill in the opposite corner reads as
-  /// a ranking statistic without touching the card's text geometry.
+  /// "somewhere on the track, at a suitable position", and a small pill on the
+  /// cover reads as a ranking statistic without touching the card's text geometry
+  /// (which [HomeSectionLayout] sizes exactly).
+  ///
+  /// It is painted at the cover's TOP-LEFT. The paid crown owns the top-right, and
+  /// the catalogue's sleeves carry their own title plate across the bottom third -
+  /// a pill there would sit on top of the artwork's lettering - so the free corner
+  /// is the top-left. This was found by looking at the rendered cards on a device,
+  /// where the count was invisible: the field was plumbed through but nothing
+  /// painted it, so item 10's "show the play count" was not actually satisfied.
   final String? badgeText;
 
   /// Target diameter of the ALBUM/playlist card's play control at scale == 1.
@@ -567,6 +574,16 @@ class TrackCard extends StatelessWidget {
                     coverPixels: CoverRendition.card,
                   ),
                   PaidCrownBadge(paid: locked),
+                  // The play-count pill (owner's round-5 item 10). Painted here
+                  // because the value was plumbed all the way down to this card
+                  // and then never drawn, which is why Top Trending showed no
+                  // count on the device at all.
+                  if (badgeText != null && badgeText!.isNotEmpty)
+                    Positioned(
+                      top: 6 * scale,
+                      left: 6 * scale,
+                      child: _CoverStatPill(text: badgeText!, scale: scale),
+                    ),
                   // NO download control on a cover any more (owner request,
                   // 2026-12-05). The offline control lives on the FULL-SCREEN
                   // PLAYER only, where the listener is looking at the one track
@@ -659,3 +676,49 @@ class _CardPlayButton extends StatelessWidget {
 /// placeholder behavior.
 String trackCardImageUrl(SangeetTrackObject track) =>
     track.album.images.smallest(ImagePlaceholder.albumArt);
+
+/// The small statistic pill painted on a card's cover (e.g. "1.2K plays").
+///
+/// Owner's round-5 item 10: the count is a RANKING statistic, so it must be
+/// readable over any sleeve art without competing with the title below the cover
+/// and without changing the card's geometry ([HomeSectionLayout] sizes the card
+/// from the text block alone, so nothing here may add height).
+///
+/// A dark translucent backdrop with white text is used rather than a theme
+/// surface colour: the artwork behind it is arbitrary (bright deity portraits to
+/// near-black night scenes), and a theme-coloured pill is unreadable on one or
+/// the other. Width is bounded so a large count cannot grow the pill past the
+/// cover, and the label is clipped rather than overflowing.
+class _CoverStatPill extends StatelessWidget {
+  final String text;
+  final double scale;
+
+  const _CoverStatPill({required this.text, required this.scale});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(maxWidth: 84 * scale),
+      padding: EdgeInsets.symmetric(
+        horizontal: 6 * scale,
+        vertical: 2.5 * scale,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFF000000).withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(20 * scale),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        softWrap: false,
+        style: TextStyle(
+          fontSize: 9.5 * scale,
+          height: 1.15,
+          fontWeight: FontWeight.w600,
+          color: const Color(0xFFFFFFFF),
+        ),
+      ),
+    );
+  }
+}
