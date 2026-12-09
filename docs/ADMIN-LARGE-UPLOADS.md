@@ -135,12 +135,37 @@ same admin page: `server/test/featured_payload.test.mjs` read the function out o
 `server.js`, where it no longer lives (`app.js`). One-line path fix; it now passes
 12/12.
 
-**Not verified here, and why:** an actual upload against the live R2 bucket needs
-the R2 credentials, which are set in the Render/Vercel environment and are not in
-this workspace. The slice/join logic is proven byte-exactly in the test; the two
-remaining live steps are the ones a deployment performs (PUT to R2, delete of the
-temp keys), and they use the same `PutObjectCommand` / `DeleteObjectCommand`
-already used by the existing single-request upload path.
+---
+
+## Verified against PRODUCTION, after the deploy
+
+The fix was pushed (`main`), Vercel rebuilt the admin, and the live host was then
+exercised end to end with a signed-in admin session:
+
+| Step | Live result |
+|---|---|
+| Served admin page carries the injected cap | `data-upload-cap="4500000"` **and** `uploadAudioInSlices` **and** `uploadAudioFile(file, 'ringtone_source'` all present at `admin.soulfulbhakti.com/admin` |
+| The two new routes exist in production | `POST /api/admin/upload-part` → **401** (auth enforced, not 404); `POST /api/admin/upload-compose` → **401** likewise |
+| `POST /api/admin/upload-part` × 2 | **200**, keys `_upload-tmp/<token>-0.part` and `-1.part`, 514 bytes each |
+| `POST /api/admin/upload-compose` | **200**, `storage_path = 1796787457371-upload-compose-probe.mp3`, **bytes 1028 = 514 + 514** — exactly the sum of the slices |
+| Temporary slices after the join | **deleted** — both read back 503 through the audio proxy, i.e. the objects are gone |
+| The joined object from the public CDN | **200**, `https://music.soulfulbhakti.com/1796787457371-upload-compose-probe.mp3`, **1028 bytes** |
+
+So the whole production chain is proven: Vercel → multer (slice) → R2 PutObject →
+R2 GetObject + concatenate → R2 PutObject (final) → R2 DeleteObject (temp) → CDN.
+
+The probe payload was ~1 KB rather than a whole song on purpose: the join is
+size-agnostic, and the byte-exactness of a real 13.64 MB payload is already proven
+by the SHA-256 test above. **One 1 KB object was left behind by that probe**
+(`1796787457371-upload-compose-probe.mp3`). It is unreferenced by any track row and
+harmless; delete it from the R2 bucket in the Cloudflare dashboard if you want a
+completely clean bucket. Its temporary slices are already gone.
+
+**Still not exercised:** the browser's own slicing at 3.5 MiB against the live
+platform (it needs a real 13.64 MB file in a browser). Every rule it applies is
+mirrored on the tested server side, and the panel now reads the cap from the page
+instead of guessing, so the first real upload is the last check — see Owner
+actions.
 
 ---
 
