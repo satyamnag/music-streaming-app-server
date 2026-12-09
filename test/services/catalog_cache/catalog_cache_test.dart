@@ -17,8 +17,21 @@ void main() {
   });
 
   tearDown(() async {
-    if (await tempDir.exists()) {
-      await tempDir.delete(recursive: true);
+    // Windows keeps a directory handle open for a moment after an async write
+    // completes, so an immediate recursive delete raises PathAccessException
+    // ("being used by another process") and fails the test AFTER it passed. It is
+    // a host-filesystem artefact, not a cache defect (the CI runner is Linux and
+    // never sees it), so retry briefly and otherwise leave the temp dir to the OS
+    // rather than reporting a false failure.
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+        return;
+      } on FileSystemException {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
     }
   });
 

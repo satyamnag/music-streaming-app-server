@@ -181,7 +181,7 @@ void main() {
         'title': 'x',
         'createdAt': '2025-03-12T10:00:00+00:00',
       });
-      expect(info!.releasedLabel, '2025-03-12',
+      expect(info!.releasedDateLabel, '2025-03-12',
           reason: 'the dialog showed this before the field existed, so it must '
               'keep showing something');
 
@@ -190,7 +190,7 @@ void main() {
         'releasedOn': 'Diwali 2024',
         'createdAt': '2025-03-12T10:00:00+00:00',
       });
-      expect(withField!.releasedLabel, 'Diwali 2024',
+      expect(withField!.releasedDateLabel, 'Diwali 2024',
           reason: 'an admin value must win over the upload date');
     });
 

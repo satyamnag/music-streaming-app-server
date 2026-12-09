@@ -126,10 +126,21 @@ void main() {
         isTrue,
         reason: 'the Original/Karaoke switch must still exist',
       );
+      // Owner's round-5 item 16 changed the CONTRACT here, on purpose: the switch
+      // is now rendered on EVERY track and the Karaoke tab inside it is greyed out
+      // and not clickable when the database has no karaoke file. It used to be
+      // wrapped in `if (karaokeAvailable)`, which made the tab come and go. So the
+      // guard asserts the new rule: constructed unconditionally, with the
+      // availability passed in as an argument for the disabled state.
+      expect(
+        source.contains('_OriginalKaraokeToggle(karaokeAvailable: karaokeAvailable)'),
+        isTrue,
+        reason: 'the switch is rendered on every track, carrying its availability',
+      );
       expect(
         RegExp(r'if \(karaokeAvailable\)').hasMatch(source),
-        isTrue,
-        reason: 'the switch is rendered only when karaoke is available',
+        isFalse,
+        reason: 'rendering the switch conditionally is the bug item 16 fixed',
       );
     });
 
