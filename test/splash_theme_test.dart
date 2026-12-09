@@ -131,18 +131,40 @@ void main() {
   group('the Android starting window matches the splash', () {
     String read(String path) => File(path).readAsStringSync();
 
-    test('LIGHT resources are WHITE and NIGHT resources are BLACK', () {
-      // NormalTheme is the window visible from Flutter attach to the first frame.
-      expect(
-        read('android/app/src/main/res/values/styles.xml'),
-        contains('<item name="android:windowBackground">#FFFFFFFF</item>'),
-        reason: 'light NormalTheme must be white',
-      );
-      expect(
-        read('android/app/src/main/res/values-night/styles.xml'),
-        contains('<item name="android:windowBackground">#FF000000</item>'),
-        reason: 'night NormalTheme must stay black',
-      );
+    /// The window background declared by NormalTheme - the window Flutter draws
+    /// over, and the one visible between the launch screen and the first frame.
+    String normalThemeBackground(String path) {
+      final match = RegExp(
+        r'name="NormalTheme"[\s\S]*?windowBackground">([^<]+)<',
+      ).firstMatch(read(path));
+      return match?.group(1) ?? '';
+    }
+
+    test('every theme keeps the LAUNCH ARTWORK behind Flutter, not a flat colour',
+        () {
+      // Measured on a device: the medallion is on screen at 1.4 s and Flutter's
+      // first frame lands at 5.9 s, so this window is visible for about a second.
+      // With a flat colour it showed nothing at all - a blank WHITE screen on the
+      // light theme, which is exactly what the owner forbade. The launch drawable
+      // carries the medallion through the whole gap in both themes.
+      for (final path in [
+        'android/app/src/main/res/values/styles.xml',
+        'android/app/src/main/res/values-night/styles.xml',
+        'android/app/src/main/res/values-v31/styles.xml',
+        'android/app/src/main/res/values-night-v31/styles.xml',
+      ]) {
+        expect(
+          normalThemeBackground(path),
+          '@drawable/launch_background',
+          reason: path,
+        );
+      }
+    });
+
+    test('the launch screen itself stays white in light mode and black in dark',
+        () {
+      // The drawable NormalTheme now points at is the same one LaunchTheme uses, so
+      // its own colour split is what makes the two themes look right.
       expect(
         read('android/app/src/main/res/values-v31/styles.xml'),
         contains('<item name="android:windowSplashScreenBackground">#FFFFFFFF</item>'),

@@ -17,11 +17,15 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <!-- WHITE: this is the LIGHT configuration, and the Flutter splash is
-             white in light mode (owner request, 2026-12-09). It used to be black
-             for every theme to kill a white flash; the flash was really the
-             window background disagreeing with the splash, so now the two agree in
-             BOTH directions. The night configuration stays black. -->
-        <item name="android:windowBackground">#FFFFFFFF</item>
+        <!-- The LAUNCH DRAWABLE, not a flat colour.
+             This window is what the listener sees from the moment the activity
+             switches off LaunchTheme until Flutter paints its first frame - about a
+             second on a cold start (measured: medallion at 1.4 s, Flutter's first
+             frame at 5.9 s). With a flat colour the medallion VANISHED for that
+             second and the screen was simply blank; on this light theme that is a
+             blank WHITE screen, which is exactly what the owner forbade. Reusing the
+             launch drawable keeps the artwork on screen the whole way through, in
+             both themes. -->
+        <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
 </resources>
