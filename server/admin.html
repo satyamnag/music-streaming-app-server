@@ -5689,11 +5689,17 @@ async function loadNewestLast() {
   }
   // The picker needs the catalogue. Reuse the panel's list when it is already
   // loaded, otherwise fetch it once so the control works from any tab.
+  //
+  // GET /api/admin/tracks answers with a BARE ARRAY (`res.json(out)`), while older
+  // admin calls wrap their payload in `{tracks: [...]}`. Both are accepted: reading
+  // only `.tracks` left this picker empty when the Channels tab was the first one
+  // opened, which looks exactly like a broken feature.
   if (!(tracks || []).length) {
     try {
       const r = await authedFetch('/api/admin/tracks', { credentials: 'same-origin' });
       const d = await r.json().catch(() => ({}));
-      if (Array.isArray(d.tracks)) tracks = d.tracks;
+      const list = Array.isArray(d) ? d : Array.isArray(d.tracks) ? d.tracks : [];
+      if (list.length) tracks = list;
     } catch (_) {
       /* leave the picker empty rather than throwing in the panel */
     }
