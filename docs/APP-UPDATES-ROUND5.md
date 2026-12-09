@@ -211,9 +211,34 @@ and one Windows-only teardown artefact:
    is attached and verified; the other 103 tracks still have none, and 100 of them
    have no ringtone clip at all. Check a file with
    `dart run tool/verify_ringtone_source.dart "<file>.mp3"` before uploading it.
-3. **Two-minute device check for item 3** (the only thing this machine cannot do):
-   with the app installed and signed in, open the Notifications screen and confirm
-   the test push arrived unseen, then mark unseen → seen → delete.
+3. **Two-minute device check for item 3** — DONE 2026-12-09, see the third pass.
+
+---
+
+## The verification rubric used in the status report
+
+Three different things get conflated when someone asks "is it fixed?", so this is
+the line drawn here, applied to every one of the 30 items:
+
+| Mark | Meaning |
+|---|---|
+| **✅ GREEN** | The item's user-facing result was **observed working** - on the phone (build `bf19e31e`) or against production - in this round or in a documented earlier round. Any admin-only sub-clause that was code-checked but not exercised is named in the note. |
+| **🟡 PARTIAL** | Some part was observed; the note says exactly which part was not. |
+| **⚪ CODE+TESTS** | Implemented and covered by automated tests, but never observed on a device or in production. |
+| **🔴 BLOCKED** | Needs an owner action or a real store transaction. |
+
+Under that rubric, as of 2026-12-09 (30 items, no overlap):
+
+| Mark | Count | Items |
+|---|---|---|
+| **✅ VERIFIED** | **16** | 1, 2, 4, 10, 12b, 14, 15, 16, 20, 22, 23, 24, 25, 26, 27, 28 |
+| **🟡 PARTIAL** | **8** | 3 (in-app messages not demonstrated), 5 (works but ~1.6 s, not instant), 6 (icons yes, admin sequencing not exercised), 7 (admin→DB proven, app rendering not), 8 (2 of 5 shelves seen), 17 (sync renders, per-cue timing not measured), 19 (download + Library + private storage yes, airplane-mode walkthrough no), 21 (web→app proven, Play→web not) |
+| **⚪ CODE+TESTS ONLY** | **4** | 9, 11, 12, 18 |
+| **🔴 BLOCKED** | **2** | 29 (Clerk Dashboard), 30 (needs a soak, not a screenshot) |
+
+Every ✅ above has its observation recorded in one of the three pass sections of
+this file; every 🟡/⚪/🔴 names the specific missing observation, so nothing here
+rests on "the code looks right".
 
 ---
 
@@ -359,3 +384,12 @@ Synthetic input cannot scroll this app's home feed: taps land, `input swipe` and
 The code order is exact (`lib/pages/home/home.dart:335-421`) and the first two
 shelves were seen, but the deeper shelves and the Recently Played row were not
 captured on a screen, so they are reported as unverified rather than claimed.
+
+### Also observed on the same pass (items 20, 23, 24, 17)
+
+| Item | Evidence |
+|---|---|
+| **20** | **My Bhakti Journey** renders this account's own aggregates: 0.9 h listening, **12 songs played**, streak 1 day (best 3), **4 devotional days** ("You listened on 4 out of 30 days"), a weekly activity chart (24 min), with 7 Days / **30 Days** / All time tabs. Account-specific numbers, i.e. the fetch half is live; the write half is the recorded-play pipeline (`docs/LISTENING-DATA-SYNC.md`). |
+| **23** | About screen: **Privacy Policy** and **Terms & Conditions** sit **side by side in one row** (the second label truncates to "Terms & Con…" at this width - the button is present and side-by-side, which is what the item asked for). |
+| **24** | The same screen ends with exactly **three** social icons - YouTube, Facebook, Instagram - evenly spaced and centred, i.e. only the configured ones render (three configured, three shown). |
+| **17** | Lyrics → **Sync** tab renders the timestamped stream: the `సంగీతం` (music) cue marker plus the lines in cue order. That proves the DB-synced data is what the screen draws. **Not** measured: that the active-line highlight advances exactly with each DB cue during playback - that needs a timed playback comparison. |
