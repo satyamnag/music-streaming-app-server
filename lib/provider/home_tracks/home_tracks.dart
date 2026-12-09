@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/provider/content_language/content_language_provider.dart';
+import 'package:sangeet/provider/home_tracks/newest_pushed_last.dart';
 import 'package:sangeet/modules/monetization/premium_access.dart';
 import 'package:sangeet/provider/server/server.dart';
 import 'package:sangeet/services/audio_player/audio_player.dart';
@@ -222,25 +223,10 @@ final homeSectionsProvider = FutureProvider<HomeSections>((ref) async {
     ref.watch(contentLanguageProvider),
   );
   final playCounts = await ref.watch(globalPlayCountsProvider.future);
+  // The admin's "push to the end" list (owner request, 2026-12-09).
+  final pushedLast = await ref.watch(newestPushedLastProvider.future);
 
-  final newestArrivals = [...tracks]..sort((a, b) {
-      // Featured songs (admin-arranged) always come first.
-      final aF = a is SangeetFullTrackObject ? a.featuredOrder : null;
-      final bF = b is SangeetFullTrackObject ? b.featuredOrder : null;
-      if (aF != null || bF != null) {
-        if (aF != null && bF != null) {
-          if (aF != bF) return aF.compareTo(bF);
-        } else {
-          return aF != null ? -1 : 1;
-        }
-      }
-      final aDate = DateTime.tryParse(a.album.releaseDate ?? '');
-      final bDate = DateTime.tryParse(b.album.releaseDate ?? '');
-      final cmp = (bDate ?? DateTime.fromMillisecondsSinceEpoch(0))
-          .compareTo(aDate ?? DateTime.fromMillisecondsSinceEpoch(0));
-      if (cmp != 0) return cmp;
-      return a.name.compareTo(b.name);
-    });
+  final newestArrivals = orderNewestArrivals(tracks, pushedLast);
 
   final topTrending = [...tracks]..sort((a, b) {
       final cmp = (playCounts[b.id] ?? 0).compareTo(playCounts[a.id] ?? 0);
@@ -443,4 +429,54 @@ Future<Map<String, int>> _fetchGlobalPlayCounts(Ref ref) async {
   } catch (_) {
     return const {};
   }
+}
+
+/// Orders the Newest Arrivals shelf.
+///
+/// Pure, and public so the rule can be tested without a provider: this is exactly
+/// what the owner asked for on 2026-12-09 - **the tracks the admin pushed to the end
+/// come LAST**, in the admin's own order, and everything else keeps the previous
+/// behaviour (featured tracks first, then newest release date, then name).
+///
+/// The pushed list deliberately wins over the featured order: a track the admin has
+/// explicitly moved to the end of the shelf should not be pulled back to the front by
+/// an old featured position.
+List<SangeetTrackObject> orderNewestArrivals(
+  List<SangeetTrackObject> tracks,
+  List<String> pushedLast,
+) {
+  // Built once, not indexOf() inside the comparator: the shelf is re-sorted on every
+  // catalogue refresh and this keeps it O(n log n) instead of O(n^2 log n).
+  final pushedIndex = <String, int>{
+    for (var i = 0; i < pushedLast.length; i++) pushedLast[i]: i,
+  };
+
+  return [...tracks]..sort((a, b) {
+      final aPush = pushedIndex[a.id];
+      final bPush = pushedIndex[b.id];
+
+      // Pushed tracks close the shelf, in the admin's order.
+      if (aPush != null || bPush != null) {
+        if (aPush != null && bPush != null) return aPush.compareTo(bPush);
+        return aPush != null ? 1 : -1;
+      }
+
+      // Featured songs (admin-arranged) always come first.
+      final aF = a is SangeetFullTrackObject ? a.featuredOrder : null;
+      final bF = b is SangeetFullTrackObject ? b.featuredOrder : null;
+      if (aF != null || bF != null) {
+        if (aF != null && bF != null) {
+          if (aF != bF) return aF.compareTo(bF);
+        } else {
+          return aF != null ? -1 : 1;
+        }
+      }
+
+      final aDate = DateTime.tryParse(a.album.releaseDate ?? '');
+      final bDate = DateTime.tryParse(b.album.releaseDate ?? '');
+      final cmp = (bDate ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .compareTo(aDate ?? DateTime.fromMillisecondsSinceEpoch(0));
+      if (cmp != 0) return cmp;
+      return a.name.compareTo(b.name);
+    });
 }

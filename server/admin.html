@@ -1133,6 +1133,35 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
       <button class="btn btn-primary btn-sm" type="button" id="socialLinksSaveBtn" onclick="saveSocialLinks()">Save icons</button>
     </div>
   </div>
+
+  <!--
+    Newest Arrivals: push tracks to the END of the home shelf (owner request,
+    2026-12-09).
+
+    The app orders that shelf by release date, newest first. A track listed here is
+    moved AFTER every other track on the shelf, in the order shown, which is how the
+    owner asked for "push some tracks to the last of the list". Clearing the list
+    puts the shelf back to plain chronological order. This is stored in the same
+    settings table as the wallpaper, so it takes effect on the next app refresh and
+    needs nothing to be migrated.
+  -->
+  <div style="background:#fff;border:1px solid #eee;border-radius:8px;padding:16px;margin-top:16px;">
+    <h3 style="margin-bottom:6px;">Newest Arrivals — push tracks to the end</h3>
+    <p style="font-size:12px;color:#666;margin-bottom:12px;">
+      The Newest Arrivals shelf is normally <b>newest first</b>. Any track listed below
+      is moved to the <b>end</b> of that shelf, in this order — everything not listed
+      keeps its normal chronological place above them. Select one or more tracks, use
+      <b>Push selected to end</b>, and remove a row to let that track return to its
+      chronological position.
+    </p>
+    <div id="newestLastCurrent" style="font-size:13px;color:#333;margin-bottom:10px;"></div>
+    <select id="newestLastPick" multiple size="8"
+            style="width:100%;max-width:520px;border:1px solid #ddd;border-radius:6px;padding:6px;font-size:13px;"></select>
+    <div class="btn-row" style="justify-content:flex-start;margin-top:12px;gap:8px;">
+      <button class="btn btn-primary btn-sm" type="button" id="newestLastPushBtn" onclick="pushNewestLast()">Push selected to end</button>
+      <button class="btn btn-secondary btn-sm" type="button" onclick="loadNewestLast()">Refresh</button>
+    </div>
+  </div>
 </div>
 
 <div id="usersPanel" class="view">
@@ -5639,6 +5668,113 @@ function moveSocialLink(index, direction) {
   socialLinkRows[index] = socialLinkRows[next];
   socialLinkRows[next] = swap;
   renderSocialLinks();
+}
+
+// ---- Newest Arrivals: push tracks to the END of the shelf -----------------
+// Owner request, 2026-12-09. Stored as one JSON list in the app_settings table
+// (same place as the wallpaper and the social icons), so it needs no migration.
+// The app orders the shelf by release date, newest first, and moves anything in
+// this list BELOW every other track, in this order.
+let newestLastIds = [];
+
+async function loadNewestLast() {
+  try {
+    const res = await authedFetch('/api/admin/newest-last', {
+      credentials: 'same-origin',
+    });
+    const data = await res.json().catch(() => ({}));
+    newestLastIds = Array.isArray(data.ids) ? data.ids.map(String) : [];
+  } catch (_) {
+    newestLastIds = [];
+  }
+  // The picker needs the catalogue. Reuse the panel's list when it is already
+  // loaded, otherwise fetch it once so the control works from any tab.
+  if (!(tracks || []).length) {
+    try {
+      const r = await authedFetch('/api/admin/tracks', { credentials: 'same-origin' });
+      const d = await r.json().catch(() => ({}));
+      if (Array.isArray(d.tracks)) tracks = d.tracks;
+    } catch (_) {
+      /* leave the picker empty rather than throwing in the panel */
+    }
+  }
+  renderNewestLast();
+}
+
+function renderNewestLast() {
+  const box = document.getElementById('newestLastCurrent');
+  const pick = document.getElementById('newestLastPick');
+  const current = new Set(newestLastIds);
+  const byId = new Map((tracks || []).map((t) => [String(t.id), t]));
+
+  if (box) {
+    if (!newestLastIds.length) {
+      box.innerHTML =
+        '<i>Nothing pushed &mdash; the shelf is in plain chronological order.</i>';
+    } else {
+      box.innerHTML = newestLastIds
+        .map((id, i) => {
+          const title = (byId.get(id) && byId.get(id).title) || id;
+          const safeId = esc(id).replace(/'/g, '&#39;');
+          return (
+            '<div style="display:flex;align-items:center;gap:8px;padding:3px 0;">' +
+            '<span style="color:#999;min-width:24px;">' + (i + 1) + '.</span>' +
+            '<span style="flex:1;">' + esc(title) + '</span>' +
+            '<button class="btn btn-secondary btn-sm" type="button" ' +
+            'onclick="removeNewestLast(\'' + safeId + '\')">Restore</button>' +
+            '</div>'
+          );
+        })
+        .join('');
+    }
+  }
+
+  if (pick) {
+    pick.innerHTML = (tracks || [])
+      .filter((t) => !current.has(String(t.id)))
+      .map((t) => '<option value="' + esc(String(t.id)) + '">' + esc(t.title) + '</option>')
+      .join('');
+  }
+}
+
+async function saveNewestLast(ids) {
+  const res = await authedFetch('/api/admin/newest-last', {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: ids }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not save the list');
+  newestLastIds = Array.isArray(data.ids) ? data.ids.map(String) : [];
+  renderNewestLast();
+}
+
+async function pushNewestLast() {
+  const pick = document.getElementById('newestLastPick');
+  const btn = document.getElementById('newestLastPushBtn');
+  const chosen = Array.from((pick && pick.selectedOptions) || []).map((o) => o.value);
+  if (!chosen.length) {
+    alert('Select at least one track to push to the end.');
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    // Appended in selection order: that is the order they will appear at the end.
+    await saveNewestLast(newestLastIds.concat(chosen));
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function removeNewestLast(id) {
+  try {
+    await saveNewestLast(newestLastIds.filter((x) => x !== id));
+  } catch (e) {
+    alert(e.message);
+  }
 }
 
 async function saveSocialLinks() {

@@ -133,7 +133,10 @@ class HomeSpecialsCarousel extends HookConsumerWidget {
         : null;
 
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 4 * scale),
+      // Bottom padding removed (owner, 2026-12-09): the dots band already closes
+      // the carousel, and the extra space under it widened the gap to the deity
+      // chips below for no reason.
+      padding: EdgeInsets.only(top: 4 * scale),
       // The row is tall enough for the tallest slide shape: a banner is 8:3
       // (short), while a shelf without a banner falls back to the square-art
       // layout (taller). Each slide centres itself in the row, so a banner is

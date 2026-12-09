@@ -281,19 +281,15 @@ class HomePage extends HookConsumerWidget {
                                 // pill at the same absolute Y - tucked just under
                                 // the search and bell icons, exactly as before.
                                 offset: const Offset(0, -42),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(right: 16, top: 2),
+                                child: const Padding(
+                                  padding: EdgeInsets.only(right: 16, top: 2),
                                   child: Align(
                                     alignment: Alignment.centerRight,
-                                    // Same adaptive colour as the header row: white
-                                    // over artwork, the theme's foreground once the
-                                    // admin removes the wallpaper - otherwise the
-                                    // pill's white wording would vanish on the pale
-                                    // surface.
-                                    child: ContentLanguageChip(
-                                      color: headerColor,
-                                      shadows: headerShadows,
-                                    ),
+                                    // The pill is now an opaque maroon with a gold
+                                    // outline, exactly like a banner's Play Now
+                                    // button, so it no longer needs the header's
+                                    // adaptive text colour.
+                                    child: ContentLanguageChip(),
                                   ),
                                 ),
                               ),
@@ -337,7 +333,10 @@ class HomePage extends HookConsumerWidget {
                 // it as the layout allows — the two are one block visually, so the
                 // gap is the minimum the carousel's own slide margin leaves rather
                 // than a section break.
-                const SliverGap(2),
+                //
+                // No SliverGap here any more (owner, 2026-12-09): the page dots
+                // close the carousel now, so any gap added between the two rows
+                // reads as a channel between the dots and the round deity chips.
                 // Collapses to nothing when no chip has matching tracks.
                 const FeaturedPlaylistChips(),
                 // SECTION ORDER (owner request, 2026-12-09 - it SUPERSEDES the

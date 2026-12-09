@@ -3127,6 +3127,98 @@ app.put('/api/admin/wallpaper', requireAdmin, async (req, res, next) => {
 })
 
 // ------------------------------------------------------------------
+// "Newest Arrivals": tracks the admin pushes to the END of the shelf
+// (owner request, 2026-12-09)
+//
+// The app sorts Newest Arrivals by release date, newest first, and the existing
+// `tracks.featured_order` lifts a track to the FRONT. This is the mirror: an
+// explicit list of track ids whose tracks sort AFTER every other track, in the
+// order the ids appear.
+//
+// It is one JSON value in the SAME `app_settings` key/value table the wallpaper and
+// the social icons already use, so it needs NO migration - which matters, because a
+// new column would mean someone has to run SQL against production before the
+// feature works at all. "Last of the list" is inherently an order, not a per-track
+// flag, and one value makes the write atomic: the admin cannot end up with two
+// half-updated orders.
+// ------------------------------------------------------------------
+const NEWEST_LAST_KEY = 'newest_arrivals_pushed_last'
+const NEWEST_LAST_MAX = 200
+
+function readNewestLastIds(body) {
+  const raw = Array.isArray(body?.ids) ? body.ids : null
+  if (raw === null) return { error: 'ids array required' }
+  if (raw.length > NEWEST_LAST_MAX) {
+    return { error: `at most ${NEWEST_LAST_MAX} tracks` }
+  }
+  const ids = []
+  const seen = new Set()
+  for (const item of raw) {
+    const id = String(item ?? '').trim()
+    // Track ids are uuids; anything else is dropped rather than stored.
+    if (!id || id.length > 64) continue
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) continue
+    if (seen.has(id)) continue
+    seen.add(id)
+    ids.push(id)
+  }
+  return { ids }
+}
+
+// Admin: read the pushed-to-end list, with titles so the panel can show names.
+app.get('/api/admin/newest-last', requireAdmin, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', NEWEST_LAST_KEY)
+      .maybeSingle()
+    if (error) throw error
+    let ids = []
+    try {
+      const parsed = JSON.parse(String(data?.value ?? '[]'))
+      if (Array.isArray(parsed)) ids = parsed.map((x) => String(x)).slice(0, NEWEST_LAST_MAX)
+    } catch (_) {
+      // Malformed value: treated as "nothing pushed", which is the correct render.
+    }
+    let tracks = []
+    if (ids.length) {
+      const { data: rows } = await supabase
+        .from('tracks')
+        .select('id,title')
+        .in('id', ids)
+      const byId = new Map((rows ?? []).map((r) => [r.id, r]))
+      // Keep the STORED order, and drop ids whose track no longer exists so the
+      // panel never shows a ghost row.
+      tracks = ids
+        .filter((id) => byId.has(id))
+        .map((id) => ({ id, title: byId.get(id).title ?? id }))
+    }
+    res.json({ ok: true, ids, tracks })
+  } catch (e) {
+    next(e)
+  }
+})
+
+// Admin: replace the pushed-to-end list (the whole order, in one write).
+app.put('/api/admin/newest-last', requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = readNewestLastIds(req.body)
+    if (parsed.error) return res.status(400).json({ error: parsed.error })
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert(
+        { key: NEWEST_LAST_KEY, value: JSON.stringify(parsed.ids), updated_at: new Date().toISOString() },
+        { onConflict: 'key' }
+      )
+    if (error) throw error
+    res.json({ ok: true, ids: parsed.ids })
+  } catch (e) {
+    next(e)
+  }
+})
+
+// ------------------------------------------------------------------
 // Social icons shown at the bottom of the app's About screen (round-5 item 24)
 //
 // ONE JSON value under app_settings['about_social_links'], for the same reason the

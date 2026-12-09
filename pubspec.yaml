@@ -91,7 +91,15 @@ publish_to: "none"
 #     warmed on launch, verified on-device as "a warm start writes 0 files";
 #   * OneSignal in-app messages are wired: an `app_open` dashboard trigger,
 #     observable lifecycle listeners, and messages paused while audio plays.
-version: 1.0.0+120
+# OWNER INSTRUCTION (2026-12-09): ship versionCode 95 for this Play upload.
+# NOTE for the record: Play requires every upload to a track to use a versionCode
+# HIGHER than any previously uploaded one
+# (https://developer.android.com/google/play/publishing/updates - "the version code
+# must be greater than the current version code"). Builds installed on the phone so
+# far reported 1.0.0 (120). If 120 was already uploaded to a Play track, this build
+# will be REJECTED at upload and the number has to go above 120 instead; nothing in
+# the app depends on the number itself.
+version: 1.0.0+95
 
 homepage: https://sangeet.app
 repository: https://github.com/user/sangeet

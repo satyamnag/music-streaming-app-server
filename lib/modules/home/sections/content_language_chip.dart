@@ -27,21 +27,18 @@ class ContentLanguageChip extends HookConsumerWidget {
   /// Colour of the label and the chevron.
   ///
   /// White is the reference look, and it is correct while the chip sits ON the
-  /// wallpaper. The owner can remove the wallpaper, and then the page background
-  /// behind this pill is the light themed surface, where white would be invisible —
-  /// so the home screen passes the SAME adaptive colour it already gives the header
-  /// row (white over artwork, the theme's foreground otherwise). The gold outline
-  /// and globe are unaffected: gold reads on both.
-  final Color color;
-
-  /// Text shadows for the label, matching the header's treatment over artwork.
-  final List<Shadow>? shadows;
-
-  const ContentLanguageChip({
-    super.key,
-    this.color = Colors.white,
-    this.shadows,
-  });
+  /// The pill's colours.
+  ///
+  /// Owner request, 2026-12-09: "same colour and theme as the Play Now button on a
+  /// banner" - so the pill is now the SAME solid maroon with the SAME gold outline
+  /// as that button (`colorScheme.primary` + `BrandWordmark.goldLight`, 1.5 dp),
+  /// with the label and chevron in `primaryForeground`. The gold globe is kept: it
+  /// was in the owner's own reference, and it is the app's accent on maroon.
+  ///
+  /// This removes the adaptive text colour the pill needed while it was transparent:
+  /// an opaque maroon fill reads the same on artwork and on the plain page, so there
+  /// is nothing left to adapt.
+  const ContentLanguageChip({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,6 +48,7 @@ class ContentLanguageChip extends HookConsumerWidget {
     // the no-filter state.
     final label = selected == null ? 'All Languages' : nativeLabelFor(selected);
     const gold = BrandWordmark.goldLight;
+    final onPill = theme.colorScheme.primaryForeground;
 
     return Tooltip(
       tooltip: TooltipContainer(
@@ -69,18 +67,13 @@ class ContentLanguageChip extends HookConsumerWidget {
             height: 36,
             padding: const EdgeInsets.only(left: 11, right: 9),
             decoration: BoxDecoration(
-              // NO fill of its own (owner reference, 2026-12-09): the pill is an
-              // outline over the wallpaper, and its interior is the maroon artwork
-              // showing through - the instruction was to match the reference's
-              // outline, glyphs and text and to leave the background alone. The
-              // soft shadow is kept so the outline still separates from a busy
-              // image.
-              color: Colors.transparent,
+              // The Play Now treatment: solid maroon, gold outline, soft shadow.
+              color: theme.colorScheme.primary,
               borderRadius: BorderRadius.circular(36 / 2),
               border: Border.all(color: gold, width: 1.5),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.10),
+                  color: Colors.black.withValues(alpha: 0.14),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -97,15 +90,14 @@ class ContentLanguageChip extends HookConsumerWidget {
                   label,
                   style: theme.typography.small.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: color,
-                    shadows: shadows,
+                    color: onPill,
                   ),
                 ),
                 const Gap(6),
                 Icon(
                   SangeetIcons.angleDown,
                   size: 16,
-                  color: color,
+                  color: onPill,
                 ),
               ],
             ),

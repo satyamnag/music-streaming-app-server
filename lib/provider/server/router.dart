@@ -44,6 +44,9 @@ final serverRouterProvider = Provider((ref) {
   // last 48 hours, so the NEW badge can be drawn on them (owner, 2026-12-09). One
   // id set per surface, cached, so no catalogue model had to grow a date field.
   router.get("/supabase/new-arrivals", supabaseRoutes.getNewArrivals);
+  // The admin's "push to the end of Newest Arrivals" list (owner, 2026-12-09). Read
+  // from the same app_settings key the admin server writes.
+  router.get("/supabase/newest-order", supabaseRoutes.getNewestOrder);
   // Ringtone paths for one track, fetched when the ringtone sheet opens (item 25):
   // the short clip, plus the optional full-length MP3 the picker cuts windows from.
   router.get("/supabase/ringtone-sources/<trackId>",

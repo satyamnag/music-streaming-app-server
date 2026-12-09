@@ -1997,6 +1997,60 @@ class ServerSupabaseDataRoutes {
     }
   }
 
+  /// GET /supabase/newest-order
+  ///
+  /// The admin's "push these to the end of Newest Arrivals" list, as
+  /// `{ids: [...]}` in display order (owner request, 2026-12-09).
+  ///
+  /// Stored as ONE JSON array under `app_settings['newest_arrivals_pushed_last']` -
+  /// the same key/value table the wallpaper and the social icons use - which is why
+  /// this feature needed no migration. The array is written by the ADMIN server
+  /// (`PUT /api/admin/newest-last`) and read here with the public anon key.
+  ///
+  /// An absent row, a missing table or a malformed value all resolve to an EMPTY
+  /// LIST, which the app renders as plain chronological order - the correct fallback,
+  /// never an error.
+  Future<Response> getNewestOrder(Request request) async {
+    const jsonHeaders = {'content-type': 'application/json'};
+    try {
+      final sb = await _supabase;
+      final ids = <String>[];
+      try {
+        final raw = await CatalogCache.instance.object(
+          'newest-order',
+          ttl: _catalogueTtl,
+          fetch: () async {
+            final row = await sb
+                .from('app_settings')
+                .select('value')
+                .eq('key', 'newest_arrivals_pushed_last')
+                .maybeSingle();
+            return row == null ? null : Map<String, dynamic>.from(row);
+          },
+        );
+        final value = raw?['value']?.toString().trim();
+        if (value != null && value.isNotEmpty) {
+          final decoded = jsonDecode(value);
+          if (decoded is List) {
+            for (final item in decoded) {
+              final id = item?.toString().trim() ?? '';
+              if (id.isEmpty) continue;
+              if (ids.contains(id)) continue;
+              ids.add(id);
+              if (ids.length >= 200) break;
+            }
+          }
+        }
+      } catch (_) {
+        // No row / no table / malformed JSON: nothing pushed.
+      }
+
+      return Response.ok(jsonEncode({'ids': ids}), headers: jsonHeaders);
+    } catch (e) {
+      return Response.ok(jsonEncode(const {'ids': <String>[]}), headers: jsonHeaders);
+    }
+  }
+
   /// GET /supabase/new-arrivals
   ///
   /// Which items are "new" - published within [NewArrivals.window] (48 hours,

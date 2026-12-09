@@ -51,9 +51,15 @@ class FeaturedPlaylistChips extends HookConsumerWidget {
 
     return SliverToBoxAdapter(
       child: Padding(
-        padding: EdgeInsets.only(top: 2 * scale, bottom: 4 * scale),
+        // No top padding (owner, 2026-12-09): with the carousel's own bottom
+        // padding gone, this is what pulls the round chips up towards the page
+        // dots instead of leaving a visible channel between them.
+        padding: EdgeInsets.only(bottom: 4 * scale),
         child: SizedBox(
-          height: (chipDiameter + 30) * scale,
+          // 26, not 30: the column is the circle + a 6dp gap + the label, so the
+          // old value left ~8dp of dead space split above and below the circle.
+          // 26 keeps a couple of dp of slack for a scaled-up label.
+          height: (chipDiameter + 26) * scale,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: 16 * scale),
