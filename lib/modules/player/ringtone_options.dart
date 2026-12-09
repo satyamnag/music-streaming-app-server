@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
@@ -7,8 +9,12 @@ import 'package:sangeet/extensions/context.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/monetization/premium_access.dart';
 import 'package:sangeet/modules/monetization/ringtone_access.dart';
+import 'package:sangeet/services/audio_player/audio_player.dart';
 import 'package:sangeet/services/ringtone/ringtone_clip.dart';
+import 'package:sangeet/services/ringtone/ringtone_preview.dart';
 import 'package:sangeet/services/ringtone/ringtone_service.dart';
+import 'package:sangeet/services/ringtone/ringtone_sources.dart';
+import 'package:sangeet/services/sourced_track/r2_url.dart';
 
 /// Which ringtone the listener chose to set.
 enum RingtoneAction {
@@ -33,6 +39,16 @@ enum RingtoneAction {
 ///     track's ringtone MP3 is downloaded and set.
 ///  2. **Create custom ringtone** - the listener picks a 25-30 second window and
 ///     that window is cut out of the MP3 (see `ringtone_clip.dart`) and set.
+///
+/// ## Which file each action works on (owner's round-5 item 25)
+/// The track can carry TWO ringtone files, and the sheet asks the on-device
+/// server for both when it opens (`ringtone_sources.dart`):
+///
+///  * **available** uses the short ready-made clip (`ringtone_storage_path`);
+///  * **custom** works on the FULL-LENGTH MP3 (`ringtone_source_storage_path`,
+///    migration 066) so any 25-30 s piece of the WHOLE song can be chosen, with a
+///    play/adjust loop, and falls back to the short clip when the admin has not
+///    uploaded a full-length one — which is exactly the pre-item-25 behaviour.
 ///
 /// Nothing is counted, cached or limited: the sheet can be reopened and either
 /// action repeated as many times as the listener wants.
@@ -73,6 +89,12 @@ Future<void> openRingtoneOptions({
     return;
   }
 
+  // Both object keys for this track. Bounded and never throwing: on failure the
+  // sheet keeps working with the path it already has on the track.
+  final sources = await fetchRingtoneSources(track?.id ?? '');
+  final clipPath = sources.clip ?? storagePath;
+  final windowPath = sources.source ?? storagePath;
+
   if (!context.mounted) return;
   final action = await showDialog<RingtoneAction>(
     context: context,
@@ -82,7 +104,7 @@ Future<void> openRingtoneOptions({
 
   if (action == RingtoneAction.available) {
     final result = await service.setDefaultFromStoragePath(
-      storagePath,
+      clipPath,
       RingtoneType.ringtone,
     );
     if (!context.mounted) return;
@@ -92,7 +114,11 @@ Future<void> openRingtoneOptions({
 
   final result = await showDialog<RingtoneResult>(
     context: context,
-    builder: (_) => _CustomRingtoneDialog(storagePath: storagePath),
+    builder: (_) => _CustomRingtoneDialog(
+      windowPath: windowPath,
+      clipPath: clipPath,
+      usesFullSong: sources.source != null,
+    ),
   );
   if (result == null || !context.mounted) return;
   _showMessage(context, _messageFor(context, result));
@@ -236,15 +262,37 @@ class _RingtoneOption extends StatelessWidget {
   }
 }
 
-/// Picks a 25-30 second window inside the track's ringtone MP3.
+/// Picks a 25-30 second window inside the track's ringtone MP3, and lets the
+/// listener HEAR it before committing.
 ///
 /// The window's length is constrained to exactly the rule in [RingtoneRules];
 /// the actual cut is planned and verified by `ringtone_clip.dart`, so what this
 /// screen shows is what gets written.
+///
+/// ## The play/adjust loop (owner's round-5 item 25)
+/// Drag either slider, press **Preview**, listen; the window stops itself at its
+/// own end. Drag again, press Preview again — as many times as wanted. Nothing is
+/// written and nothing is counted until **Set as ringtone** is pressed.
+///
+/// [windowPath] is the FULL-LENGTH MP3 when the admin uploaded one (migration
+/// 066), so the window can be taken from anywhere in the whole song. [clipPath]
+/// remains the short ready-made ringtone, used by the fallback button when the
+/// source happens to be too short to cut a 25-30 s clip from.
 class _CustomRingtoneDialog extends HookWidget {
-  final String storagePath;
+  /// The file the window is cut from (full-length source, else the short clip).
+  final String windowPath;
 
-  const _CustomRingtoneDialog({required this.storagePath});
+  /// The short ready-made ringtone, for the "use this instead" fallback.
+  final String clipPath;
+
+  /// True when [windowPath] really is the whole song, so the copy can say so.
+  final bool usesFullSong;
+
+  const _CustomRingtoneDialog({
+    required this.windowPath,
+    required this.clipPath,
+    required this.usesFullSong,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -259,12 +307,23 @@ class _CustomRingtoneDialog extends HookWidget {
     final busy = useState(false);
     final error = useState<String?>(null);
 
+    // The audition player and whether a window is sounding right now.
+    final previewing = useState(false);
+    final preview = useMemoized(RingtonePreview.new, const []);
+
+    // A sheet that closes mid-audition must not leave a player running.
+    useEffect(() {
+      return () {
+        unawaited(preview.dispose());
+      };
+    }, const []);
+
     useEffect(() {
       var cancelled = false;
       Future<void>(() async {
         RingtoneSource? measured;
         try {
-          measured = await service.inspectSource(storagePath);
+          measured = await service.inspectSource(windowPath);
         } catch (_) {
           measured = null;
         }
@@ -273,7 +332,7 @@ class _CustomRingtoneDialog extends HookWidget {
         loading.value = false;
       });
       return () => cancelled = true;
-    }, [storagePath]);
+    }, [windowPath]);
 
     final sourceMs = source.value?.durationMs ?? 0;
     final canCustomize =
@@ -289,6 +348,56 @@ class _CustomRingtoneDialog extends HookWidget {
     final effectiveStartMs = startSeconds.value * 1000 > maxStartMs
         ? maxStartMs
         : (startSeconds.value * 1000).round();
+
+    /// Plays or stops the window as it is right now.
+    ///
+    /// Pauses the running song first (an audition must not play over the queue)
+    /// and resumes it when the window ends, so nothing is lost by listening.
+    Future<void> togglePreview() async {
+      if (previewing.value) {
+        previewing.value = false;
+        await preview.stop();
+        return;
+      }
+      final url = r2StreamUrl(windowPath);
+      if (url == null) {
+        error.value = 'Could not load this track\'s ringtone. Check your '
+            'connection and try again.';
+        return;
+      }
+      error.value = null;
+      final wasPlaying = audioPlayer.isPlaying;
+      if (wasPlaying) {
+        try {
+          await audioPlayer.pause();
+        } catch (_) {
+          // A queue that cannot be paused is not a reason to refuse a preview.
+        }
+      }
+      previewing.value = true;
+      final started = await preview.play(
+        url: url,
+        startMs: effectiveStartMs,
+        durationMs: effectiveDurationMs,
+        onStopped: () {
+          previewing.value = false;
+          if (wasPlaying) unawaited(audioPlayer.resume());
+        },
+      );
+      if (!started) {
+        previewing.value = false;
+        if (wasPlaying) unawaited(audioPlayer.resume());
+        error.value = 'Could not preview this window. Check your connection and '
+            'try again.';
+      }
+    }
+
+    /// Any change to the window invalidates what is being heard, so it stops.
+    void stopPreviewIfPlaying() {
+      if (!previewing.value) return;
+      previewing.value = false;
+      unawaited(preview.stop());
+    }
 
     Widget body;
     if (loading.value) {
@@ -319,7 +428,7 @@ class _CustomRingtoneDialog extends HookWidget {
                 : () async {
                     busy.value = true;
                     final result = await service.setDefaultFromStoragePath(
-                      storagePath,
+                      clipPath,
                       RingtoneType.ringtone,
                     );
                     busy.value = false;
@@ -336,6 +445,17 @@ class _CustomRingtoneDialog extends HookWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
+            usesFullSong
+                ? 'Pick any 25-30 second piece of the whole song. Preview it, '
+                    'adjust, preview again, then set it.'
+                : 'Pick a 25-30 second piece. Preview it, adjust, preview again, '
+                    'then set it.',
+            style: theme.typography.xSmall.copyWith(
+              color: theme.colorScheme.mutedForeground,
+            ),
+          ),
+          const Gap(12),
+          Text(
             'Ringtone length: ${_formatMs(effectiveDurationMs)} '
             '(must be 25-30 seconds)',
             style: theme.typography.small.copyWith(
@@ -348,6 +468,7 @@ class _CustomRingtoneDialog extends HookWidget {
             divisions: 5,
             value: SliderValue.single(durationSeconds.value),
             onChanged: (value) {
+              stopPreviewIfPlaying();
               durationSeconds.value = value.value
                   .clamp(
                     RingtoneRules.minDurationMs / 1000,
@@ -371,7 +492,10 @@ class _CustomRingtoneDialog extends HookWidget {
               value: SliderValue.single(
                 (effectiveStartMs / 1000).clamp(0, maxStartMs / 1000).toDouble(),
               ),
-              onChanged: (value) => startSeconds.value = value.value,
+              onChanged: (value) {
+                stopPreviewIfPlaying();
+                startSeconds.value = value.value;
+              },
             )
           else
             Text(
@@ -381,6 +505,16 @@ class _CustomRingtoneDialog extends HookWidget {
                 color: theme.colorScheme.mutedForeground,
               ),
             ),
+          const Gap(8),
+          // The play/adjust loop. Same button for play and stop, so the listener
+          // never has to find two controls.
+          Button.secondary(
+            onPressed: busy.value ? null : togglePreview,
+            leading: Icon(
+              previewing.value ? SangeetIcons.pause : SangeetIcons.play,
+            ),
+            child: Text(previewing.value ? 'Stop preview' : 'Preview this piece'),
+          ),
           if (error.value != null) ...[
             const Gap(8),
             Text(
@@ -411,7 +545,16 @@ class _CustomRingtoneDialog extends HookWidget {
       content: SizedBox(width: 360, child: body),
       actions: [
         Button.secondary(
-          onPressed: busy.value ? null : () => Navigator.of(context).pop(),
+          onPressed: busy.value
+              ? null
+              : () async {
+                  // Stop the audition before the sheet closes, so a preview never
+                  // outlives the control that started it.
+                  previewing.value = false;
+                  await preview.stop();
+                  if (!context.mounted) return;
+                  Navigator.of(context).pop();
+                },
           child: Text(context.l10n.cancel),
         ),
         if (canCustomize)
@@ -421,8 +564,9 @@ class _CustomRingtoneDialog extends HookWidget {
                 : () async {
                     busy.value = true;
                     error.value = null;
+                    stopPreviewIfPlaying();
                     final result = await service.setCustomFromStoragePath(
-                      storagePath,
+                      windowPath,
                       startMs: effectiveStartMs,
                       durationMs: effectiveDurationMs,
                       type: RingtoneType.ringtone,
