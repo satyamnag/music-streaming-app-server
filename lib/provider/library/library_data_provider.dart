@@ -169,6 +169,20 @@ final likedSongsRestoreProvider = FutureProvider<void>((ref) async {
     clerkAuthProvider.select((value) => value.value?.signedIn ?? false),
   );
   if (!signedIn) return;
+
+  // NOT on the startup critical path.
+  //
+  // This provider is watched from Home, so it starts on the FIRST frame right after
+  // auth resolves - and its work is a network read plus a bulk local write of up to
+  // 2000 rows. Running that immediately put it in direct competition with the first
+  // frame, the catalogue fetch and the stream prewarm, which is exactly the window
+  // where a slow start turns into "isn't responding" or the launcher's "failed to
+  // start several times" on MIUI.
+  //
+  // The list is already correct for this device (the local table), so a few seconds
+  // of delay costs the listener nothing they can see, while keeping startup light.
+  // Nothing is skipped: the restore still runs, once, on every launch.
+  await Future<void>.delayed(const Duration(seconds: 3));
   await syncLikedSongsFromAccount();
   // The Library tab and the home "Liked" card read this list.
   ref.invalidate(likedSongsProvider);
