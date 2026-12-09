@@ -250,7 +250,7 @@ phone. What was seen, and what it settles:
 
 | Item | Evidence |
 |---|---|
-| 1 | Cold start: native black launch screen with the medallion → **Flutter splash reading "Soulful Bhakti Songs" + "Devotional Music" + gold spinner on black** → home. **No white frame at any point.** |
+| 1 | Cold start: native black launch screen with the medallion → **Flutter splash reading "Soulful Bhakti Songs" + "Devotional Music" + gold spinner on black** → home. **No white frame at any point.** (Later the same day the owner asked for the backdrop to follow the theme — white in light mode — so "on black" is now "on the theme's backdrop"; see `docs/SPLASH-SCREEN.md`.) |
 | 2 | Home header: **no white "Soulful Bhakti" wordmark**; the top-left lockup reads "Soulful Bhakti / Songs" and is comfortably legible. |
 | 6 | The five deity round icons (Durga, Ganesha, Krishna, Rama, Venkateswara) render. |
 | 10 | **Order proven against live data**: the home row showed Muddu Muddu Maatalatho → Krishna Anare → Gajaraja Vandana, and the recorded play counts are 45 → 42 → 41 (from `song_plays`), i.e. descending, as required. **But no play-count badge was drawn on the cards** — see the defect below. |

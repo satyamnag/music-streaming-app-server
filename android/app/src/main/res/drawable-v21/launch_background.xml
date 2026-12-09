@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pre-Android-12 launch screen: black backdrop (matching the reference splash)
-     with the full medallion centred at its intrinsic size. The bitmap is NOT
-     scaled and NOT masked on these versions, so it is never cropped. -->
+<!-- Pre-Android-12 launch screen, LIGHT configuration (API 21+ variant): WHITE
+     backdrop with the full medallion centred at its intrinsic size. The bitmap is
+     NOT scaled and NOT masked on these versions, so it is never cropped.
+
+     Kept byte-identical in meaning to `drawable/launch_background.xml`: both are
+     the light variant, and `drawable-night-v21/` remains black. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/black" />
+    <item android:drawable="@android:color/white" />
     <item>
         <bitmap android:gravity="center" android:src="@drawable/splash" />
     </item>

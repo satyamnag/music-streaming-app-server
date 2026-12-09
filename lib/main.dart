@@ -484,6 +484,19 @@ class Sangeet extends HookConsumerWidget {
     useCloseBehavior(ref);
     useGetStoragePermissions(ref);
 
+    // The brightness the app will ACTUALLY paint with, resolved once.
+    //
+    // The splash needs it: it is black in dark mode and white in light mode
+    // (owner request, 2026-12-09), and it must be the same value the material
+    // theme resolves to or the splash could swap colour at the moment the home
+    // screen appears. `ThemeMode.system` follows the platform, everything else is
+    // the listener's explicit choice.
+    final effectiveBrightness = switch (themeMode) {
+      ThemeMode.system => MediaQuery.platformBrightnessOf(context),
+      ThemeMode.light => Brightness.light,
+      ThemeMode.dark => Brightness.dark,
+    };
+
     useEffect(() {
       if (kIsMobile) {
         HomeWidget.registerInteractivityCallback(glanceBackgroundCallback);
@@ -563,7 +576,7 @@ class Sangeet extends HookConsumerWidget {
           switchInCurve: Curves.easeIn,
           switchOutCurve: Curves.easeOut,
           child: showSplash
-              ? const SplashScreen()
+              ? SplashScreen(brightness: effectiveBrightness)
               : material.KeyedSubtree(
                   key: const material.ValueKey('app-content'),
                   child: child,
@@ -597,11 +610,8 @@ class Sangeet extends HookConsumerWidget {
         surfaceBlur: 10,
       ),
       materialTheme: material.ThemeData(
-        brightness: switch (themeMode) {
-          ThemeMode.system => MediaQuery.platformBrightnessOf(context),
-          ThemeMode.light => Brightness.light,
-          ThemeMode.dark => Brightness.dark,
-        },
+        // The same resolved value the splash uses, so they can never disagree.
+        brightness: effectiveBrightness,
         splashFactory: material.NoSplash.splashFactory,
         appBarTheme: const material.AppBarTheme(
           surfaceTintColor: Colors.transparent,

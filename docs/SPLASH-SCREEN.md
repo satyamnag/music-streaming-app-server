@@ -85,3 +85,44 @@ device on Android 15 show the same launch screen.
 
 The Flutter splash that follows (`lib/modules/splash/splash_screen.dart`) is a
 different surface with its own animation and is not covered by this contract.
+
+---
+
+## The splash follows the listener's theme (owner request, 2026-12-09)
+
+The colour is now a function of the theme, in **both** layers:
+
+| Layer | Light mode | Dark mode | Chosen by |
+|---|---|---|---|
+| Flutter splash backdrop | **white** `#FFFFFFFF` | **black** `#FF000000` | the app's own `themeMode` (`system` / `light` / `dark`) |
+| Wordmark + tagline | dark ink `#1B1A18`, 60 % ink | white, 70 % white | derived from that brightness |
+| Gold progress ring | `#F2C14E` | `#F2C14E` | **gold in both, as asked** |
+| Android `NormalTheme` window | white | black | the SYSTEM dark-mode setting |
+| Android-12+ `windowSplashScreenBackground` / `…IconBackgroundColor` | white / white | black / black | the system |
+| `launch_background.xml` | white | black | the system |
+
+So the answer to "sometimes a blank screen" is unchanged — **there is never a
+blank frame**; the backdrop is now simply the *right* one for the theme instead of
+always black. The medallion artwork is a transparent PNG (asserted by
+`test/splash_theme_test.dart`), so it reads correctly on white as well as black.
+
+### The one case where the two layers can differ
+
+The Android starting window is picked by the **system** dark-mode setting; the
+Flutter splash is picked by the **app's** theme. They agree for everyone on the
+default (`themeMode` defaults to `ThemeMode.system`). A listener who explicitly
+forces the app to the opposite of the system (phone in dark mode, app set to
+Light) sees the native window in the system's colour for about a second and then
+the splash in the app's colour. No app code can avoid that: nothing runs before
+the first frame to tell the window which colour to be.
+
+### Why it used to be black for everyone
+
+Round 4 made both layers black because the *old* light-mode failure was a **white
+flash**: `NormalTheme` used `?android:colorBackground`, i.e. white on a light
+phone, which filled the screen for seconds before Flutter painted. That was fixed
+in the wrong direction — by forcing black rather than by making the window match
+the splash. The two now agree in both directions, which is what the assertions in
+`test/splash_theme_test.dart` protect: light resources must be white, night
+resources must stay black, and the icon-background disc must match its backdrop (a
+black disc behind the medallion on a white splash would be visible).

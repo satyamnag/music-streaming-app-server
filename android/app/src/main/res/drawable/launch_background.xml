@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pre-Android-12 launch screen: black backdrop (matching the reference splash)
-     with the full medallion centred at its intrinsic size. The bitmap is NOT
-     scaled and NOT masked on these versions, so it is never cropped. -->
+<!-- Pre-Android-12 launch screen, LIGHT configuration: WHITE backdrop with the
+     full medallion centred at its intrinsic size. The bitmap is NOT scaled and
+     NOT masked on these versions, so it is never cropped.
+
+     This file is the light (`values`) counterpart of
+     `drawable-night/launch_background.xml`, which stays black. Android picks
+     between them from the SYSTEM dark-mode setting, and the Flutter splash paints
+     the same colour the app's theme resolves to, so the cold start is one
+     continuous backdrop in either mode. The medallion itself
+     (`@drawable/splash`) is a transparent PNG, so it reads correctly on white. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/black" />
+    <item android:drawable="@android:color/white" />
     <item>
         <bitmap android:gravity="center" android:src="@drawable/splash" />
     </item>

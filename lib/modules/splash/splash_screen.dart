@@ -13,26 +13,62 @@ import 'package:sangeet/components/branding/brand_wordmark.dart';
 ///  - Respects the OS "reduce motion" setting: the fade/scale are skipped so
 ///    the content simply appears.
 ///  - Exposed to accessibility tools with a clear loading announcement.
+/// Splash screen shown while the app initializes (plugins + local server
+/// loading).
+///
+/// UX details:
+///  - The app logo fades in with a subtle scale (from 96% to 100%) using an
+///    ease-out curve, then a thin brand-accent progress ring spins around it.
+///  - A soft ambient ring sits behind the logo so the spinner never visually
+///    "pops" against the background.
+///  - Respects the OS "reduce motion" setting: the fade/scale are skipped so
+///    the content simply appears.
+///  - Exposed to accessibility tools with a clear loading announcement.
+///  - **The backdrop follows the listener's theme** (owner request, 2026-12-09):
+///    black while the app is in dark mode, white while it is in light mode. The
+///    gold progress ring is gold in both, as asked.
 class SplashScreen extends HookWidget {
-  const SplashScreen({super.key});
+  /// The brightness the splash paints for.
+  ///
+  /// Passed in by `Sangeet` from the SAME value that picks the app's
+  /// `materialTheme` brightness, so the splash can never disagree with the
+  /// screen that replaces it. Defaults to dark so an existing caller (and the
+  /// tests) keep the old look.
+  final Brightness brightness;
+
+  const SplashScreen({super.key, this.brightness = Brightness.dark});
 
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final dark = brightness == Brightness.dark;
 
-    // The splash is BLACK, deliberately, on every theme.
+    // THE SPLASH MATCHES THE APP'S THEME, and it must also match the Android
+    // STARTING WINDOW that precedes it, or the cold start becomes one flash
+    // instead of one continuous backdrop.
     //
-    // The Android starting window (values*/styles.xml, @drawable/launch_background)
-    // is black with the medallion, and Flutter takes over from it. While the
-    // engine and plugins initialise, the activity's NormalTheme window is what the
-    // listener sees: it used to be ?android:colorBackground - WHITE on a light
-    // device - and on a cold start that filled the screen with a blank white
-    // rectangle for seconds (measured on a real device: ~4.3 s). Painting the
-    // splash black too makes the whole cold start one continuous brand backdrop,
-    // so there is no white flash and no "blank screen" at any moment.
-    const backdrop = Color(0xFF000000);
-    const onBackdrop = Color(0xFFFFFFFF);
-    const mutedOnBackdrop = Color(0xB3FFFFFF);
+    // That pairing lives in android/app/src/main/res:
+    //   values/, values-v31/                 light -> WHITE backdrop
+    //   values-night/, values-night-v31/     dark  -> BLACK backdrop
+    // (styles.xml LaunchTheme/NormalTheme plus @drawable/launch_background).
+    // Those resources are chosen by the SYSTEM dark-mode setting, which is what
+    // the app's theme ALSO resolves to by default (`themeMode` defaults to
+    // `ThemeMode.system`), so the native window and this screen agree unless the
+    // listener has explicitly forced the app to the opposite of the system.
+    //
+    // Why this matters: the round-4 white-flash fix made everything black, which
+    // is wrong for a light-mode listener. What must never happen is a BLANK
+    // frame - the backdrop just has to be the theme's, in both directions.
+    //
+    // On the light backdrop the wordmark and the tagline switch to a dark ink;
+    // white text on white would be invisible. The gold ring stays gold on both.
+    final backdrop = dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+    final onBackdrop = dark ? const Color(0xFFFFFFFF) : const Color(0xFF1B1A18);
+    final mutedOnBackdrop =
+        dark ? const Color(0xB3FFFFFF) : const Color(0x991B1A18);
+    // A touch stronger on white: 8% gold over black is a visible haze, 8% over
+    // white is not.
+    final glowAlpha = dark ? 0.08 : 0.18;
     const gold = BrandWordmark.goldLight;
 
     return Scaffold(
@@ -54,13 +90,14 @@ class SplashScreen extends HookWidget {
                   alignment: Alignment.center,
                   children: [
                     // Soft ambient glow behind the logo so the spinner arc is
-                    // always comfortably visible against the black backdrop.
+                    // always comfortably visible against the backdrop - on
+                    // black it needs barely any gold, on white it needs more.
                     Container(
                       width: 160,
                       height: 160,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: gold.withValues(alpha: 0.08),
+                        color: gold.withValues(alpha: glowAlpha),
                       ),
                     ),
                     if (reduceMotion)
@@ -107,8 +144,9 @@ class SplashScreen extends HookWidget {
               // and runs the gold rule off the sides. The padding bounds it, and
               // the wordmark's own FittedBox(scaleDown) then shrinks it only if a
               // narrow device still cannot hold it.
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
+              // Not `const` any more: the colour comes from the theme brightness.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: BrandWordmark(
                   fontSize: 30,
                   color: onBackdrop,
@@ -116,8 +154,8 @@ class SplashScreen extends HookWidget {
                 ),
               ),
               const Gap(6),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Text(
                   'Devotional Music',
                   style: TextStyle(

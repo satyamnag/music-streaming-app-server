@@ -9,15 +9,16 @@
         <!-- The window behind the starting window.
              The platform draws the Android 12 splash over this, but an OEM skin
              that does not honour the windowSplashScreen* attributes still paints
-             whatever this is - so it is the SAME black backdrop with the centred
+             whatever this is - so it is the same backdrop with the centred
              medallion the pre-12 launch screen uses, and the logo can never be
-             missing, white-backed or full-bleed on those devices. -->
+             missing, white-backed or full-bleed on those devices. The drawable is
+             white in this (light) configuration and black in the night one. -->
         <item name="android:windowBackground">@drawable/launch_background</item>
-        <!-- Black, like the reference splash. It was @android:color/transparent,
-             which falls back to the LIGHT theme's window background, so on a
-             light-themed device the launch showed a white screen with the
-             full-bleed icon clipped by the system's circular mask. -->
-        <item name="android:windowSplashScreenBackground">#FF000000</item>
+        <!-- WHITE, matching the light-mode Flutter splash. It was #FF000000 (and
+             @android:color/transparent before that) for every theme, which made a
+             light-mode cold start fall out of a black window into a white splash.
+             The night configuration stays black. -->
+        <item name="android:windowSplashScreenBackground">#FFFFFFFF</item>
         <!-- The medallion, drawn at 42% of its canvas ON PURPOSE: the platform
              masks the splash icon to its inner two-thirds (the official
              dimensions are a 288dp icon inside a 192dp visible circle), so
@@ -26,7 +27,10 @@
              wide margin on every device and matches the size the legacy launch
              screen draws the same artwork at. -->
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/android12splash</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#FF000000</item>
+        <!-- WHITE here, black in the night configuration: this is the circle the
+             platform draws BEHIND the icon, so it must match the backdrop or the
+             light splash shows a hard black disc around the medallion. -->
+        <item name="android:windowSplashScreenIconBackgroundColor">#FFFFFFFF</item>
     </style>
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your
@@ -35,6 +39,6 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">#FF000000</item>
+        <item name="android:windowBackground">#FFFFFFFF</item>
     </style>
 </resources>
