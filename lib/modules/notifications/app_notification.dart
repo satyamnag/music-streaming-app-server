@@ -9,9 +9,11 @@
 /// [kind] separates the two OneSignal surfaces the screen shows together:
 ///   * [AppNotificationKind.push]  — a push notification (title/body/link).
 ///   * [AppNotificationKind.inApp] — an in-app message. The SDK's
-///     `OSInAppMessage` carries ONLY `messageId` (see onesignal_flutter 5.5.2
-///     `src/inappmessage.dart`), so an in-app entry has a generic title and the
-///     message id as its detail; a click URL is recorded when the user taps it.
+///     `OSInAppMessage` carries ONLY `messageId` (verified against
+///     onesignal_flutter 5.5.2 `src/inappmessage.dart`), so an in-app entry has a
+///     generic title and no body: the message's own copy lives inside the message
+///     the listener just saw, and inventing text for it would be a lie. A click
+///     URL from the message is recorded as the entry's [deepLink].
 library;
 
 /// Which OneSignal surface produced an entry.

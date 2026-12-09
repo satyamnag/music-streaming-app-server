@@ -167,13 +167,22 @@ Future<void> main(List<String> rawArgs) async {
     // force High Refresh Rate on some Android devices (like One Plus).
     // Bounded: the display-mode query is a platform channel that can stall on
     // rare devices; a timeout simply leaves the default refresh rate.
+    //
+    // NOT awaited (2026-12-09, ANR/startup work): this used to sit on the
+    // first-frame path with a FIVE-SECOND timeout, so a device that stalled the
+    // display-mode channel held the launch screen for that whole time before the
+    // app painted anything - indistinguishable from a hang. A refresh-rate
+    // preference cannot affect what the first frame draws, so it now runs
+    // alongside the UI.
     if (kIsAndroid) {
-      try {
-        await FlutterDisplayMode.setHighRefreshRate()
-            .timeout(const Duration(seconds: 5));
-      } catch (_) {
-        // Display-mode query stalled/hung — keep the default refresh rate.
-      }
+      unawaited(() async {
+        try {
+          await FlutterDisplayMode.setHighRefreshRate()
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {
+          // Display-mode query stalled/hung — keep the default refresh rate.
+        }
+      }());
     }
     if (!kIsWeb) {
       MetadataGod.initialize();
@@ -492,10 +501,19 @@ class Sangeet extends HookConsumerWidget {
     // unlocks the app on the next resume instead of the next cold start.
     // No-op on platforms without the Clerk bridge, and while the service is
     // unconfigured (no API_BASE_URL).
+    //
+    // The resume also mints a fresh Clerk session token (owner's round-5 item 29).
+    // Clerk's documentation defines an inactive session as one where the app is
+    // "closed or stops refreshing the token", so refreshing on resume is what
+    // keeps a listener who opens the app regularly from ever looking idle. It is
+    // bounded and never throws; see `keepSessionActive`.
     useEffect(() {
       if (!kIsAndroid) return null;
       final listener = AppLifecycleListener(
-        onResume: () => unawaited(EntitlementService.refreshIfConfigured()),
+        onResume: () {
+          unawaited(EntitlementService.refreshIfConfigured());
+          unawaited(keepSessionActive());
+        },
       );
       return listener.dispose;
     }, const []);

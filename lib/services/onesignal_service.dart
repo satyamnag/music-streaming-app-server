@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 
 /// Whether this build reports in-app message activity to logcat.
@@ -60,8 +60,108 @@ class OneSignalService {
   /// for long.
   static const Duration readyFallback = Duration(seconds: 20);
 
-  void _markReady() {
-    if (!_ready.isCompleted) _ready.complete();
+  /// Whether readiness was OBSERVED from the SDK (the first push-subscription
+  /// callback) rather than assumed when [_ready]'s fallback timer expired.
+  ///
+  /// This distinction is what makes the background ANR impossible: see
+  /// [_runInAppCall].
+  bool _readyFromSignal = false;
+
+  /// Whether the app currently has a window on screen.
+  ///
+  /// Starts optimistic: on the normal launch path the activity is resumed and
+  /// there is a Flutter engine attached. The lifecycle listener installed by
+  /// [observeAppLifecycle] corrects it on the first real event.
+  bool _isForeground = true;
+
+  AppLifecycleListener? _lifecycle;
+
+  /// In-app-message work that was skipped because the process was in the
+  /// background, replayed on the next resume so nothing is silently lost.
+  final List<Future<void> Function()> _deferredInAppCalls = [];
+
+  /// The most recent [setInAppMessagesPaused] request, re-applied on resume.
+  bool? _pausedRequested;
+
+  void _markReady({required bool fromSignal}) {
+    if (_ready.isCompleted) return;
+    _readyFromSignal = fromSignal;
+    _ready.complete();
+  }
+
+  /// Starts tracking whether the app is in the foreground.
+  ///
+  /// Safe to call more than once. Runs from [initialize] as well, so callers do
+  /// not have to remember it, and swallows a missing bindings instance (unit
+  /// tests construct the service without one).
+  void observeAppLifecycle() {
+    if (_lifecycle != null) return;
+    try {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state != null) {
+        _isForeground = state == AppLifecycleState.resumed;
+      }
+      _lifecycle = AppLifecycleListener(
+        onShow: _onForeground,
+        onResume: _onForeground,
+        onPause: _onBackground,
+        onHide: _onBackground,
+        onDetach: _onBackground,
+      );
+    } catch (_) {
+      // No widgets binding (tests): keep the optimistic default.
+    }
+  }
+
+  void _onForeground() {
+    _isForeground = true;
+    final pending = List<Future<void> Function()>.from(_deferredInAppCalls);
+    _deferredInAppCalls.clear();
+    for (final call in pending) {
+      unawaited(() async {
+        try {
+          await call();
+        } catch (_) {
+          // Best-effort: a skipped call that fails on replay must not throw into
+          // the lifecycle callback.
+        }
+      }());
+    }
+    final paused = _pausedRequested;
+    if (paused != null) unawaited(_applyPaused(paused));
+  }
+
+  void _onBackground() => _isForeground = false;
+
+  /// Runs [action] only when touching the in-app-message service is safe.
+  ///
+  /// ## Why this is not just [whenReady]
+  /// [whenReady] completes either because the SDK actually finished initialising
+  /// or because [readyFallback] expired. In the second case the native side may
+  /// still be initialising, and ANY in-app-message call then parks the Android
+  /// main thread inside OneSignal's `waitForInit`. That is exactly the stack
+  /// recorded for the background ANR on 2026-12-09 (`/data/anr`, process started
+  /// by `SystemJobService`, thread "main" TimedWaiting in `waitForInit`):
+  ///
+  ///   "main" TimedWaiting
+  ///     at com.onesignal.internal.c.waitForInit
+  ///     at com.onesignal.internal.c.getInAppMessages
+  ///     at io.flutter.plugin.common.MethodChannel$IncomingMethodCallHandler.onMessage
+  ///
+  /// So a call is allowed when readiness was OBSERVED, or when the app is in the
+  /// foreground. A backgrounded process cannot display an in-app message at all,
+  /// so there the work is dropped and replayed on the next resume.
+  Future<void> _runInAppCall(
+    Future<void> Function() action, {
+    bool deferWhileBackgrounded = true,
+  }) async {
+    if (!_isInitialized) return;
+    await whenReady;
+    if (!_readyFromSignal && !_isForeground) {
+      if (deferWhileBackgrounded) _deferredInAppCalls.add(action);
+      return;
+    }
+    await action();
   }
 
   /// Whether [initialize] has completed. The in-app-message and trigger
@@ -89,13 +189,16 @@ class OneSignalService {
     // initialisation, which is the only reliable "safe to touch in-app messages"
     // signal available without making one of the very calls we are avoiding.
     try {
-      OneSignal.User.pushSubscription.addObserver((_) => _markReady());
+      OneSignal.User.pushSubscription.addObserver((_) => _markReady(fromSignal: true));
     } catch (_) {
       // Never let observer plumbing break startup; the fallback timer covers it.
     }
     // Fallback: if no subscription callback ever arrives (offline, permission
     // denied, or no subscription yet), allow the in-app calls after a bounded wait.
-    Timer(readyFallback, _markReady);
+    Timer(readyFallback, () => _markReady(fromSignal: false));
+    // Track foreground state so the in-app-message gate in [_runInAppCall] can
+    // refuse to touch the native service from a backgrounded process.
+    observeAppLifecycle();
     if (oneSignalVerifyEnabled) {
       // Proof from the device that the SDK came up: a verification run greps
       // logcat for this line.
@@ -174,22 +277,25 @@ class OneSignalService {
   Future<void> addInAppMessageTrigger(String key, String value) async {
     if (!_isInitialized) return;
     // Never touch the in-app-message service before the native SDK is ready: doing
-    // so parks the Android main thread inside OneSignal's waitForInit (see [_ready]).
-    await whenReady;
-    await OneSignal.InAppMessages.addTrigger(key, value);
-    if (oneSignalVerifyEnabled) {
-      debugPrint('[OSDIAG] iam_trigger_set $key=$value');
-    }
+    // so parks the Android main thread inside OneSignal's waitForInit (see
+    // [_runInAppCall]).
+    await _runInAppCall(() async {
+      await OneSignal.InAppMessages.addTrigger(key, value);
+      if (oneSignalVerifyEnabled) {
+        debugPrint('[OSDIAG] iam_trigger_set $key=$value');
+      }
+    });
   }
 
   /// Removes a trigger, so a message keyed on it stops being eligible.
   Future<void> removeInAppMessageTrigger(String key) async {
     if (!_isInitialized) return;
-    await whenReady;
-    await OneSignal.InAppMessages.removeTrigger(key);
-    if (oneSignalVerifyEnabled) {
-      debugPrint('[OSDIAG] iam_trigger_removed $key');
-    }
+    await _runInAppCall(() async {
+      await OneSignal.InAppMessages.removeTrigger(key);
+      if (oneSignalVerifyEnabled) {
+        debugPrint('[OSDIAG] iam_trigger_removed $key');
+      }
+    });
   }
 
   /// Pauses or resumes in-app message display for the whole app. Used to keep
@@ -200,7 +306,17 @@ class OneSignalService {
   /// player's own state at startup.
   Future<void> setInAppMessagesPaused(bool paused) async {
     if (!_isInitialized) return;
-    await whenReady;
+    _pausedRequested = paused;
+    // Not queued for replay: this is a STATE setter, and [_onForeground] applies
+    // the latest requested value itself. Queueing it too would apply a stale
+    // value after a newer one.
+    await _runInAppCall(
+      () => _applyPaused(paused),
+      deferWhileBackgrounded: false,
+    );
+  }
+
+  Future<void> _applyPaused(bool paused) async {
     await OneSignal.InAppMessages.paused(paused);
     if (oneSignalVerifyEnabled) {
       debugPrint('[OSDIAG] iam_paused=${paused ? 'true' : 'false'}');
@@ -231,10 +347,10 @@ class OneSignalService {
   /// action's identifier and link are on `event.result` (`actionId`, `url`).
   void addInAppMessageClickListener(OnClickInAppMessageListener listener) {
     if (!_isInitialized) return;
-    // Deferred until the native SDK is ready, for the reason documented on [_ready]:
-    // this call routes to the in-app-message service and blocks the Android main
-    // thread while OneSignal is still initialising.
-    unawaited(whenReady.then((_) {
+    // Deferred until the native SDK is ready, for the reason documented on
+    // [_runInAppCall]: this call routes to the in-app-message service, which
+    // blocks the Android main thread while OneSignal is still initialising.
+    unawaited(_runInAppCall(() async {
       OneSignal.InAppMessages.addClickListener(listener);
     }));
   }
@@ -253,8 +369,8 @@ class OneSignalService {
     if (!_isInitialized) return;
     // Deferred as one unit until the native SDK is ready - every one of these four
     // routes to the in-app-message service, which blocks the Android main thread
-    // inside waitForInit while init is still in flight (see [_ready]).
-    unawaited(whenReady.then((_) {
+    // inside waitForInit while init is still in flight (see [_runInAppCall]).
+    unawaited(_runInAppCall(() async {
       if (onWillDisplay != null) {
         OneSignal.InAppMessages.addWillDisplayListener(onWillDisplay);
       }
