@@ -4473,10 +4473,23 @@ async function doLogout() {
 // answers 413 with a PLAIN-TEXT "Request Entity Too Large" body - it never
 // reaches Express - so the panel's res.json() used to fail with
 //   Unexpected token 'R', "Request En"... is not valid JSON
-// which named neither the cause nor the fix. Remember the ceiling per session so
-// the next attempt fails instantly with coordinates instead.
+// which named neither the cause nor the fix.
 const HOST_PAYLOAD_CAP_BYTES = 4500000;
+// Learned from a real 413, so a host that says nothing still cannot corner us.
 let uploadCeilingBytes = null;
+
+// The host's REAL per-request ceiling, injected by the server into
+// <body data-upload-cap="..."> because it differs per host: Vercel Functions
+// refuse any body over 4.5 MB at the platform edge, while Render accepts 110 MB.
+// Knowing it up front is what lets a big audio file be sent in slices instead of
+// being refused and guessed at afterwards.
+function payloadCapBytes() {
+  const injected = Number(
+    document.body && document.body.dataset ? document.body.dataset.uploadCap : 0,
+  );
+  if (Number.isFinite(injected) && injected > 0) return injected;
+  return uploadCeilingBytes || HOST_PAYLOAD_CAP_BYTES;
+}
 
 // Bytes a FormData body carries, so the message can name the file's real size.
 function formDataBytes(body) {
@@ -4500,15 +4513,23 @@ function uploadTooLargeMessage(bytes) {
 async function authedFetch(url, options) {
   const uploadBytes = formDataBytes(options && options.body);
   if (uploadBytes && uploadCeilingBytes && uploadBytes > uploadCeilingBytes) {
-    throw new Error(uploadTooLargeMessage(uploadBytes));
+    throw payloadTooLargeError(uploadBytes);
   }
   const res = await fetch(url, options);
   if (res.status === 401) { showLogin(); throw new Error('Session expired — sign in again.'); }
   if (res.status === 413) {
     uploadCeilingBytes = HOST_PAYLOAD_CAP_BYTES;
-    throw new Error(uploadTooLargeMessage(uploadBytes || HOST_PAYLOAD_CAP_BYTES));
+    throw payloadTooLargeError(uploadBytes || HOST_PAYLOAD_CAP_BYTES);
   }
   return res;
+}
+
+// A 413 is not always the end of the road: audio can be re-sent in slices, so the
+// error is tagged and the uploader can react to it instead of only reporting it.
+function payloadTooLargeError(bytes) {
+  const err = new Error(uploadTooLargeMessage(bytes));
+  err.code = 'PAYLOAD_TOO_LARGE';
+  return err;
 }
 
 async function loadTracks() {
@@ -6850,32 +6871,132 @@ function playAudioUpload(kind) {
   });
 }
 
+// ----- Audio uploads that must work whatever the host's request limit is -----
+//
+// The admin panel is served from Vercel, whose Functions refuse any request body
+// over 4.5 MB at the platform edge - before the server sees it. A full-length
+// ringtone source is a whole song (the owner's is 13.64 MB), so a single request
+// cannot carry it. R2 multipart cannot bridge the gap either: R2 requires every
+// part except the last to be at least 5 MiB, which is MORE than the cap.
+//
+// So: anything that fits goes in one request exactly as before; anything bigger
+// is cut into slices that each fit, and the server joins them byte for byte.
+// The app still receives ONE object key, and the MP3 is never re-encoded.
+const UPLOAD_SLICE_BYTES = 3.5 * 1024 * 1024; // headroom under the 4.29 MB cap
+const UPLOAD_MAX_SLICES = 40;
+
+function uploadToken() {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+      return crypto.randomUUID().replace(/-/g, '').toLowerCase();
+    }
+  } catch (e) { /* fall through */ }
+  let token = '';
+  while (token.length < 32) token += Math.random().toString(36).slice(2);
+  return token.slice(0, 32).toLowerCase();
+}
+
+// Uploads an audio file and resolves with the server's JSON ({ storage_path }).
+// `kind` is the upload kind ('ringtone', 'ringtone_source', or omitted for a
+// track original). `note` receives human-readable progress.
+async function uploadAudioFile(file, kind, note) {
+  const say = typeof note === 'function' ? note : function () {};
+  const cap = payloadCapBytes();
+  if (file.size <= cap) {
+    try {
+      return await uploadAudioSingle(file, kind);
+    } catch (e) {
+      // The host refused it anyway (the cap it told us was wrong or missing).
+      // A 413 is recoverable for audio, so try the sliced path instead of failing.
+      if (!e || e.code !== 'PAYLOAD_TOO_LARGE') throw e;
+      say('That request was too large for this host — sending it in slices...');
+    }
+  }
+  return uploadAudioInSlices(file, kind, say);
+}
+
+async function uploadAudioSingle(file, kind) {
+  const form = new FormData();
+  form.append('file', file);
+  if (kind) form.append('kind', kind);
+  const res = await authedFetch('/api/admin/upload', {
+    method: 'POST',
+    credentials: 'same-origin',
+    body: form,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Upload failed');
+  if (!data.storage_path) throw new Error('Upload returned no path');
+  return data;
+}
+
+async function uploadAudioInSlices(file, kind, say) {
+  if (!file.size) throw new Error('That file is empty');
+  const total = Math.ceil(file.size / UPLOAD_SLICE_BYTES);
+  if (total > UPLOAD_MAX_SLICES) {
+    throw new Error(
+      `${(file.size / 1048576).toFixed(2)} MB is too large for this host even in slices. `
+      + 'Upload it at the Render admin panel (music-streaming-app-server.onrender.com/admin).',
+    );
+  }
+  const token = uploadToken();
+  for (let i = 0; i < total; i++) {
+    const start = i * UPLOAD_SLICE_BYTES;
+    const slice = file.slice(start, Math.min(start + UPLOAD_SLICE_BYTES, file.size));
+    say(`Uploading part ${i + 1} of ${total}...`);
+    const form = new FormData();
+    form.append('file', slice, `${file.name}.part`);
+    form.append('token', token);
+    form.append('index', String(i));
+    const res = await authedFetch('/api/admin/upload-part', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: form,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Part ${i + 1} of ${total} failed`);
+    if (!data.key) throw new Error(`Part ${i + 1} of ${total} returned no key`);
+  }
+  say('Joining the parts...');
+  // The parts are sent in index order; the server re-reads them in index order and
+  // refuses gaps, so the joined file is the original byte for byte.
+  const parts = [];
+  for (let i = 0; i < total; i++) parts.push(`_upload-tmp/${token}-${i}.part`);
+  const res = await authedFetch('/api/admin/upload-compose', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parts, filename: file.name, kind: kind || null }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not join the uploaded parts');
+  if (!data.storage_path) throw new Error('The joined upload returned no path');
+  return data;
+}
+
 async function handleAudioUpload(input) {
   const file = input.files[0];
   if (!file) return;
-  document.getElementById('audioStatus').textContent = 'Uploading...';  const form = new FormData(); form.append('file', file);
+  const statusEl = document.getElementById('audioStatus');
+  statusEl.textContent = 'Uploading...';
   try {
-    const res = await authedFetch('/api/admin/upload', { method: 'POST', credentials: 'same-origin', body: form });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Upload failed');
+    const data = await uploadAudioFile(file, null, (m) => { statusEl.textContent = m; });
     document.getElementById('fStorage').value = data.storage_path;
-    document.getElementById('audioStatus').textContent = 'Uploaded \u2713 ' + (data.storage_path.split('/').pop() || '');
-  } catch (e) { document.getElementById('audioStatus').textContent = 'Error: ' + e.message; }
+    statusEl.textContent = 'Uploaded \u2713 ' + (data.storage_path.split('/').pop() || '');
+  } catch (e) { statusEl.textContent = 'Error: ' + e.message; }
   input.value = '';
 }
 
 async function handleKaraokeUpload(input) {
   const file = input.files[0];
   if (!file) return;
-  document.getElementById('karaokeStatus').textContent = 'Uploading...';
-  const form = new FormData(); form.append('file', file);
+  const statusEl = document.getElementById('karaokeStatus');
+  statusEl.textContent = 'Uploading...';
   try {
-    const res = await authedFetch('/api/admin/upload', { method: 'POST', credentials: 'same-origin', body: form });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Upload failed');
+    const data = await uploadAudioFile(file, null, (m) => { statusEl.textContent = m; });
     document.getElementById('fKaraoke').value = data.storage_path;
-    document.getElementById('karaokeStatus').textContent = 'Uploaded ✓ ' + (data.storage_path.split('/').pop() || '');
-  } catch (e) { document.getElementById('karaokeStatus').textContent = 'Error: ' + e.message; }
+    statusEl.textContent = 'Uploaded ✓ ' + (data.storage_path.split('/').pop() || '');
+  } catch (e) { statusEl.textContent = 'Error: ' + e.message; }
   input.value = '';
 }
 
@@ -6888,17 +7009,13 @@ async function handleRingtoneUpload(input) {
     input.value = '';
     return;
   }
-  document.getElementById('ringtoneStatus').textContent = 'Uploading...';
-  const form = new FormData();
-  form.append('file', file);
-  form.append('kind', 'ringtone');
+  const statusEl = document.getElementById('ringtoneStatus');
+  statusEl.textContent = 'Uploading...';
   try {
-    const res = await authedFetch('/api/admin/upload', { method: 'POST', credentials: 'same-origin', body: form });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Upload failed');
+    const data = await uploadAudioFile(file, 'ringtone', (m) => { statusEl.textContent = m; });
     document.getElementById('fRingtone').value = data.storage_path;
-    document.getElementById('ringtoneStatus').textContent = 'Uploaded \u2713 ' + (data.storage_path.split('/').pop() || '');
-  } catch (e) { document.getElementById('ringtoneStatus').textContent = 'Error: ' + e.message; }
+    statusEl.textContent = 'Uploaded \u2713 ' + (data.storage_path.split('/').pop() || '');
+  } catch (e) { statusEl.textContent = 'Error: ' + e.message; }
   input.value = '';
 }
 
@@ -6919,6 +7036,10 @@ function playRingtoneUpload() {
 // preview as the short clip, uploaded under its own kind so the two files stay
 // separate: the clip is the ready-made ringtone, the source is what the app cuts
 // 25-30 s windows from.
+//
+// This is the upload that is a WHOLE SONG, so it is the one that exceeds a
+// host's per-request limit: it goes through uploadAudioFile, which sends it in
+// slices when one request cannot carry it.
 async function handleRingtoneSourceUpload(input) {
   const file = input.files[0];
   if (!file) return;
@@ -6927,17 +7048,15 @@ async function handleRingtoneSourceUpload(input) {
     input.value = '';
     return;
   }
-  document.getElementById('ringtoneSourceStatus').textContent = 'Uploading...';
-  const form = new FormData();
-  form.append('file', file);
-  form.append('kind', 'ringtone_source');
+  const statusEl = document.getElementById('ringtoneSourceStatus');
+  statusEl.textContent = 'Uploading...';
   try {
-    const res = await authedFetch('/api/admin/upload', { method: 'POST', credentials: 'same-origin', body: form });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Upload failed');
+    const data = await uploadAudioFile(file, 'ringtone_source', (m) => { statusEl.textContent = m; });
     document.getElementById('fRingtoneSource').value = data.storage_path;
-    document.getElementById('ringtoneSourceStatus').textContent = 'Uploaded \u2713 ' + (data.storage_path.split('/').pop() || '');
-  } catch (e) { document.getElementById('ringtoneSourceStatus').textContent = 'Error: ' + e.message; }
+    statusEl.textContent = 'Uploaded \u2713 ' + (data.storage_path.split('/').pop() || '');
+  } catch (e) {
+    statusEl.textContent = 'Error: ' + e.message;
+  }
   input.value = '';
 }
 

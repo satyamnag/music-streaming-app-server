@@ -11,6 +11,16 @@ import QRCode from 'qrcode'
 import { rateLimit } from 'express-rate-limit'
 import { createClerkClient, verifyToken } from '@clerk/backend'
 import { readWebpSize, matchesAspectRatio, matchesAspectRatioRange } from './webp_size.js'
+import {
+  UPLOAD_MAX_PARTS,
+  UPLOAD_MAX_TOTAL_BYTES,
+  UPLOAD_PART_MAX_BYTES,
+  audioUploadType,
+  hostUploadCapBytes,
+  sanitizeUploadFilename,
+  uploadPartKey,
+  validatePartKeys,
+} from './upload_limits.mjs'
 import { registerPartnerRoutes } from './partner_routes.mjs'
 import { registerUserDataRoutes } from './user_data_routes.mjs'
 import { shouldCountClick } from './libs/click_filter.mjs'
@@ -3613,16 +3623,25 @@ function resolveStaticFile(name) {
   return null
 }
 
+// The largest request body THIS HOST will accept, told to the admin panel so it
+// never has to discover the limit by being refused. The rules live in
+// upload_limits.mjs (with their official sources) so they are unit-tested.
+const HOST_UPLOAD_CAP_BYTES = hostUploadCapBytes(process.env)
+
 function serveAdminHtml(req, res) {
   const htmlPath = resolveStaticFile('admin.html')
   if (htmlPath) {
     // Inject the public R2 CDN base so the ringtone preview player can build
     // object URLs. It is a public URL (not a secret) and is only used to
     // construct an <audio> src for an MP3 object.
+    //
+    // `data-upload-cap` is the host's real per-request ceiling (see
+    // HOST_UPLOAD_CAP_BYTES). The panel uses it to decide, BEFORE uploading,
+    // whether a file must be sent in slices because one request cannot carry it.
     const html = fs.readFileSync(htmlPath, 'utf8')
     const withConfig = html.replace(
       '<body>',
-      `<body data-r2-base="${R2_PUBLIC_BASE_URL}">`,
+      `<body data-r2-base="${R2_PUBLIC_BASE_URL}" data-upload-cap="${HOST_UPLOAD_CAP_BYTES}">`,
     )
     res.type('html').send(withConfig)
   } else {
@@ -5987,10 +6006,20 @@ app.post('/api/admin/upload', requireAdmin, upload.single('file'), async (req, r
     const ext = req.file.originalname.split('.').pop().toLowerCase()
     const isImage = ['png', 'jpg', 'jpeg', 'webp'].includes(ext)
     const isAudio = ext === 'opus'
-    // Ringtone clips are MP3: Android's RingtoneManager does not accept .opus.
-    const isRingtone = ext === 'mp3' && req.body && req.body.kind === 'ringtone'
-    if (!isImage && !isAudio && !isRingtone) {
-      return res.status(400).json({ error: 'Allowed: .opus for audio, .mp3 for ringtones, .png/.jpg/.jpeg/.webp for thumbnails' })
+    // MP3 is the ringtone format: Android's RingtoneManager does not accept
+    // .opus, and the app cuts custom ringtones by walking MPEG frames. TWO kinds
+    // are MP3 - the short ready-made clip (`ringtone`) and the full-length source
+    // the app takes 25-30 s windows from (`ringtone_source`, migration 066).
+    // The source kind was missing here, so ANY full-length source was refused
+    // with "Allowed: .opus for audio, .mp3 for ringtones..." whatever its size.
+    const isMp3Ringtone = ext === 'mp3' && Boolean(
+      req.body && (req.body.kind === 'ringtone' || req.body.kind === 'ringtone_source')
+    )
+    if (!isImage && !isAudio && !isMp3Ringtone) {
+      return res.status(400).json({
+        error: 'Allowed: .opus for audio, .mp3 for ringtones and ringtone sources, '
+          + '.png/.jpg/.jpeg/.webp for thumbnails',
+      })
     }
 
     // Track thumbnails are STRICTLY WebP (enforced server-side so the rule
@@ -6103,9 +6132,9 @@ app.post('/api/admin/upload', requireAdmin, upload.single('file'), async (req, r
     const fileName = `${Date.now()}-${req.file.originalname}`
     const contentType = isImage
       ? (ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg')
-      : (isRingtone ? 'audio/mpeg' : 'audio/ogg')
+      : (isMp3Ringtone ? 'audio/mpeg' : 'audio/ogg')
 
-    if (isAudio || isRingtone) {
+    if (isAudio || isMp3Ringtone) {
       // Audio (originals and ringtone clips) MUST go to Cloudflare R2. Storing
       // audio in Supabase Storage is what exhausted the Storage CDN egress
       // quota, so we refuse rather than silently falling back to it.
@@ -6157,6 +6186,131 @@ app.post('/api/admin/upload', requireAdmin, upload.single('file'), async (req, r
     }
     res.json(payload)
   } catch (err) { next(err) }
+})
+
+// ------------------------------------------------------------------
+// Large audio uploads: slices + join
+// ------------------------------------------------------------------
+// The browser cuts a file that is too big for one request into slices, each slice
+// becomes a temporary R2 object, and one small JSON request joins them byte for
+// byte. The limits, the key format and the validation live in upload_limits.mjs
+// (which also carries the official sources for WHY the single-request and
+// multipart paths cannot solve this), so they are unit-tested without booting a
+// server, a database or R2.
+const uploadPart = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: UPLOAD_PART_MAX_BYTES },
+})
+
+/** Whole R2 object as a Buffer. SDK v3 exposes transformToByteArray(); the stream
+ *  form is kept as a fallback so this cannot break on a different SDK build. */
+async function readR2ObjectBuffer(key) {
+  const obj = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key }))
+  const body = obj && obj.Body
+  if (!body) throw new Error(`R2 returned no body for ${key}`)
+  if (typeof body.transformToByteArray === 'function') {
+    return Buffer.from(await body.transformToByteArray())
+  }
+  const chunks = []
+  for await (const chunk of body) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks)
+}
+
+// One slice. Stored under a temporary key; the slice's own filename carries no
+// meaning (the FINAL filename is validated when the parts are joined), so the
+// only thing checked here is that this admin is sending bytes at all.
+app.post(
+  '/api/admin/upload-part',
+  requireAdmin,
+  uploadPart.single('file'),
+  async (req, res, next) => {
+    try {
+      if (!r2Enabled) {
+        return res.status(503).json({ error: 'Audio storage (R2) is not configured' })
+      }
+      if (!req.file || !req.file.buffer || !req.file.buffer.length) {
+        return res.status(400).json({ error: 'No bytes in this slice' })
+      }
+      const token = String((req.body && req.body.token) || '').trim().toLowerCase()
+      if (!/^[a-z0-9]{8,64}$/.test(token)) {
+        return res.status(400).json({ error: 'invalid upload token' })
+      }
+      const index = Number((req.body && req.body.index) || 0)
+      if (!Number.isInteger(index) || index < 0 || index >= UPLOAD_MAX_PARTS) {
+        return res.status(400).json({ error: `slice index must be 0..${UPLOAD_MAX_PARTS - 1}` })
+      }
+      const key = uploadPartKey(token, index)
+      await r2.send(new PutObjectCommand({
+        Bucket: R2_BUCKET,
+        Key: key,
+        Body: req.file.buffer,
+        ContentType: 'application/octet-stream',
+      }))
+      res.json({ key, bytes: req.file.buffer.length })
+    } catch (err) { next(err) }
+  },
+)
+
+// Join the slices into the object the catalogue will point at.
+app.post('/api/admin/upload-compose', requireAdmin, async (req, res, next) => {
+  let tempKeys = []
+  try {
+    if (!r2Enabled) {
+      return res.status(503).json({
+        error: 'Audio storage (R2) is not configured — refusing to store audio in Supabase Storage',
+      })
+    }
+    const body = req.body || {}
+    const validated = validatePartKeys(body.parts)
+    if (validated.error) return res.status(400).json({ error: validated.error })
+    const { token, keys } = validated
+    tempKeys = keys
+
+    const finalName = sanitizeUploadFilename(body.filename)
+    const contentType = audioUploadType(finalName, body.kind)
+    if (!contentType) {
+      return res.status(400).json({
+        error: 'Allowed: .opus for audio, .mp3 for ringtones and ringtone sources',
+      })
+    }
+
+    // Read the slices in SLICE order so the joined bytes are the original file,
+    // byte for byte.
+    const buffers = []
+    let totalBytes = 0
+    for (const key of keys) {
+      const buffer = await readR2ObjectBuffer(key)
+      totalBytes += buffer.length
+      if (totalBytes > UPLOAD_MAX_TOTAL_BYTES) {
+        return res.status(413).json({
+          error: `The joined file would exceed ${Math.round(UPLOAD_MAX_TOTAL_BYTES / 1048576)} MB. `
+            + 'Upload it at the Render admin panel (music-streaming-app-server.onrender.com/admin).',
+        })
+      }
+      buffers.push(buffer)
+    }
+    if (totalBytes === 0) {
+      return res.status(400).json({ error: 'The joined file is empty' })
+    }
+
+    const key = await uploadAudioToR2(
+      `${Date.now()}-${finalName}`,
+      Buffer.concat(buffers),
+      contentType,
+    )
+    res.json({ storage_path: key, bytes: totalBytes, upload_token: token })
+  } catch (err) {
+    next(err)
+  } finally {
+    // The temporary slices are dead the moment the join finishes (or fails).
+    // Best effort and never blocking: a leftover slice wastes a few bytes, it
+    // must not fail an upload that already succeeded.
+    for (const key of tempKeys) {
+      try {
+        await r2.send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: key }))
+      } catch (_) { /* ignore */ }
+    }
+  }
 })
 
 // ----- Affiliate & Coupon Admin -----

@@ -7,10 +7,11 @@
 // those uploads fail with "title is required". These tests pin down the
 // requireTitle boundary so that regression cannot come back.
 //
-// The function lives in server.js, which starts an HTTP server when imported, so
-// it is extracted by matching braces — the same approach as
-// missing_column_error.test.mjs. The colour fields are deliberately not
-// exercised here: they call cleanHexColor, which is not in the extracted scope.
+// The function lives in app.js (it moved there from server.js), which starts an
+// HTTP server when imported, so it is extracted by matching braces — the same
+// approach as missing_column_error.test.mjs. The colour fields are deliberately
+// not exercised here: they call cleanHexColor, which is not in the extracted
+// scope.
 //
 // Run: node --test server/test/featured_payload.test.mjs
 
@@ -21,7 +22,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const SERVER_JS = join(here, '..', 'server.js')
+const SERVER_JS = join(here, '..', 'app.js')
 
 /** Pulls one function's source out of a module and returns it as a value. */
 const loadFunction = (source, name) => {
