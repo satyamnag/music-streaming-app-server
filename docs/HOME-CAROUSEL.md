@@ -82,32 +82,60 @@ files: `track_section.dart`, `albums.dart`, `language_songs.dart`,
 
 ---
 
-## 6. NOT DONE: the "NEW" badge (banners, deity icons, albums, tracks ≤ 48 h)
+## 6. The "NEW" badge (banners, deity icons, albums, tracks ≤ 48 h) — DONE
 
-This one needs a data source the app does not carry, so it was **not** bolted on
-blind:
+The owner supplied the reference icon on 2026-12-09 and it is implemented as
+`lib/components/badges/new_badge.dart`, a CustomPainter (no bitmap, so it is sharp at
+every size and adds no asset weight).
 
-* **Albums** — `SangeetSimpleAlbumObject.releaseDate` already exists (populated from
-  the track row's `created_at`), so this half is cheap.
-* **Tracks** — `SangeetTrackObject` has **no date field at all**. The catalogue query
-  already selects `created_at`, but the value is dropped when the model is built, and
-  the model is **freezed**: adding a field means regenerating `metadata.freezed.dart`
-  and `metadata.g.dart`. That is a large generated diff on a model every screen
-  depends on, and it must be done with `build_runner` verified against the pinned
-  generator versions — not hand-edited.
-* **Featured playlists (deity icons)** and **specials (carousel banners)** — their
-  payloads are built in `supabase_data.dart` from rows that already carry
-  `created_at`, so a boolean can be added to those two maps without touching a
-  freezed model.
+### The shape, measured from the 128x128 reference PNG
 
-Recommended sequence, in this order, each verified on its own:
+The drawn bounds are x 2..125, y 25..103, scanned pixel by pixel:
 
-1. add `createdAt` to `SangeetTrackObject` + regenerate + populate it, then
-2. add `isNew` to the featured-playlist and special payloads, then
-3. one shared `NewBadge` widget, placed on: banner artwork (top-left), deity chip
-   (top-right of the round icon), album card (bottom-left of the cover), track card
-   (bottom-left of the cover) — all as `Positioned` children inside Stacks that
-   already exist, so **no card changes size** and the layout tests stay untouched.
+| Element | Reference | Used |
+|---|---|---|
+| Body | x 28..125, y 43..103 | band with a **left chevron**: notch base at **26/123** of the width, apex at the body's vertical centre (**48/78**) |
+| Fold | apex (108, 25), vertical edge to (108, 43), hypotenuse to (125, 43) | drawn at **106/123** across, above the body's top edge (**18/78**) |
+| Body colour | `#F91F3E` | same, constant |
+| Fold colour | `#A61C1C` | same, constant |
+| Label | white bold "NEW" | real `Text` (scales with the platform text scale, announced as "NEW" to screen readers), `FittedBox` so it shrinks inside a 22 dp badge |
 
-48 hours is measured from `created_at` (the same value the (i) dialog calls "Released
-date"), inclusive.
+The result was rendered through the real painter and compared with the reference
+before this was committed: same silhouette, same corner treatment, same lettering
+proportions. `test/new_badge_test.dart` asserts every fraction and both colours, so a
+future tidy-up cannot quietly redraw a different shape.
+
+### Where it appears
+
+| Surface | Placement | Why there |
+|---|---|---|
+| Carousel banner | top-left of the artwork | the copy block owns the right side |
+| Deity / featured chip | bottom-right **inside** the 52 dp circle | overlay inside the Stack, so the row's fixed height and the name below are unchanged and nothing can overflow onto the neighbour |
+| Album card | cover bottom-left | the crown is top-right, the play-count pill top-left |
+| Track card | cover bottom-left | same |
+
+### Where the 48-hour data comes from
+
+`SangeetTrackObject` is a freezed model with **no date field**, so instead of
+regenerating `metadata.freezed.dart` and `metadata.g.dart` for a value only these
+badges read, the app's own server answers the question once:
+
+```
+GET /supabase/new-arrivals
+  -> { trackIds: [...], albumIds: [...], featuredIds: [...], specialIds: [...] }
+```
+
+* `supabase_data.dart` runs one `select('id').gte('created_at', since)` per table
+  (`tracks`, `albums`, `featured_playlists`, `specials`), cached under the catalogue
+  TTL, with every failure resolving to an empty set — which reads as "nothing is new"
+  and renders exactly as an older catalogue would;
+* `provider/new_arrivals/new_arrivals.dart` parses it and exposes
+  `isNewTrack/isNewAlbum/isNewFeatured/isNewSpecial`;
+* **the cards read the provider themselves** (`HomeTrackCard`, `HomeAlbumCard`), so
+  every shelf that shows a card gets the badge and no call site can forget it;
+* `NewArrivals.newWindow` is the single 48-hour constant, and
+  `NewArrivals.isWithinWindow` is the pure rule (a timestamp in the future counts as
+  new — clock skew must not drop a badge).
+
+Measuring from `created_at` is deliberate: it is the publication date, the same value
+the (i) dialog shows as "Released date".

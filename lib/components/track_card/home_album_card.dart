@@ -4,6 +4,7 @@ import 'package:sangeet/components/track_card/track_card.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/home/sections/home_section_layout.dart';
 import 'package:sangeet/modules/monetization/premium_access.dart';
+import 'package:sangeet/provider/new_arrivals/new_arrivals.dart';
 
 /// The home screen's album card, shared.
 ///
@@ -73,6 +74,10 @@ class HomeAlbumCard extends HookConsumerWidget {
       cardTextColor: album.cardTextColor,
       onTap: gated(onTap)!,
       onPlay: gated(onPlay),
+      // NEW for an album published within the last 48 hours (owner, 2026-12-09).
+      // Read here, like the track card does, so every shelf that shows an album
+      // gets it without any call site having to remember.
+      isNew: ref.watch(newArrivalsValueProvider).isNewAlbum(album.id),
     );
   }
 }

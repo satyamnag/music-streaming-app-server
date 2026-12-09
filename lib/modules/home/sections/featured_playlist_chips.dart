@@ -6,7 +6,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import 'package:sangeet/collections/routes.gr.dart';
+import 'package:sangeet/components/badges/new_badge.dart';
 import 'package:sangeet/modules/home/sections/featured_playlists.dart';
+import 'package:sangeet/provider/new_arrivals/new_arrivals.dart';
 
 /// The row of round "Featured Playlist" chips shown under the home carousel,
 /// matching the reference design: a colored circle with the admin's icon inside
@@ -61,6 +63,10 @@ class FeaturedPlaylistChips extends HookConsumerWidget {
               final chip = chips[index];
               return _FeaturedChip(
                 chip: chip,
+                // A devotional shelf published within the last 48 hours carries the
+                // NEW pennant on its round icon (owner, 2026-12-09).
+                isNew:
+                    ref.watch(newArrivalsValueProvider).isNewFeatured(chip.id),
                 onTap: () {
                   // A chip is the door to that deity's playlist: tapping it
                   // opens the full-screen playlist (its tracks rendered with
@@ -84,7 +90,14 @@ class _FeaturedChip extends StatelessWidget {
   final FeaturedPlaylist chip;
   final VoidCallback onTap;
 
-  const _FeaturedChip({required this.chip, required this.onTap});
+  /// Draws the NEW pennant over the round icon when the shelf is recent.
+  final bool isNew;
+
+  const _FeaturedChip({
+    required this.chip,
+    required this.onTap,
+    this.isNew = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -116,27 +129,45 @@ class _FeaturedChip extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                height: diameter,
-                width: diameter,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [from, to],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: to.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
+              // The circle, with the NEW pennant overlaid INSIDE its bounds.
+              //
+              // It is a Positioned child of a Stack that is sized by the circle
+              // itself, so the badge adds NO height or width: the row's fixed
+              // `chipDiameter + 30` height and the name under each chip are
+              // untouched, and nothing can overflow onto the neighbouring chip.
+              // It sits at the circle's bottom-right, clear of the centred glyph.
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    height: diameter,
+                    width: diameter,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [from, to],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: to.withValues(alpha: 0.35),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: Center(
-                  child: _circleArtwork(diameter, glyphColor),
-                ),
+                    child: Center(
+                      child: _circleArtwork(diameter, glyphColor),
+                    ),
+                  ),
+                  if (isNew)
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: NewBadge(width: diameter * 0.56),
+                    ),
+                ],
               ),
               Gap(6 * scale),
               Text(

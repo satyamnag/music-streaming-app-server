@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
+import 'package:sangeet/components/badges/new_badge.dart';
 import 'package:sangeet/components/image/universal_image.dart';
 import 'package:sangeet/components/premium/paid_crown_badge.dart';
 import 'package:sangeet/components/track_card/card_border.dart';
@@ -203,6 +204,14 @@ class TrackCard extends StatelessWidget {
   /// painted it, so item 10's "show the play count" was not actually satisfied.
   final String? badgeText;
 
+  /// Whether this track was published within the last 48 hours.
+  ///
+  /// Drawn as the owner's NEW pennant (`NewBadge`) on the cover's bottom-left: the
+  /// paid crown owns the top-right and the play-count pill the top-left, so this is
+  /// the free corner. It is an overlay inside the existing cover Stack, so the card
+  /// keeps exactly the height [HomeSectionLayout] reserves.
+  final bool isNew;
+
   /// Target diameter of the ALBUM/playlist card's play control at scale == 1.
   /// It is only a ceiling: [_playButtonDiameter] shrinks it to fit the text block
   /// it sits beside, which is what keeps the card exactly as tall as
@@ -237,6 +246,7 @@ class TrackCard extends StatelessWidget {
     this.cardBgColor,
     this.cardTextColor,
     this.badgeText,
+    this.isNew = false,
   }) : assert(
           titleLines == 1 || titleLines == 2,
           'the track card renders either one title line or the reserved '
@@ -583,6 +593,14 @@ class TrackCard extends StatelessWidget {
                       top: 6 * scale,
                       left: 6 * scale,
                       child: _CoverStatPill(text: badgeText!, scale: scale),
+                    ),
+                  // The NEW pennant (owner reference, 2026-12-09). Bottom-left:
+                  // the crown is top-right and the play count top-left.
+                  if (isNew)
+                    Positioned(
+                      left: 6 * scale,
+                      bottom: 6 * scale,
+                      child: NewBadge(width: 32 * scale),
                     ),
                   // NO download control on a cover any more (owner request,
                   // 2026-12-05). The offline control lives on the FULL-SCREEN

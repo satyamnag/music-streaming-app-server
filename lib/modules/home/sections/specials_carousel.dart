@@ -7,6 +7,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import 'package:sangeet/collections/routes.gr.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
+import 'package:sangeet/components/badges/new_badge.dart';
 import 'package:sangeet/components/branding/brand_wordmark.dart';
 import 'package:sangeet/components/image/universal_image.dart';
 import 'package:sangeet/components/track_card/card_colors.dart';
@@ -15,6 +16,7 @@ import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/home/sections/specials.dart';
 import 'package:sangeet/modules/monetization/premium_access.dart';
 import 'package:sangeet/provider/audio_player/audio_player.dart';
+import 'package:sangeet/provider/new_arrivals/new_arrivals.dart';
 
 /// Full-width "Featured Playlist" carousel shown above the Albums shelf on the
 /// home screen. Each slide is a curated shelf (e.g. "Ganesha Special") rendered
@@ -196,6 +198,10 @@ class HomeSpecialsCarousel extends HookConsumerWidget {
                   key: ValueKey(special.id),
                   special: special,
                   dots: dots,
+                  // A shelf published within the last 48 hours carries the NEW
+                  // pennant (owner, 2026-12-09).
+                  isNew:
+                      ref.watch(newArrivalsValueProvider).isNewSpecial(special.id),
                   onPlay: () async {
                     // Listening requires a signed-in user for EVERY track, free
                     // or paid, so ask before either starting a queue or opening
@@ -264,11 +270,16 @@ class _SpecialSlide extends StatelessWidget {
   /// there is only one slide (nothing to page between).
   final Widget? dots;
 
+  /// Whether this shelf was published within the last 48 hours, which draws the
+  /// NEW pennant on the artwork.
+  final bool isNew;
+
   const _SpecialSlide({
     super.key,
     required this.special,
     required this.onPlay,
     this.dots,
+    this.isNew = false,
   });
 
   @override
@@ -295,6 +306,7 @@ class _SpecialSlide extends StatelessWidget {
                 special: special,
                 cover: cover,
                 onPlay: onPlay,
+                isNew: isNew,
               ),
             ),
           )
@@ -302,6 +314,7 @@ class _SpecialSlide extends StatelessWidget {
             special: special,
             cover: cover,
             onPlay: onPlay,
+            isNew: isNew,
           );
 
     if (dots == null) return slide;
@@ -332,11 +345,13 @@ class _BannerSlide extends StatelessWidget {
   final HomeSpecial special;
   final String cover;
   final VoidCallback onPlay;
+  final bool isNew;
 
   const _BannerSlide({
     required this.special,
     required this.cover,
     required this.onPlay,
+    this.isNew = false,
   });
 
   @override
@@ -353,6 +368,14 @@ class _BannerSlide extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           UniversalImage(path: cover, fit: BoxFit.cover),
+          // NEW pennant, top-left of the artwork: the copy block owns the right
+          // side of the banner, so the opposite corner is the only free one.
+          if (isNew)
+            Positioned(
+              left: 8 * scale,
+              top: 8 * scale,
+              child: NewBadge(width: 40 * scale),
+            ),
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: 14 * scale,
@@ -530,11 +553,13 @@ class _SquareSlide extends StatelessWidget {
   final HomeSpecial special;
   final String cover;
   final VoidCallback onPlay;
+  final bool isNew;
 
   const _SquareSlide({
     required this.special,
     required this.cover,
     required this.onPlay,
+    this.isNew = false,
   });
 
   @override
@@ -576,6 +601,12 @@ class _SquareSlide extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 UniversalImage(path: cover, fit: BoxFit.cover),
+                if (isNew)
+                  Positioned(
+                    left: 8 * scale,
+                    top: 8 * scale,
+                    child: NewBadge(width: 36 * scale),
+                  ),
               ],
             ),
           ),

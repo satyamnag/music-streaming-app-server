@@ -40,6 +40,10 @@ final serverRouterProvider = Provider((ref) {
   // Social icons for the bottom of the About screen (item 24). Same app_settings
   // key/value store as the wallpaper, so no migration was needed.
   router.get("/supabase/social-links", supabaseRoutes.getSocialLinks);
+  // Which carousel banners, deity chips, albums and tracks were published in the
+  // last 48 hours, so the NEW badge can be drawn on them (owner, 2026-12-09). One
+  // id set per surface, cached, so no catalogue model had to grow a date field.
+  router.get("/supabase/new-arrivals", supabaseRoutes.getNewArrivals);
   // Ringtone paths for one track, fetched when the ringtone sheet opens (item 25):
   // the short clip, plus the optional full-length MP3 the picker cuts windows from.
   router.get("/supabase/ringtone-sources/<trackId>",

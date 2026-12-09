@@ -4,6 +4,7 @@ import 'package:sangeet/components/track_card/track_card.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/home/sections/home_section_layout.dart';
 import 'package:sangeet/modules/monetization/premium_access.dart';
+import 'package:sangeet/provider/new_arrivals/new_arrivals.dart';
 
 /// The home screen's track card, shared.
 ///
@@ -92,6 +93,10 @@ class HomeTrackCard extends HookConsumerWidget {
       cardBgColor: configured,
       cardTextColor: configuredText,
       badgeText: badgeText,
+      // NEW for anything published within the last 48 hours (owner, 2026-12-09).
+      // Read HERE rather than passed in from every shelf: one place, so every
+      // surface that shows a track card gets the badge and none can forget it.
+      isNew: ref.watch(newArrivalsValueProvider).isNewTrack(track.id),
       onTap: gated(onTap)!,
       onPlay: gated(onPlay),
       // No offline control on the cover. Downloading is offered on the

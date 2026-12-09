@@ -1729,8 +1729,9 @@ class ServerSupabaseDataRoutes {
         for (final t in allTracks) {
           final albumId = t['album_id']?.toString();
           if (albumId == null || albumId.isEmpty) continue;
-          if ((inAlbum[albumId]?.contains(t['id'].toString())) ?? false)
+          if ((inAlbum[albumId]?.contains(t['id'].toString())) ?? false) {
             continue;
+          }
           (byAlbum[albumId] = byAlbum[albumId] ?? []).add(_trackToJson(t));
         }
       } else {
@@ -1993,6 +1994,81 @@ class ServerSupabaseDataRoutes {
       );
     } catch (e) {
       return Response.internalServerError(body: '{"error":"${e.toString()}"}');
+    }
+  }
+
+  /// GET /supabase/new-arrivals
+  ///
+  /// Which items are "new" - published within [NewArrivals.window] (48 hours,
+  /// owner's request 2026-12-09) - as
+  /// `{trackIds: [...], albumIds: [...], featuredIds: [...], specialIds: [...]}`.
+  ///
+  /// ## Why the answer is an ID SET rather than a field on each item
+  /// The badge is needed on four surfaces (carousel banners, deity chips, album
+  /// cards, track cards). `SangeetTrackObject` is a freezed model with no date field,
+  /// so putting `createdAt` on every item would mean regenerating `metadata.freezed.dart`
+  /// and `metadata.g.dart` for a value only these badges read. One small query per
+  /// table, answered once and cached, keeps every model untouched.
+  ///
+  /// `created_at` is the publication date - the same value the (i) dialog shows as
+  /// "Released date" - and the comparison is done by PostgREST (`gte`), not by string
+  /// comparison in Dart.
+  ///
+  /// Every set is empty on any failure, which reads as "nothing is new": the badges
+  /// simply do not appear, exactly as they would for an older catalogue.
+  Future<Response> getNewArrivals(Request request) async {
+    const jsonHeaders = {'content-type': 'application/json'};
+    try {
+      final sb = await _supabase;
+
+      Future<List<String>> idsCreatedSince(String table, String since) async {
+        try {
+          final rows = await sb
+              .from(table)
+              .select('id')
+              .gte('created_at', since);
+          final out = <String>[];
+          for (final row in (rows as List<dynamic>)) {
+            final id = (row as Map)['id']?.toString().trim() ?? '';
+            if (id.isNotEmpty) {
+              out.add(id);
+            }
+          }
+          return out;
+        } catch (_) {
+          // A table without `created_at`, or a transient read error, means "no
+          // badges from this surface" - never a failed home screen.
+          return const <String>[];
+        }
+      }
+
+      final payload = await CatalogCache.instance.object(
+        'new-arrivals',
+        ttl: _catalogueTtl,
+        fetch: () async {
+          // Computed once per TTL window, for every surface, in one place.
+          final since = DateTime.now()
+              .toUtc()
+              .subtract(const Duration(hours: 48))
+              .toIso8601String();
+          return <String, dynamic>{
+            'trackIds': await idsCreatedSince('tracks', since),
+            'albumIds': await idsCreatedSince('albums', since),
+            'featuredIds': await idsCreatedSince('featured_playlists', since),
+            'specialIds': await idsCreatedSince('specials', since),
+          };
+        },
+      );
+
+      return Response.ok(
+        jsonEncode(payload ?? const <String, dynamic>{}),
+        headers: jsonHeaders,
+      );
+    } catch (e) {
+      return Response.ok(
+        jsonEncode(const <String, dynamic>{}),
+        headers: jsonHeaders,
+      );
     }
   }
 
