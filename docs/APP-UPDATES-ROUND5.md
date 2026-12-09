@@ -258,3 +258,34 @@ That fix is **not in the build used above**; it needs the next build.
 | 21 | Needs a real purchase on either rail. |
 | 29 | Needs the Clerk Dashboard change above, then a wait past the old 7-day limit. |
 | 30 | The two recorded ANR classes are fixed and guarded, but ANR absence needs a soak, not a screenshot. |
+
+---
+
+## Second device pass, 2026-12-09 (build `bf19e31e`, run 48231431582)
+
+One more build (the play-count fix) was produced by `android-release.yml` and
+installed over the previous one with `adb install -r` — session kept. What it
+settled:
+
+| Item | Evidence |
+|---|---|
+| **10** (the fix) | Top Trending now draws the pill: **"45 plays"**, **"42 plays"**, **"41 plays"** on the first three cards, top-left of each cover, legible over the artwork, with the card geometry unchanged. These are exactly the live `song_plays` counts, so the ORDER and the DISPLAYED NUMBER now agree - which is what item 10 asked for. |
+| **13** | Measured from `logcat` (ExoPlayer/AudioTrack), not from an impression. Warm tap: `load()` at **+0.44 s**, first `AudioTrack start` at **+0.71 s**, settled start at **+0.92 s**. First track after a cold launch: **+2.0…2.6 s** (engine + stream warm-up + one Supabase resolve). So playback is sub-second in steady state and ~2 s for the very first track - the "1-2 s every time" is gone, but it is not literally instant. |
+| **22** | Profile now offers only **"Sign out"**; **"Delete account — Permanently remove your account and all its data" lives in Settings → Account**, at the bottom. (Not tapped: that would really delete the account.) |
+
+### What this pass did NOT finish, and why
+
+The phone's **wireless-adb connection dropped** part-way through and could not be
+re-established from this machine (wireless debugging needs the handset to
+authorise a new connection). Left over, with nothing half-done on the device:
+
+| Item | State |
+|---|---|
+| 3 | The verification push was **not sent** (adb died before it). Still needs one push opened on a handset with the inbox inspected. |
+| 8 (deeper shelves), 11, 12, 19 | Not reached. The home feed also refuses injected vertical drags (a real finger scrolls it normally), so the shelves and the offline walkthrough need a hands-on pass. |
+| 29, 30 | Unchanged: Dashboard action for 29; a soak for 30. |
+
+Note for the next pass: **do not send `keyevent 4`** while scrolled into the home
+feed. The app (correctly) shows "Exit Soulful Bhakti Songs?" and that modal
+silently swallows every subsequent swipe, which cost time here before it was
+spotted - and confirms item 26's rebranding in the exit dialog.
