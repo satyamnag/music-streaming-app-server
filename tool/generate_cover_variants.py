@@ -277,15 +277,32 @@ def main() -> int:
         if index % 20 == 0:
             print(f"  {index}/{len(sources)} done")
 
-    # A targeted run that matched nothing is a real problem (the app would stay
-    # coverless), so say so here. Failing at this step also prevents the manifest
-    # upload step from reporting its own, less useful, "no files found" error.
+    # A targeted run that produced no rendition has two very different causes, and
+    # they must not be reported the same way (this produced a red workflow on every
+    # race, which trains people to ignore the signal):
+    #
+    #   1. a cover MATCHED and then failed to download/convert. `problems` records
+    #      those, and that is a real failure - the app would stay coverless.
+    #   2. no catalogue row references the requested name YET. The admin dispatches
+    #      this workflow the moment a cover file is uploaded, which is BEFORE the
+    #      track row that points at it is saved, so "nothing matched" is the normal
+    #      outcome of that race - not an error. A rendition is only needed once a row
+    #      references the file, and the six-hour sweep is the safety net for exactly
+    #      that, so this exits successfully with a warning.
     if ONLY_NAMES and not rows:
-        print("::error::no catalogue cover matched --only; the rendition cannot be built")
+        if problems:
+            print("::error::a requested cover matched but could not be rendered")
+            for requested in sorted(ONLY_NAMES):
+                print(f"  requested: {requested!r}")
+            for problem in problems:
+                print(f"  {problem}")
+            return 1
+        print("::warning::no catalogue row references the requested cover yet; "
+              "nothing to render (the six-hour sweep will pick it up once it does)")
         for requested in sorted(ONLY_NAMES):
             print(f"  requested: {requested!r}")
         print(f"  considered {len(sources)} catalogue cover(s)")
-        return 1
+        return 0
 
     OUT.mkdir(parents=True, exist_ok=True)
     if rows:
