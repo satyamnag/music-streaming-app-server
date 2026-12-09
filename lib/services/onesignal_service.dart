@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 
@@ -24,6 +26,44 @@ class OneSignalService {
 
   bool _isInitialized = false;
 
+  /// Completes when the NATIVE SDK is actually usable, not merely when
+  /// [initialize]'s Dart call returned.
+  ///
+  /// ## Why this exists (measured, not guessed)
+  /// `OneSignal.initialize(appId)` resolves as soon as the platform has *started*
+  /// initialising. Every in-app-message API (`InAppMessages.addTrigger`, `.paused`,
+  /// `.addClickListener`, the lifecycle listeners) then routes to the native
+  /// `getInAppMessages()`, which calls OneSignal's own `waitForInit` - and
+  /// **parks the Android main thread** until that init finishes. Calling them
+  /// straight after `initialize()` therefore froze the UI thread for 36-66 s and
+  /// produced a real "isn't responding" ANR, proved by the main-thread stack in
+  /// `/data/anr`:
+  ///
+  ///   "main" TimedWaiting
+  ///     at com.onesignal.internal.c.waitForInit
+  ///     at com.onesignal.internal.c.getServiceWithFeatureGate
+  ///     at com.onesignal.internal.c.getInAppMessages
+  ///     at io.flutter.plugin.common.MethodChannel$IncomingMethodCallHandler.onMessage
+  ///
+  /// So no in-app-message call may be made until readiness is observed.
+  final Completer<void> _ready = Completer<void>();
+
+  /// Fires once the SDK is genuinely ready (or after a bounded fallback).
+  Future<void> get whenReady => _ready.future;
+
+  /// How long to wait for a real readiness signal before allowing the calls anyway.
+  ///
+  /// The signal is the first push-subscription callback; on a device with no
+  /// network or no permission that may never arrive, and waiting forever would
+  /// silently disable in-app messages for that session. By this point init has
+  /// either finished or failed, so the native call cannot park the main thread
+  /// for long.
+  static const Duration readyFallback = Duration(seconds: 20);
+
+  void _markReady() {
+    if (!_ready.isCompleted) _ready.complete();
+  }
+
   /// Whether [initialize] has completed. The in-app-message and trigger
   /// methods below are no-ops until then: the SDK has no app context before
   /// init, and calling into it would throw inside a widget build path.
@@ -44,6 +84,18 @@ class OneSignalService {
     );
     await OneSignal.initialize(appId);
     _isInitialized = true;
+    // The SDK is now started but NOT necessarily finished. Observe the push
+    // subscription: the first change means the native side has completed its
+    // initialisation, which is the only reliable "safe to touch in-app messages"
+    // signal available without making one of the very calls we are avoiding.
+    try {
+      OneSignal.User.pushSubscription.addObserver((_) => _markReady());
+    } catch (_) {
+      // Never let observer plumbing break startup; the fallback timer covers it.
+    }
+    // Fallback: if no subscription callback ever arrives (offline, permission
+    // denied, or no subscription yet), allow the in-app calls after a bounded wait.
+    Timer(readyFallback, _markReady);
     if (oneSignalVerifyEnabled) {
       // Proof from the device that the SDK came up: a verification run greps
       // logcat for this line.
@@ -121,6 +173,9 @@ class OneSignalService {
   /// set early would be discarded.
   Future<void> addInAppMessageTrigger(String key, String value) async {
     if (!_isInitialized) return;
+    // Never touch the in-app-message service before the native SDK is ready: doing
+    // so parks the Android main thread inside OneSignal's waitForInit (see [_ready]).
+    await whenReady;
     await OneSignal.InAppMessages.addTrigger(key, value);
     if (oneSignalVerifyEnabled) {
       debugPrint('[OSDIAG] iam_trigger_set $key=$value');
@@ -130,6 +185,7 @@ class OneSignalService {
   /// Removes a trigger, so a message keyed on it stops being eligible.
   Future<void> removeInAppMessageTrigger(String key) async {
     if (!_isInitialized) return;
+    await whenReady;
     await OneSignal.InAppMessages.removeTrigger(key);
     if (oneSignalVerifyEnabled) {
       debugPrint('[OSDIAG] iam_trigger_removed $key');
@@ -144,6 +200,7 @@ class OneSignalService {
   /// player's own state at startup.
   Future<void> setInAppMessagesPaused(bool paused) async {
     if (!_isInitialized) return;
+    await whenReady;
     await OneSignal.InAppMessages.paused(paused);
     if (oneSignalVerifyEnabled) {
       debugPrint('[OSDIAG] iam_paused=${paused ? 'true' : 'false'}');
@@ -174,7 +231,12 @@ class OneSignalService {
   /// action's identifier and link are on `event.result` (`actionId`, `url`).
   void addInAppMessageClickListener(OnClickInAppMessageListener listener) {
     if (!_isInitialized) return;
-    OneSignal.InAppMessages.addClickListener(listener);
+    // Deferred until the native SDK is ready, for the reason documented on [_ready]:
+    // this call routes to the in-app-message service and blocks the Android main
+    // thread while OneSignal is still initialising.
+    unawaited(whenReady.then((_) {
+      OneSignal.InAppMessages.addClickListener(listener);
+    }));
   }
 
   /// Registers the four in-app message lifecycle listeners. Each is optional;
@@ -189,17 +251,22 @@ class OneSignalService {
     OnDidDismissInAppMessageListener? onDidDismiss,
   }) {
     if (!_isInitialized) return;
-    if (onWillDisplay != null) {
-      OneSignal.InAppMessages.addWillDisplayListener(onWillDisplay);
-    }
-    if (onDidDisplay != null) {
-      OneSignal.InAppMessages.addDidDisplayListener(onDidDisplay);
-    }
-    if (onWillDismiss != null) {
-      OneSignal.InAppMessages.addWillDismissListener(onWillDismiss);
-    }
-    if (onDidDismiss != null) {
-      OneSignal.InAppMessages.addDidDismissListener(onDidDismiss);
-    }
+    // Deferred as one unit until the native SDK is ready - every one of these four
+    // routes to the in-app-message service, which blocks the Android main thread
+    // inside waitForInit while init is still in flight (see [_ready]).
+    unawaited(whenReady.then((_) {
+      if (onWillDisplay != null) {
+        OneSignal.InAppMessages.addWillDisplayListener(onWillDisplay);
+      }
+      if (onDidDisplay != null) {
+        OneSignal.InAppMessages.addDidDisplayListener(onDidDisplay);
+      }
+      if (onWillDismiss != null) {
+        OneSignal.InAppMessages.addWillDismissListener(onWillDismiss);
+      }
+      if (onDidDismiss != null) {
+        OneSignal.InAppMessages.addDidDismissListener(onDidDismiss);
+      }
+    }));
   }
 }
