@@ -205,54 +205,79 @@ class PlayerView extends HookConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const PlayerControls(),
+                  // ALIGNED GRID (owner request, 2026-12-09). Both rows below sit
+                  // on the SAME five equal slots, so download↔shuffle,
+                  // timer↔previous, heart↔play, add-to-playlist↔next and
+                  // share↔repeat share one centre line. `spaceEvenly` could not do
+                  // that: it distributes the free SPACE, not the centres, and the
+                  // two rows hold children of different widths.
+                  const PlayerControls(alignSlots: true),
                   const SizedBox(height: 12),
                   const PlayerActions(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    alignSlots: true,
                     showQueue: false,
                     // Share moved onto the icon line (round-5, item 15).
                     showShare: true,
                   ),
                   const SizedBox(height: 10),
+                  // MIRROR-SYMMETRIC THIRD LINE (owner request, 2026-12-09).
+                  //
+                  // The Queue glyph sat ~30 px from the left edge while the Lyrics
+                  // glyph sat ~170 px from the right, because both items were
+                  // left-aligned in their slots and the glyph is each item's
+                  // LEADING element: that puts the left item's glyph at its slot's
+                  // start, but pushes the right item's glyph one label-width inward
+                  // from its slot's end.
+                  //
+                  // No arrangement of "glyph then label" can fix that - the same
+                  // label width always separates the right glyph from the edge - so
+                  // the row is made mirror-symmetric instead: Queue keeps its glyph
+                  // on the outside (left) and Lyrics puts its glyph on the outside
+                  // (right). Both glyphs are then pinned to the row's own edges and
+                  // are equidistant in EVERY locale, whatever the labels say.
+                  //
+                  // The slots stay equal, so the middle action is exactly centred,
+                  // and both outer items are pinned to their own slot's outer edge.
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       Expanded(
-                        flex: 4,
-                        child: _PlayerTextAction(
-                          icon: SangeetIcons.queue,
-                          label: context.l10n.queue,
-                          onPressed: () {
-                            if (!context.mounted) return;
-                            context.pushRoute(const PlayerQueueRoute());
-                          },
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _PlayerTextAction(
+                            icon: SangeetIcons.queue,
+                            label: context.l10n.queue,
+                            onPressed: () {
+                              if (!context.mounted) return;
+                              context.pushRoute(const PlayerQueueRoute());
+                            },
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 10),
                       // THIRD LINE (owner's round-5 item 15): Queue, Add
                       // Ringtone, Lyrics - all labelled. Ringtone lives here and
                       // nowhere else now, and shows as a disabled button when the
                       // track has no ringtone file, so the row keeps three slots.
-                      //
-                      // The middle slot gets extra flex because "Add Ringtone" is
-                      // three times the length of "Queue" or "Lyrics"; with three
-                      // equal slots its label had ~100 px and wrapped onto three
-                      // lines (measured on a 720 px device). The label also scales
-                      // down rather than wrapping (see RingtoneActionButton).
+                      // Its label scales down rather than wrapping (see
+                      // RingtoneActionButton), which is what makes an equal third
+                      // enough for "Add Ringtone" on a 720 px device.
                       const Expanded(
-                        flex: 6,
-                        child: RingtoneActionButton(showLabel: true),
+                        child: Center(
+                          child: RingtoneActionButton(showLabel: true),
+                        ),
                       ),
-                      const SizedBox(width: 10),
                       Expanded(
-                        flex: 4,
-                        child: _PlayerTextAction(
-                          icon: SangeetIcons.music,
-                          label: context.l10n.lyrics,
-                          onPressed: () {
-                            if (!context.mounted) return;
-                            context.pushRoute(const PlayerLyricsRoute());
-                          },
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: _PlayerTextAction(
+                            icon: SangeetIcons.music,
+                            label: context.l10n.lyrics,
+                            // Glyph on the OUTSIDE, so it mirrors the Queue item.
+                            iconAfterLabel: true,
+                            onPressed: () {
+                              if (!context.mounted) return;
+                              context.pushRoute(const PlayerLyricsRoute());
+                            },
+                          ),
                         ),
                       ),
                     ],
@@ -302,21 +327,35 @@ class _PlayerTextAction extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
 
+  /// Put the glyph AFTER the label instead of before it.
+  ///
+  /// Owner's 2026-12-09 alignment request. The full player's third line is
+  /// mirror-symmetric: Queue carries its glyph on the outside (left) and Lyrics
+  /// carries its glyph on the outside (right), so the two glyphs are the same
+  /// distance from their respective screen edges. With both glyphs leading, the
+  /// right-hand one is always one label-width away from the edge, which is the
+  /// asymmetry that was reported. Defaults to false so every other use of this
+  /// widget is unchanged.
+  final bool iconAfterLabel;
+
   const _PlayerTextAction({
     required this.icon,
     required this.label,
     this.onPressed,
+    this.iconAfterLabel = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final glyph = PlayerGlyph(icon);
     return Button.ghost(
       // Vertical padding keeps a comfortable tap target now that the box is gone;
       // without it the row would shrink to the glyph's own height.
       style: ButtonVariance.ghost.copyWith(
         padding: (context, _, __) => const EdgeInsets.symmetric(vertical: 8),
       ),
-      leading: PlayerGlyph(icon),
+      leading: iconAfterLabel ? null : glyph,
+      trailing: iconAfterLabel ? glyph : null,
       onPressed: onPressed,
       // Scales down rather than wrapping, exactly like the boxed version did, so a
       // longer locale can never make the label three lines tall (measured: "Add

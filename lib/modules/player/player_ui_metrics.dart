@@ -99,3 +99,43 @@ class PlayerGlyph extends StatelessWidget {
     );
   }
 }
+
+/// One row of player controls laid out on EQUAL slots.
+///
+/// ## Why this exists (owner request, 2026-12-09)
+/// The transport row and the action row were both `Row(spaceEvenly)`, over
+/// children of DIFFERENT widths - the primary play button is larger than the skip
+/// icons, and the download control is a fixed [kPlayerDownloadButtonSize] while
+/// its neighbours take their width from `ButtonSize`. `spaceEvenly` distributes
+/// the free SPACE equally, not the CENTRES, so the two rows resolved to different
+/// centre positions:
+///
+///   download sat under shuffle only because both were the FIRST child, and every
+///   pair after it drifted further out of line - which is exactly what was
+///   reported (timer under previous, heart under play, add-to-playlist under next
+///   and share under repeat were all off).
+///
+/// [PlayerSlotRow] gives every child an equal [Expanded] slot and centres it, so a
+/// child's centre is ALWAYS `width * (i + 0.5) / count` - independent of how wide
+/// the child is, of glyph size, of button size and of the theme. Two rows built
+/// with the same number of children therefore have identical centres by
+/// construction, which is the alignment that was asked for and which cannot drift
+/// again when a control changes size.
+///
+/// Passing a placeholder (`SizedBox.shrink()`) keeps the grid intact when an
+/// action is unavailable, so the remaining icons never shift.
+class PlayerSlotRow extends StatelessWidget {
+  /// One widget per slot. The count fixes the geometry, so keep it stable.
+  final List<Widget> children;
+
+  const PlayerSlotRow({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final child in children) Expanded(child: Center(child: child)),
+      ],
+    );
+  }
+}

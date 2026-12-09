@@ -32,12 +32,23 @@ class PlayerActions extends HookConsumerWidget {
   final bool showShare;
   final List<Widget>? extraActions;
 
+  /// Lay this row out on the SAME five equal slots the transport row uses.
+  ///
+  /// Owner request, 2026-12-09: download must sit under shuffle, timer under
+  /// previous, heart under play, add-to-playlist under next and share under
+  /// repeat. `spaceEvenly` over children of unequal width cannot do that (it
+  /// distributes the gaps, not the centres), so the full player opts into
+  /// [PlayerSlotRow] instead. Off by default, so the compact bottom player keeps
+  /// exactly the layout it has today.
+  final bool alignSlots;
+
   const PlayerActions({
     this.mainAxisAlignment = MainAxisAlignment.center,
     this.floatingQueue = true,
     this.showQueue = true,
     this.showShare = false,
     this.extraActions,
+    this.alignSlots = false,
     super.key,
   });
 
@@ -59,11 +70,13 @@ class PlayerActions extends HookConsumerWidget {
       [context.l10n],
     );
 
-    var customHoursEnabled =
+    final customHoursEnabled =
         sleepTimer == null || sleepTimerEntries.values.contains(sleepTimer);
-    return Row(
-      mainAxisAlignment: mainAxisAlignment,
-      children: [
+    // The children are built inside a Builder only so the SAME list can be handed
+    // to either layout: the historical Row, or the slot grid the full player asks
+    // for. Nothing about how they are built has changed.
+    return Builder(builder: (context) {
+      final actions = <Widget>[
         if (showQueue)
           Tooltip(
             tooltip: TooltipContainer(child: Text(context.l10n.queue)).call,
@@ -269,7 +282,34 @@ class PlayerActions extends HookConsumerWidget {
         // the row is unchanged for the whole current catalogue.
         const WallpaperActionButton(),
         ...(extraActions ?? [])
-      ],
-    );
+      ];
+
+      if (!alignSlots) {
+        return Row(mainAxisAlignment: mainAxisAlignment, children: actions);
+      }
+
+      // ALIGNED MODE (full player). The five named actions occupy five equal
+      // slots, matching the transport row's five, so each icon is centred under
+      // its counterpart no matter how wide the widget inside is.
+      final grid = actions.take(5).toList();
+      final extras = actions.skip(5).toList();
+
+      // A downloaded/offline track has no like control (it is not a catalogue
+      // row), so the heart is absent. That would leave four items in five slots
+      // and shift every icon after it, so its slot is kept EMPTY instead: the
+      // grid positions must not depend on which actions are available.
+      if (grid.length == 4 && isLocalTrack) {
+        grid.insert(2, const SizedBox.shrink());
+      }
+
+      final slots = PlayerSlotRow(children: grid);
+      if (extras.isEmpty) return slots;
+
+      // An admin-uploaded wallpaper (none in the current catalogue) and any
+      // extra action keep their own space AFTER the grid: they have no transport
+      // counterpart to align with, and squeezing them into a sixth slot would
+      // misalign the five that do.
+      return Row(children: [Expanded(child: slots), ...extras]);
+    });
   }
 }

@@ -21,9 +21,20 @@ class PlayerControls extends HookConsumerWidget {
   final PaletteGenerator? palette;
   final bool compact;
 
+  /// Lay the transport row out on five equal slots ([PlayerSlotRow]).
+  ///
+  /// Owner request, 2026-12-09: this row is the reference the action row has to
+  /// sit under, and `spaceEvenly` cannot put the two rows on the same centres
+  /// because the primary play button is wider than the skip icons. The full
+  /// player turns this on so both rows share one grid; off by default keeps the
+  /// compact bottom player and the desktop mini-lyrics player exactly as they are
+  /// today.
+  final bool alignSlots;
+
   const PlayerControls({
     this.palette,
     this.compact = false,
+    this.alignSlots = false,
     super.key,
   });
 
@@ -136,9 +147,11 @@ class PlayerControls extends HookConsumerWidget {
                     );
                   },
                 ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
+              // The transport controls, built ONCE and then laid out by whichever
+              // row the caller asked for: the historical `spaceEvenly` Row, or the
+              // five-slot grid the full player shares with its action row.
+              Builder(builder: (context) {
+                final transport = <Widget>[
                   Consumer(builder: (context, ref, _) {
                     final shuffled = ref
                         .watch(audioPlayerProvider.select((s) => s.shuffled));
@@ -269,8 +282,16 @@ class PlayerControls extends HookConsumerWidget {
                       ),
                     );
                   }),
-                ],
-              ),
+                ];
+
+                if (!alignSlots) {
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: transport,
+                  );
+                }
+                return PlayerSlotRow(children: transport);
+              }),
             ],
           ),
         ),
