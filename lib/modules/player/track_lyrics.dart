@@ -2,10 +2,12 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
+import 'package:sangeet/components/lyrics/lyrics_music_banner.dart';
 import 'package:sangeet/components/shimmers/shimmer_lyrics.dart';
 import 'package:sangeet/extensions/context.dart';
 import 'package:sangeet/models/lyrics.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
+import 'package:sangeet/modules/lyrics/lyrics_markup.dart';
 import 'package:sangeet/modules/lyrics/use_synced_lyrics.dart';
 import 'package:sangeet/provider/audio_player/audio_player.dart';
 import 'package:sangeet/provider/lyrics/synced.dart';
@@ -107,7 +109,6 @@ class _LyricsList extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final controller = useScrollController();
 
     useEffect(() {
@@ -130,27 +131,75 @@ class _LyricsList extends HookWidget {
       itemCount: lines.length,
       itemBuilder: (context, index) {
         final isActive = isActiveTrack && index == currentIndex;
-        final text = lines[index].text.trim();
-        if (text.isEmpty) return const SizedBox(height: 8);
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 250),
-            style: theme.typography.base.copyWith(
-              color: isActive
-                  ? theme.colorScheme.foreground
-                  : theme.colorScheme.mutedForeground,
-              fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-              fontSize: isActive ? 18 : 16,
-              height: 1.5,
-            ),
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-            ),
-          ),
+        return TrackLyricLine(
+          raw: lines[index].text,
+          isActive: isActive,
         );
       },
+    );
+  }
+}
+
+/// One line of this panel's lyric list.
+///
+/// ## Why it exists
+/// The track page (reached from **My Bhakti → Your Top Tracks → a row**) printed
+/// the catalogue's decorative cue lines verbatim: a synced lyric whose text is
+/// `{{ ♪ సంగీతం ♪ }}` appeared on screen with its braces and note glyphs, while
+/// the Sync lyrics screen drew the same line as a
+/// [LyricsMusicBanner].
+///
+/// The classification now goes through the SAME parser and the SAME widget the
+/// sync surfaces use (`parseMarkedLyricsLine` + `LyricsMusicBanner(label: …)`,
+/// identical to `pages/lyrics/synced_lyrics.dart`), so this page cannot drift
+/// from them again: whatever the Sync screen draws for a cue line, this draws too.
+///
+/// Order matters and mirrors the sync screen: the banner is checked BEFORE the
+/// empty-line branch, so a cue can never be swallowed as a stanza spacer.
+class TrackLyricLine extends StatelessWidget {
+  /// The raw lyric text of this line, exactly as stored.
+  final String raw;
+
+  /// Whether this line is the one currently sounding (only when this track is
+  /// the active one).
+  final bool isActive;
+
+  const TrackLyricLine({super.key, required this.raw, this.isActive = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    final marked = parseMarkedLyricsLine(raw);
+    if (marked.mark == LyricsLineMark.banner) {
+      // The SAME padding and the SAME label the sync screen uses, so the two
+      // surfaces are pixel-identical for a cue line.
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+        child: LyricsMusicBanner(label: marked.label),
+      );
+    }
+
+    final text = raw.trim();
+    if (text.isEmpty) return const SizedBox(height: 8);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: AnimatedDefaultTextStyle(
+        duration: const Duration(milliseconds: 250),
+        style: theme.typography.base.copyWith(
+          color: isActive
+              ? theme.colorScheme.foreground
+              : theme.colorScheme.mutedForeground,
+          fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+          fontSize: isActive ? 18 : 16,
+          height: 1.5,
+        ),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+        ),
+      ),
     );
   }
 }

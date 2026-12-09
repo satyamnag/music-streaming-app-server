@@ -327,3 +327,42 @@ from the format detection.
   the device: lyrics starting at the top before playback, the line descending to
   the 30% anchor and locking there, the capsule aligned with the other lines, and
   the language chips stacking two and three languages in both tabs.
+
+---
+
+## Every surface that can show a `{{…}}` cue line (owner report, 2026-12-09)
+
+The catalogue stores the music cue **verbatim** as `{{ ♪ సంగీతం ♪ }}` — verified
+against Supabase, where 7+ tracks carry exactly that string — so any surface that
+prints a synced line must run it through `parseMarkedLyricsLine` first, or the
+braces reach the screen.
+
+| Surface | File | State |
+|---|---|---|
+| Sync lyrics screen | `lib/pages/lyrics/synced_lyrics.dart` | draws `LyricsMusicBanner(label: marked.label)` — the reference |
+| Player → Lyrics → Sync tab | `lib/pages/player/lyrics.dart` | same |
+| Multi-language Sync tab | `lib/pages/lyrics/multilang_lyrics.dart` | same |
+| **Track page** (reached from **My Bhakti → Your Top Tracks → a row**) | `lib/modules/player/track_lyrics.dart` | **printed the raw line until 2026-12-09**; now uses the same parser and same banner, through `TrackLyricLine` |
+| Plain-lyrics surfaces | `lib/components/lyrics/marked_plain_lyrics.dart` | unaffected: no `plain_lyrics` row in the catalogue contains `{{` (checked), and `{Heading}` is handled |
+
+`TrackLyricLine` is public precisely so the decision can be tested without the audio
+player or a lyrics provider (`test/track_lyrics_banner_test.dart`, 10 tests,
+including that the banner's label equals what the parser gives — parity with the
+sync screens rather than a hard-coded string).
+
+**If you add another lyric surface, route it through `parseMarkedLyricsLine`.** The
+omission is invisible to the analyzer and only shows up as raw braces on a device.
+
+### A cosmetic oddity in the reference, left alone on purpose
+
+The stored label already contains note glyphs and `LyricsMusicBanner` adds its own,
+so a cue renders with **four** notes: `◦—◆ ♪ ♪ సంగీతం ♪ ♪ ◆—◦` (confirmed by
+zooming a device screenshot). That is what the sync screens show, and the owner
+asked the track page to show *the same thing*, so it was replicated exactly rather
+than "improved" — normalising the label would have restyled four other surfaces
+without being asked. It can be fixed for every surface at once, in one place, on
+request.
+
+`lib/modules/player/player_synced_lyrics.dart` also prints a line without the
+parser, but it is **dead code** (no callers anywhere in `lib/`), so it was left
+untouched rather than changed for no user-visible effect.
