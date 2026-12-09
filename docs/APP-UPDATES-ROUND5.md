@@ -81,9 +81,12 @@ still enforced by `RingtoneRules` (`min 25 000 ms`, `max 30 000 ms`) and re-veri
 on the finished bytes before Android sees them.
 
 **Owner action:** the capability currently has **no content**. Measured against
-Supabase today: **104 tracks, 3 with a short ringtone clip, 0 with a full-length
-source**. Upload a full-length MP3 per track in the admin (Track form → *Ringtone
-Source (full MP3)*) and the whole-song window picker becomes available for it.
+Supabase today: **104 tracks, 3 with a short ringtone clip, and (since
+2026-12-09) 1 with a full-length source** — *Gopala Baala*, verified end to end:
+18,942 frames, 454.6 s, a 27 s window cuts at the start and mid-song, and the
+finished clip re-measures 27,000 ms. See `docs/RINGTONES.md` §8. Upload a
+full-length MP3 per track in the admin (Track form → *Ringtone Source (full MP3)*)
+and the whole-song window picker becomes available for it.
 
 ---
 
@@ -204,7 +207,10 @@ and one Windows-only teardown artefact:
    see `docs/AUTH-SESSIONS.md` §2. Sessions created before the change keep their
    old expiry, so each user is covered from their next sign-in.
 2. **Upload full-length ringtone sources** in the admin for the tracks that should
-   offer whole-song window selection (item 25). Today: 0 of 104 tracks have one.
+   offer whole-song window selection (item 25). Started 2026-12-09: *Gopala Baala*
+   is attached and verified; the other 103 tracks still have none, and 100 of them
+   have no ringtone clip at all. Check a file with
+   `dart run tool/verify_ringtone_source.dart "<file>.mp3"` before uploading it.
 3. **Two-minute device check for item 3** (the only thing this machine cannot do):
    with the app installed and signed in, open the Notifications screen and confirm
    the test push arrived unseen, then mark unseen → seen → delete.

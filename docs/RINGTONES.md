@@ -251,6 +251,44 @@ fully compliant (21/21 custom windows) when fetched back from the public CDN.
 They are served at `https://music.soulfulbhakti.com/<object>` - open that URL to
 listen before deciding on the remaining 101 tracks.
 
+### First full-length source attached on 2026-12-09: Gopala Baala
+
+The custom picker works over the WHOLE song only when a track carries the optional
+full-length MP3 (`ringtone_source_storage_path`, migration 066). **Gopala Baala**
+is the first one:
+
+| Fact | Value |
+| --- | --- |
+| `ringtone_storage_path` (short clip) | `1796639801337-ringtone-1.mp3` (641,242 B, 40 s) |
+| `ringtone_source_storage_path` (whole song) | `1796787772339-Gopala Baala.mp3` |
+| object size on the CDN | 14,306,066 B (13.64 MB), `audio/mpeg`, `accept-ranges: bytes` (206 on a ranged GET) |
+| parsed by the app's own parser | **18,942 frames**, 48 kHz, 1152 samples/frame → **454,608 ms (7:34)**, which matches the row's `duration = 454` |
+| first frame / last frame | offset 146 (after the ID3v2 tag) / offset 14,305,298 + 768 B = **exactly the file length** |
+| custom window possible | **yes** - `canCreateCustom = true`; a 27 s window plans at 0 ms **and** at 213,600 ms (mid-song) |
+| cut result | 724,128 B, re-measured **27,000 ms**, compliant |
+
+The last-frame arithmetic is the useful part: the final frame ends on the file's
+last byte, so the object is complete and frame-consistent - nothing missing, no
+padding, no re-encode. That also means the 13.64 MB upload itself arrived intact
+(it was the file that could not be uploaded before
+`docs/ADMIN-LARGE-UPLOADS.md`).
+
+Check any future source file BEFORE uploading it, with the app's own parser:
+
+```
+dart run tool/verify_ringtone_source.dart "<path to the .mp3>"
+```
+
+It prints the frame count, the measured duration, whether a 25-30 s window can be
+planned (at the start and mid-song), and the byte length + re-measured duration of
+the actual cut. A file that fails it would also fail on the device.
+
+**One experience note for this track:** the sheet measures the source by
+downloading it, so the FIRST time *Create custom ringtone* is opened for a
+whole-song source the spinner stays up while ~14 MB is fetched; it is then cached
+in the app's temp directory, so later opens are instant. Playback of the audition
+itself streams (range requests), it does not download.
+
 To undo one, clear the column (this does not delete the object, and the app
 simply hides the action for that track again):
 
