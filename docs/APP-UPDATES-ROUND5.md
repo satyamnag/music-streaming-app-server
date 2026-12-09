@@ -289,3 +289,73 @@ Note for the next pass: **do not send `keyevent 4`** while scrolled into the hom
 feed. The app (correctly) shows "Exit Soulful Bhakti Songs?" and that modal
 silently swallows every subsequent swipe, which cost time here before it was
 spotted - and confirms item 26's rebranding in the exit dialog.
+
+---
+
+## Third device pass, 2026-12-09 (same build `bf19e31e`, adb reconnected)
+
+The phone came back over wireless adb, so the pass was finished.
+
+### Item 3 - CLOSED, end to end
+
+The first two attempts failed and the reason was **not the app**: the Clerk user
+id recorded in round 4 (`user_3HyLFqjagXaEZLBuw3dmV2S8Bqu`) is stale. The account
+signed in on the device is `satyamnag642@gmail.com` =
+**`user_3HoaHfzD3Xl1S1vToCUfjM6vAil`** (resolved with the Clerk Backend API).
+Pushing to the stale id answered `successful: 1` - a dead subscription - while the
+phone's inbox stayed empty, which reads exactly like a product bug and is not one.
+Round 4's doc has been corrected so nobody repeats it.
+
+With the right id, on the device:
+
+| Step | Result |
+|---|---|
+| Push sent to the correct external id | Inbox shows **"1 unseen"**, the entry **"Item 3 verification"** with the message body, the time ("now") and a **red unseen dot** |
+| Overflow menu | offers exactly **"Mark as seen"** and **"Delete"** |
+| **Mark as seen** | header becomes **"You are all caught up"**, the dot disappears, and the menu item flips to **"Mark as unseen"** |
+| **Mark as unseen** | back to **"1 unseen"** with the dot |
+| **Delete** | the entry is removed and the empty state returns |
+| Header | always carries **"Mark all read"** and **"Clear all"** |
+
+Also observed and worth knowing: `dumpsys notification` reported
+`post_frequency{... day=0, count=10, muted=10/10, demoted=10}` for the app - the
+platform had muted and demoted ten of its notifications that day. The app posts a
+lot (the media notification is re-posted on state changes), and Android's
+rate-limiter then also suppresses OneSignal pushes. Nothing in the inbox logic can
+be at fault for a notification the OS refuses to show, but if pushes ever "don't
+arrive" again, that counter is the first thing to read.
+
+### Item 19 - download + Library half CLOSED; the offline half is not testable here
+
+| Check | Result |
+|---|---|
+| Download from the full player | control reads "Download for offline" → after tapping it becomes **"Remove download"** |
+| The track is in the Library | Library shows **"Downloaded songs - 5 songs · 14.9 MB available offline"** |
+| Another app cannot read the file | `ls /data/data/com.soulfulbhakti.app/files/downloads` from the adb shell (uid 2000) is **denied** — the objects are app-private, which is what "only our app can play it" means on Android |
+
+**Not done:** the airplane-mode walkthrough (play + lyrics + set-as-ringtone with
+no network). Turning the radios off would also cut the wireless-adb channel, i.e.
+the only way this machine can observe the device, so it cannot be verified from
+here - it needs a hands-on pass (or a USB cable).
+
+### Item 21 - the web -> app direction is PROVEN
+
+* `/api/admin/subscriptions` for `satyamnag642@gmail.com`: **rail `web`**
+  (Razorpay), `product=yearly`, `status=active`, `current_end 2027-11-08`;
+* the app's Profile shows **"Yearly Plan · CURRENT PLAN · Active until
+  2027-11-08"** — the same date.
+
+So a subscription bought on the website is a paid plan in the Android app on the
+same Clerk account. Across the catalogue there are **16 web and 8 play**
+subscriptions, so both rails carry live subscribers and the any-rail entitlement
+function serves both. **Still unproven:** the Play -> web direction for a specific
+account (needs a real Google Play purchase), and the issued-date/acknowledgement
+behaviour that only a store transaction can exercise.
+
+### Items 8, 11, 12 - still NOT device-verified
+
+Synthetic input cannot scroll this app's home feed: taps land, `input swipe` and
+`input motionevent` drags do not move any scrollable (vertical or the carousel).
+The code order is exact (`lib/pages/home/home.dart:335-421`) and the first two
+shelves were seen, but the deeper shelves and the Recently Played row were not
+captured on a screen, so they are reported as unverified rather than claimed.

@@ -265,10 +265,19 @@ since the home PAGE now reads auth for the language prompt.
    * send one push from the OneSignal **dashboard** to a single device, then open
      the app's Notifications screen and confirm it appears unseen; or
    * supply a REST/App API key that `api.onesignal.com` accepts, plus the target
-     (the device's push subscription id, or the Clerk user id
-     `user_3HyLFqjagXaEZLBuw3dmV2S8Bqu` — the app calls
+     (the device's push subscription id, or the Clerk user id — the app calls
      `OneSignal.login(<clerk user id>)` on sign-in), and it can be sent from here
      and verified through logcat and the inbox.
+
+   **The id quoted here was WRONG and cost a whole verification round on
+   2026-12-09.** This file used to name `user_3HyLFqjagXaEZLBuw3dmV2S8Bqu`; the
+   account actually signed in on the device (`satyamnag642@gmail.com`) is
+   **`user_3HoaHfzD3Xl1S1vToCUfjM6vAil`**. Pushing to the stale id returned
+   `successful: 1` (a dead subscription somewhere) while the phone's inbox stayed
+   empty, which looks exactly like an app bug and is not one. **Always resolve the
+   id from the email before sending**, e.g. `GET https://api.clerk.com/v1/users?
+   email_address=<address>` with the Clerk secret key. Item 3 is now verified end
+   to end — see `docs/APP-UPDATES-ROUND5.md`.
 
    Then exercise the three inbox operations on the entry that arrives: **mark it
    unseen**, **mark it seen** again, and **delete** it (plus "Clear all" if more
