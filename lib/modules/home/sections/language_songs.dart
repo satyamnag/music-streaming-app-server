@@ -76,15 +76,20 @@ class _LanguageSection extends HookConsumerWidget {
                 children: [
                   Expanded(
                     child: DefaultTextStyle(
+                      // The chosen theme colour (owner request, 2026-12-09).
                       style: theme.typography.h4.copyWith(
-                        color: theme.colorScheme.foreground,
+                        color: theme.colorScheme.primary,
                       ),
                       child: Text('${group.language} Songs'),
                     ),
                   ),
                   IconButton.ghost(
                     size: ButtonSize.small,
-                    icon: const Icon(SangeetIcons.angleRight, size: 18),
+                    icon: Icon(
+                      SangeetIcons.angleRight,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
                     onPressed: () {
                       context.navigateTo(
                         HomeSeeAllRoute(

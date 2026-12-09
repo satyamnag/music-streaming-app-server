@@ -281,11 +281,19 @@ class HomePage extends HookConsumerWidget {
                                 // pill at the same absolute Y - tucked just under
                                 // the search and bell icons, exactly as before.
                                 offset: const Offset(0, -42),
-                                child: const Padding(
-                                  padding: EdgeInsets.only(right: 16, top: 2),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 16, top: 2),
                                   child: Align(
                                     alignment: Alignment.centerRight,
-                                    child: ContentLanguageChip(),
+                                    // Same adaptive colour as the header row: white
+                                    // over artwork, the theme's foreground once the
+                                    // admin removes the wallpaper - otherwise the
+                                    // pill's white wording would vanish on the pale
+                                    // surface.
+                                    child: ContentLanguageChip(
+                                      color: headerColor,
+                                      shadows: headerShadows,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -332,14 +340,30 @@ class HomePage extends HookConsumerWidget {
                 const SliverGap(2),
                 // Collapses to nothing when no chip has matching tracks.
                 const FeaturedPlaylistChips(),
-                // SECTION ORDER (owner's round-5 request, verbatim):
-                //   Top Trending -> Albums -> Language Specific Songs ->
-                //   Newest Arrivals -> Recently Played.
+                // SECTION ORDER (owner request, 2026-12-09 - it SUPERSEDES the
+                // round-5 order, which was Top Trending first):
+                //   Newest Arrivals -> Top Trending -> Albums ->
+                //   Language Specific Songs -> Recently Played.
                 // The carousel and the featured-playlist chips stay attached to
                 // the artwork above them, and the listener's own playlists follow
                 // the five named sections, so they cannot disturb this order.
+                //
+                // All three branches below (loaded / loading / empty) build the
+                // same sequence on purpose: reordering only the loaded one made the
+                // skeleton shelves jump when the catalogue arrived.
                 ...switch (sectionsAsync) {
                   AsyncData(value: final sections) => [
+                      HomeTrackSection(
+                        title: context.l10n.newest_arrivals,
+                        tracks: sections.newestArrivals,
+                        onSeeAll: () {
+                          context.navigateTo(
+                            HomeSeeAllRoute(
+                              kind: HomeSeeAllKind.newestArrivals,
+                            ),
+                          );
+                        },
+                      ),
                       HomeTrackSection(
                         title: context.l10n.top_trending,
                         tracks: sections.topTrending,
@@ -355,19 +379,13 @@ class HomePage extends HookConsumerWidget {
                       ),
                       HomeAlbumsSection(albums: sections.albums),
                       HomeLanguageSongsSections(languages: sections.languages),
-                      HomeTrackSection(
-                        title: context.l10n.newest_arrivals,
-                        tracks: sections.newestArrivals,
-                        onSeeAll: () {
-                          context.navigateTo(
-                            HomeSeeAllRoute(
-                              kind: HomeSeeAllKind.newestArrivals,
-                            ),
-                          );
-                        },
-                      ),
                     ],
                   AsyncLoading() => [
+                      HomeTrackSection(
+                        title: context.l10n.newest_arrivals,
+                        tracks: const [],
+                        isLoading: true,
+                      ),
                       HomeTrackSection(
                         title: context.l10n.top_trending,
                         tracks: const [],
@@ -375,11 +393,6 @@ class HomePage extends HookConsumerWidget {
                       ),
                       const HomeAlbumsSection(albums: []),
                       const HomeLanguageSongsSections(languages: []),
-                      HomeTrackSection(
-                        title: context.l10n.newest_arrivals,
-                        tracks: const [],
-                        isLoading: true,
-                      ),
                     ],
                   AsyncError(error: final error) => [
                       SliverToBoxAdapter(
@@ -399,17 +412,17 @@ class HomePage extends HookConsumerWidget {
                     ],
                   _ => [
                       HomeTrackSection(
+                        title: context.l10n.newest_arrivals,
+                        tracks: const [],
+                        isLoading: true,
+                      ),
+                      HomeTrackSection(
                         title: context.l10n.top_trending,
                         tracks: const [],
                         isLoading: true,
                       ),
                       const HomeAlbumsSection(albums: []),
                       const HomeLanguageSongsSections(languages: []),
-                      HomeTrackSection(
-                        title: context.l10n.newest_arrivals,
-                        tracks: const [],
-                        isLoading: true,
-                      ),
                     ],
                 },
                 // Recently Played closes the five named shelves, and only when

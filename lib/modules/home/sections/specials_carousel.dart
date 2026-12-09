@@ -7,6 +7,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import 'package:sangeet/collections/routes.gr.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
+import 'package:sangeet/components/branding/brand_wordmark.dart';
 import 'package:sangeet/components/image/universal_image.dart';
 import 'package:sangeet/components/track_card/card_colors.dart';
 import 'package:sangeet/extensions/context.dart';
@@ -278,29 +279,39 @@ class _SpecialSlide extends StatelessWidget {
         : special.tracks.first.album.images
             .smallest(ImagePlaceholder.albumArt);
 
-    // A shelf with an admin landscape banner renders the banner full-bleed
-    // with the text laid over it. Its height follows the banner's own 8:3
-    // ratio (enforced on upload), so the image is never stretched or cropped
-    // to an unrelated shape.
-    if (special.hasBanner) {
-      return Center(
-        child: AspectRatio(
-          aspectRatio: HomeSpecialsCarousel.bannerAspectRatio,
-          child: _BannerSlide(
+    // The page dots live BELOW the artwork, not on top of it (owner reference,
+    // 2026-12-09). Painting them inside the banner put them on the lower edge of
+    // the artwork, where they overlapped the "Play Now" button on a real phone;
+    // they now sit in their own band under whichever slide shape this shelf uses.
+    //
+    // The band is part of the slide's own box, so the carousel keeps its exact
+    // height and nothing below it moves: a banner is 8:3 inside the taller slide
+    // box, so there is room for the band without growing the row.
+    final slide = special.hasBanner
+        ? Center(
+            child: AspectRatio(
+              aspectRatio: HomeSpecialsCarousel.bannerAspectRatio,
+              child: _BannerSlide(
+                special: special,
+                cover: cover,
+                onPlay: onPlay,
+              ),
+            ),
+          )
+        : _SquareSlide(
             special: special,
             cover: cover,
             onPlay: onPlay,
-            dots: dots,
-          ),
-        ),
-      );
-    }
+          );
 
-    return _SquareSlide(
-      special: special,
-      cover: cover,
-      onPlay: onPlay,
-      dots: dots,
+    if (dots == null) return slide;
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(child: slide),
+        dots!,
+      ],
     );
   }
 }
@@ -321,13 +332,11 @@ class _BannerSlide extends StatelessWidget {
   final HomeSpecial special;
   final String cover;
   final VoidCallback onPlay;
-  final Widget? dots;
 
   const _BannerSlide({
     required this.special,
     required this.cover,
     required this.onPlay,
-    this.dots,
   });
 
   @override
@@ -357,7 +366,7 @@ class _BannerSlide extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _FeaturedEyebrow(scale: scale),
-                  Gap(3 * scale),
+                  Gap(4 * scale),
                   Text(
                     // The shelf titles already end in "Special"; the design shows
                     // a bare playlist name, so the suffix is dropped for display.
@@ -367,13 +376,13 @@ class _BannerSlide extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.typography.h3.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      // The owner's reference is dark maroon wording on the
+                      // (yellowish) admin banner, not white-on-shadow. A banner
+                      // uploaded with a dark palette would read worse this way; that
+                      // is the owner's chosen design, recorded in
+                      // docs/HOME-CAROUSEL.md.
+                      color: theme.colorScheme.primary,
                       height: 1.05,
-                      // The shadow is what keeps white text readable now that
-                      // the scrim is gone. It darkens only the glyph edges.
-                      shadows: const [
-                        Shadow(color: Color(0xCC000000), blurRadius: 8),
-                      ],
                     ),
                   ),
                   Gap(2 * scale),
@@ -383,10 +392,7 @@ class _BannerSlide extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.typography.xSmall.copyWith(
-                      color: Colors.white.withValues(alpha: 0.95),
-                      shadows: const [
-                        Shadow(color: Color(0xCC000000), blurRadius: 6),
-                      ],
+                      color: theme.colorScheme.primary.withValues(alpha: 0.85),
                     ),
                   ),
                   Gap(8 * scale),
@@ -395,13 +401,6 @@ class _BannerSlide extends StatelessWidget {
               ),
             ),
           ),
-          if (dots != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 2 * scale,
-              child: dots!,
-            ),
         ],
       ),
     );
@@ -424,6 +423,9 @@ String _displayTitle(String title) {
 }
 
 /// The small uppercase "FEATURED PLAYLIST" label above a banner's title.
+///
+/// Owner reference (2026-12-09): the eyebrow is a MAROON PILL with white
+/// uppercase letter-spaced text, not bare white wording on the artwork.
 class _FeaturedEyebrow extends StatelessWidget {
   final double scale;
 
@@ -441,14 +443,23 @@ class _FeaturedEyebrow extends StatelessWidget {
       child: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerRight,
-        child: Text(
-          context.l10n.featured_playlist.toUpperCase(),
-          maxLines: 1,
-          style: theme.typography.xSmall.copyWith(
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
-            color: Colors.white.withValues(alpha: 0.95),
-            shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 6)],
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: 9 * scale,
+            vertical: 3 * scale,
+          ),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary,
+            borderRadius: BorderRadius.circular(5 * scale),
+          ),
+          child: Text(
+            context.l10n.featured_playlist.toUpperCase(),
+            maxLines: 1,
+            style: theme.typography.xSmall.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+              color: theme.colorScheme.primaryForeground,
+            ),
           ),
         ),
       ),
@@ -457,6 +468,9 @@ class _FeaturedEyebrow extends StatelessWidget {
 }
 
 /// The "Play Now" pill, shared by both slide layouts.
+///
+/// Owner reference (2026-12-09): a maroon pill with a GOLD outline, the play
+/// triangle and the wording in the instance's on-primary colour.
 class _PlayNowButton extends StatelessWidget {
   final VoidCallback onPlay;
 
@@ -472,12 +486,16 @@ class _PlayNowButton extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: 12 * scale,
-          vertical: 6 * scale,
+          horizontal: 14 * scale,
+          vertical: 7 * scale,
         ),
         decoration: BoxDecoration(
           color: theme.colorScheme.primary,
           borderRadius: BorderRadius.circular(20 * scale),
+          border: Border.all(
+            color: BrandWordmark.goldLight,
+            width: 1.5,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -491,7 +509,7 @@ class _PlayNowButton extends StatelessWidget {
             Text(
               context.l10n.play_now,
               style: theme.typography.small.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: theme.colorScheme.primaryForeground,
               ),
             ),
@@ -512,13 +530,11 @@ class _SquareSlide extends StatelessWidget {
   final HomeSpecial special;
   final String cover;
   final VoidCallback onPlay;
-  final Widget? dots;
 
   const _SquareSlide({
     required this.special,
     required this.cover,
     required this.onPlay,
-    this.dots,
   });
 
   @override
@@ -551,20 +567,15 @@ class _SquareSlide extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Square-ish artwork band on the left, with the page dots inside it.
+          // Square-ish artwork band on the left. The page dots are no longer
+          // painted inside it (owner reference, 2026-12-09): they sit in their own
+          // band below the slide, so they cannot overlap the copy or the button.
           SizedBox(
             width: HomeSpecialsCarousel.slideHeight * scale,
             child: Stack(
               fit: StackFit.expand,
               children: [
                 UniversalImage(path: cover, fit: BoxFit.cover),
-                if (dots != null)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 6 * scale,
-                    child: dots!,
-                  ),
               ],
             ),
           ),
@@ -626,26 +637,29 @@ class _SquareSlide extends StatelessWidget {
   }
 }
 
-/// Small dot indicator showing which slide is active.
+/// Small dot indicator showing which slide is active, in its own band BELOW the
+/// slide.
 ///
-/// The dots are drawn ON the slide's artwork, so they are styled for an image
-/// background rather than for the page: white on any banner, with a soft shadow
-/// so they survive a pale photo. A theme-coloured dot (the previous styling)
-/// disappeared entirely against a bright banner.
+/// ## Position (owner reference, 2026-12-09)
+/// These used to be painted inside each slide's artwork at its bottom centre. On
+/// a real phone that put them on top of the "Play Now" button's lower half, so a
+/// tap in the shared band paged the carousel instead of playing. They now occupy
+/// a band under the slide, inside the carousel's existing height, so nothing
+/// below the carousel moves.
 ///
-/// Each dot is a real control: tapping it pages the carousel to that slide.
-/// The dot itself stays visually tiny, but sits in a 44x44 (scaled) tap target so
-/// it meets the minimum comfortable touch size on a phone.
+/// ## Styling (same reference)
+/// The active dot is the theme's primary (deep maroon) and the others are the
+/// theme's accent (gold) softened towards the page, which is the maroon-plus-beige
+/// pair the reference shows. They are drawn on the page rather than on artwork, so
+/// the soft black shadow the old white dots needed is gone.
+///
+/// Each dot is still a real control: tapping it pages the carousel to that slide.
+/// The dot stays visually tiny but sits in a 22x22 (scaled) tap target, which is
+/// the ergonomic compromise between the reference's tight spacing and a
+/// comfortably tappable marker on a 320dpi phone.
 class _PageDots extends StatelessWidget {
   /// Side of the square tap target around each dot, at scale == 1.
-  ///
-  /// 44 was the floor both Material and the app's other icon buttons use, but it
-  /// also set the CENTER-TO-CENTER spacing of the dots, making them read as
-  /// spread out. They are now 1.5x closer (44 / 1.5), which keeps them tappable
-  /// (the minimum Material touch target is 48 x 48 with 8dp spacing, and at
-  /// ~29dp these remain well within ergonomic reach on a 320dpi phone) while
-  /// visually grouping the pagination markers together.
-  static const double tapTarget = 44 / 1.5;
+  static const double tapTarget = 22;
 
   final int count;
   final int active;
@@ -662,41 +676,41 @@ class _PageDots extends StatelessWidget {
     final theme = Theme.of(context);
     final scale = theme.scaling;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(count, (index) {
-        final isActive = index == active;
-        return Semantics(
-          button: true,
-          selected: isActive,
-          label: 'Show slide ${index + 1} of $count',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onSelect(index),
-            child: SizedBox(
-              height: tapTarget * scale,
-              width: tapTarget * scale,
-              child: Center(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  height: 6,
-                  width: isActive ? 18 : 6,
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(3),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x66000000), blurRadius: 4),
-                    ],
+    return SizedBox(
+      height: tapTarget * scale,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(count, (index) {
+          final isActive = index == active;
+          return Semantics(
+            button: true,
+            selected: isActive,
+            label: 'Show slide ${index + 1} of $count',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelect(index),
+              child: SizedBox(
+                height: tapTarget * scale,
+                width: tapTarget * scale,
+                child: Center(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: 7 * scale,
+                    width: 7 * scale,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isActive
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.accent.withValues(alpha: 0.55),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-      }),
+          );
+        }),
+      ),
     );
   }
 }

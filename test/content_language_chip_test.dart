@@ -1,7 +1,10 @@
 // The chip is the only place a listener sees WHY the home screen is filtered, so
-// what it displays matters: "All" when nothing is chosen, and the language's own
-// script once one is. Both states are checked without a device, because a wrong
-// label here reads as a wrong filter.
+// what it displays matters: "All Languages" when nothing is chosen, and the
+// language's own script once one is. Both states are checked without a device,
+// because a wrong label here reads as a wrong filter.
+//
+// The label was the bare "All" until the owner's 2026-12-09 reference, which shows
+// "All Languages"; this file moved with it.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -26,13 +29,13 @@ Future<void> _pumpChip(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('with no choice it shows "All"', (tester) async {
+  testWidgets('with no choice it shows "All Languages"', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await KVStoreService.initialize();
 
     await _pumpChip(tester);
 
-    expect(find.text('All'), findsOneWidget);
+    expect(find.text('All Languages'), findsOneWidget);
   });
 
   testWidgets('with Telugu stored it shows the native script', (tester) async {
@@ -44,7 +47,7 @@ void main() {
     await _pumpChip(tester);
 
     expect(find.text('తెలుగు'), findsOneWidget);
-    expect(find.text('All'), findsNothing);
+    expect(find.text('All Languages'), findsNothing);
   });
 
   testWidgets('with Sanskrit stored it shows संस्कृतम्', (tester) async {
