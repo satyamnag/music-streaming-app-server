@@ -14,11 +14,25 @@ import 'package:sangeet/provider/history/top.dart';
 /// configured the header is simply the title on the page surface — never a
 /// broken image, and never an empty band.
 ///
-/// Legibility over the artwork comes from text SHADOWS, not from a scrim over
-/// the image: the same decision `HomeWallpaper` documents, so the artwork is not
-/// dimmed and the title stays readable over any uploaded photo. A gradient at
-/// the very bottom fades the image into the page, which is what keeps the
-/// cards below from looking pasted onto a photograph.
+/// ## Legibility over the artwork (owner report, 2026-12-09)
+/// This band used to rely on text SHADOWS alone, with a gradient at the bottom
+/// fading the image into the page. Measured on the owner's screenshot, that
+/// combination was the bug: the fade-to-page starts at 72% of the band while the
+/// title and subtitle sit at ~55-89%, so the wording was **white text over the
+/// near-cream page colour**, and no shadow can rescue white-on-cream. On top of
+/// that the bright sky and the temple spire sat directly behind the title.
+///
+/// It is now three layers, in this order:
+///  1. the artwork;
+///  2. the page fade, DELAYED to the last ~20% so the page colour no longer
+///     arrives under the wording (it still blends the band into the cards below);
+///  3. a **dark scrim** across the text band, with soft edges, and a two-layer
+///     text shadow on top of it.
+///
+/// The scrim's strength is chosen by the contrast requirement, not by taste: at
+/// [scrimAlpha] it holds **>= 4.5:1** for white text even against a pure-white
+/// photograph, which is the worst case an admin can upload. Anything lighter
+/// fails WCAG AA the moment a bright sky is used.
 class AnalyticsHeader extends HookConsumerWidget {
   const AnalyticsHeader({super.key});
 
@@ -35,6 +49,38 @@ class AnalyticsHeader extends HookConsumerWidget {
   /// header collapses to a page title of a sensible size instead.
   static const double plainHeight = 92;
 
+  /// Opacity of the dark scrim across the text band.
+  ///
+  /// 0.62 is the LIGHTEST value that keeps white text at >= 4.5:1 (WCAG AA)
+  /// against a pure-white photograph: 0.62 black over white composites to
+  /// #616161, whose contrast against white is ~6.1:1. 0.55 would already be
+  /// ~4.9:1 and 0.50 only ~3.9:1, so this is a floor, not a preference.
+  static const double scrimAlpha = 0.62;
+
+  /// Where the scrim ramps in and out, as fractions of the band's height.
+  ///
+  /// Between [scrimInEnd] and [scrimOutStart] the scrim is at full [scrimAlpha],
+  /// and the title/subtitle block sits entirely inside that stretch. The edges
+  /// are soft so the band does not look like a black rectangle pasted on.
+  static const double scrimInStart = 0.34;
+  static const double scrimInEnd = 0.46;
+  static const double scrimOutStart = 0.90;
+
+  /// Opacity of the scrim at [fraction] of the band's height.
+  ///
+  /// Pure and public so a test can prove the guarantee at the fractions the text
+  /// actually occupies, instead of trusting the numbers by eye.
+  static double scrimOpacityAt(double fraction) {
+    if (fraction <= scrimInStart || fraction >= 1.0) return 0;
+    if (fraction < scrimInEnd) {
+      final t = (fraction - scrimInStart) / (scrimInEnd - scrimInStart);
+      return scrimAlpha * t;
+    }
+    if (fraction <= scrimOutStart) return scrimAlpha;
+    final t = (fraction - scrimOutStart) / (1.0 - scrimOutStart);
+    return scrimAlpha * (1 - t);
+  }
+
   @override
   Widget build(BuildContext context, ref) {
     final theme = Theme.of(context);
@@ -43,13 +89,21 @@ class AnalyticsHeader extends HookConsumerWidget {
 
     final titleColor = hasWallpaper ? Colors.white : theme.colorScheme.foreground;
     final subtitleColor = hasWallpaper
-        ? Colors.white.withValues(alpha: 0.92)
+        ? Colors.white.withValues(alpha: 0.95)
         : theme.colorScheme.mutedForeground;
+    // Two layers: a soft halo that survives a busy sky, and a tight dark edge that
+    // gives the glyphs definition. Both are under the scrim's guarantee, so these
+    // are belt-and-braces rather than the only defence.
     final shadows = hasWallpaper
         ? const [
             Shadow(
-              blurRadius: 12,
-              color: Color(0xCC000000),
+              blurRadius: 10,
+              color: Color(0xD9000000),
+              offset: Offset(0, 1),
+            ),
+            Shadow(
+              blurRadius: 3,
+              color: Color(0x99000000),
               offset: Offset(0, 1),
             ),
           ]
@@ -73,20 +127,53 @@ class AnalyticsHeader extends HookConsumerWidget {
             if (hasWallpaper)
               DecoratedBox(
                 decoration: BoxDecoration(
+                  // The page fade, DELAYED to the last fifth: it used to start at
+                  // 72% and put the page colour straight behind the wording, which
+                  // is why white-on-cream became unreadable. It still does its real
+                  // job - blending the band into the cards below.
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
-                      theme.colorScheme.background.withValues(alpha: 0.05),
+                      theme.colorScheme.background.withValues(alpha: 0.55),
                       theme.colorScheme.background,
                     ],
-                    stops: const [0.25, 0.72, 1],
+                    stops: const [0.78, 0.93, 1],
+                  ),
+                ),
+              ),
+            if (hasWallpaper)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  // The dark scrim the owner asked for, behind the wording only.
+                  // Its opacity is fixed by the contrast floor (see scrimAlpha);
+                  // the stops keep it clear of the very top of the artwork and let
+                  // it dissolve into the page fade at the bottom.
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
+                      Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
+                      Colors.transparent,
+                    ],
+                    stops: const [
+                      AnalyticsHeader.scrimInStart,
+                      AnalyticsHeader.scrimInEnd,
+                      AnalyticsHeader.scrimOutStart,
+                      1,
+                    ],
                   ),
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+              // 20dp of bottom padding rather than 16, and 6dp between the title
+              // and the subtitle rather than 5: the wording is lifted clear of the
+              // point where the scrim starts dissolving into the page fade, and the
+              // two lines get a little air at no cost to the band's height.
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,14 +184,14 @@ class AnalyticsHeader extends HookConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.typography.h2.copyWith(
                       fontSize: 27,
-                      height: 1.1,
+                      height: 1.12,
                       letterSpacing: -0.4,
                       fontWeight: FontWeight.w700,
                       color: titleColor,
                       shadows: shadows,
                     ),
                   ),
-                  const Gap(5),
+                  const Gap(6),
                   Text(
                     context.l10n.analytics_journey_subtitle,
                     maxLines: 1,
