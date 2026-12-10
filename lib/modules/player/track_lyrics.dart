@@ -60,15 +60,35 @@ class TrackLyricsPanel extends HookConsumerWidget {
     final value = lyricsQuery.asData?.value;
     final lines = value?.lyrics ?? const <LyricSlice>[];
 
-    if (lines.isEmpty) {
-      if (lyricsQuery.isLoading || lyricsQuery.isRefreshing) {
+    // Which of the four states this panel is in.
+    //
+    // This used to be a single `lines.isEmpty` branch that printed "no lyrics" for
+    // EVERY empty outcome. A failed request was therefore shown as a missing
+    // catalogue entry - the owner's report on 2026-12-09: the track page said
+    // "Sorry, unable find lyrics for this track" for a track that holds a 5,220-byte
+    // timeline in the database. A failure must say it failed, and offer a retry.
+    final state = lyricsPanelState(
+      hasLines: lines.isNotEmpty,
+      isLoading: lyricsQuery.isLoading || lyricsQuery.isRefreshing,
+      hasError: lyricsQuery.hasError,
+    );
+
+    switch (state) {
+      case LyricsPanelState.loading:
         return const ShimmerLyrics();
-      }
-      return _Message(
-        icon: SangeetIcons.noLyrics,
-        text: context.l10n.no_lyrics_available,
-        color: theme.colorScheme.mutedForeground,
-      );
+      case LyricsPanelState.failed:
+        return _LyricsError(
+          color: theme.colorScheme.mutedForeground,
+          onRetry: () => ref.invalidate(syncedLyricsProvider(track)),
+        );
+      case LyricsPanelState.empty:
+        return _Message(
+          icon: SangeetIcons.noLyrics,
+          text: context.l10n.no_lyrics_available,
+          color: theme.colorScheme.mutedForeground,
+        );
+      case LyricsPanelState.lines:
+        break;
     }
 
     var currentIndex = 0;
@@ -231,6 +251,91 @@ class _Message extends StatelessWidget {
             ),
             const Gap(18),
             Icon(icon, size: 48, color: color),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The four states the lyric panel can be in.
+enum LyricsPanelState {
+  /// Lines are available.
+  lines,
+
+  /// A request is in flight (or being refreshed): show the shimmer, never a claim.
+  loading,
+
+  /// The request FAILED. This is not "no lyrics" - it is "we could not load them",
+  /// and it must be retryable.
+  failed,
+
+  /// The request succeeded and the catalogue genuinely has no lyrics for the track.
+  empty,
+}
+
+/// Decides the state. Pure, so the rule can be tested without a provider:
+/// **"failed" and "empty" are different things**, and a track that the catalogue does
+/// hold lyrics for must never be described as having none.
+LyricsPanelState lyricsPanelState({
+  required bool hasLines,
+  required bool isLoading,
+  required bool hasError,
+}) {
+  if (hasLines) return LyricsPanelState.lines;
+  // Loading first: an in-flight request is neither a failure nor an answer.
+  if (isLoading) return LyricsPanelState.loading;
+  if (hasError) return LyricsPanelState.failed;
+  return LyricsPanelState.empty;
+}
+
+/// "We could not load the lyrics - try again", with the retry that does it.
+///
+/// Deliberately NOT the "no lyrics" message: telling a listener their song has no
+/// lyrics when the request merely failed is a false statement about the catalogue,
+/// and it leaves them no way out.
+class _LyricsError extends StatelessWidget {
+  final Color color;
+  final VoidCallback onRetry;
+
+  const _LyricsError({required this.color, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Could not load the lyrics for this track.',
+              style: theme.typography.base.copyWith(color: color),
+              textAlign: TextAlign.center,
+            ),
+            const Gap(10),
+            Text(
+              'Check your connection and try again.',
+              style: theme.typography.small.copyWith(
+                color: color.withValues(alpha: 0.8),
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const Gap(14),
+            Semantics(
+              button: true,
+              label: 'Retry loading the lyrics',
+              child: IconButton.ghost(
+                size: ButtonSize.small,
+                icon: Icon(
+                  SangeetIcons.refresh,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+                onPressed: onRetry,
+              ),
+            ),
           ],
         ),
       ),

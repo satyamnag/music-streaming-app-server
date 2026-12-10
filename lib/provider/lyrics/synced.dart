@@ -27,15 +27,33 @@ class SyncedLyricsNotifier
   Future<SubtitleSimple?> getServerLyrics() async {
     try {
       await SangeetMedia.ensurePortReady();
-      final res = await globalDio.get(
-        'http://127.0.0.1:${SangeetMedia.serverPort}/supabase/lyrics/${_track.id}',
-        options: Options(
-          responseType: ResponseType.json,
-          validateStatus: (status) => status != null && status < 500,
-        ),
-      );
+      // ONE retry before giving up.
+      //
+      // The local server binds its port during start-up, so a lyrics read that races
+      // it fails once and then succeeds. Without this, that single race made the
+      // track page state "this track has no lyrics" for a track the catalogue DOES
+      // have lyrics for (owner's report, 2026-12-09). It costs nothing on the happy
+      // path: the loop breaks on the first 200 and never waits.
+      Response<dynamic>? res;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          res = await globalDio.get(
+            'http://127.0.0.1:${SangeetMedia.serverPort}/supabase/lyrics/${_track.id}',
+            options: Options(
+              responseType: ResponseType.json,
+              validateStatus: (status) => status != null && status < 500,
+            ),
+          );
+        } catch (_) {
+          res = null;
+        }
+        if (res != null && res.statusCode == 200) break;
+        if (attempt == 0) {
+          await Future.delayed(const Duration(milliseconds: 350));
+        }
+      }
 
-      if (res.statusCode != 200) return null;
+      if (res == null || res.statusCode != 200) return null;
 
       final data = res.data as Map<String, dynamic>? ?? const {};
       final syncedRaw = data['synced_lyrics'] as String?;
@@ -353,7 +371,9 @@ class SyncedLyricsNotifier
         }
       }
 
-      if (lyrics == null || lyrics.lyrics.isEmpty) {
+      // `lyrics` is non-nullable at this point, so only its emptiness can fail -
+      // the analyzer flagged the old null check as dead code.
+      if (lyrics.lyrics.isEmpty) {
         throw Exception("Unable to find lyrics");
       }
 

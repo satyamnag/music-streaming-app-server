@@ -7,6 +7,7 @@ import 'package:sangeet/collections/fake.dart';
 import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/heart_button/heart_button.dart';
 import 'package:sangeet/components/image/universal_image.dart';
+import 'package:sangeet/components/shimmers/shimmer_lyrics.dart';
 import 'package:sangeet/components/titlebar/titlebar.dart';
 import 'package:sangeet/components/track_tile/track_options_button.dart';
 import 'package:sangeet/extensions/context.dart';
@@ -245,8 +246,75 @@ class TrackPage extends HookConsumerWidget {
                   decoration: BoxDecoration(
                     color: colorScheme.background.withValues(alpha: 0.55),
                   ),
-                  child: TrackLyricsPanel(track: track),
+                  // Only ask for lyrics once the REAL track has resolved.
+                  //
+                  // `track` above falls back to `FakeData.track` while the metadata
+                  // request is in flight or has failed. Handing that placeholder to
+                  // the panel made it request lyrics for a track id that cannot
+                  // exist, which the panel could only report as "this track has no
+                  // lyrics" (owner's report, 2026-12-09). Loading and failure are now
+                  // shown as themselves, and a failure is retryable.
+                  child: trackQuery.asData?.value == null
+                      ? (trackQuery.hasError
+                          ? _LyricsUnavailable(
+                              onRetry: () => ref
+                                  .invalidate(metadataPluginTrackProvider(trackId)),
+                            )
+                          : const ShimmerLyrics())
+                      : TrackLyricsPanel(track: track),
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown instead of the lyric panel when the track's own details could not be
+/// loaded, so the page never claims a song has no lyrics when it simply could not
+/// reach the catalogue. The retry re-runs the metadata query.
+class _LyricsUnavailable extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _LyricsUnavailable({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.mutedForeground;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Could not load this song.',
+              style: theme.typography.base.copyWith(color: muted),
+              textAlign: TextAlign.center,
+            ),
+            const Gap(10),
+            Text(
+              'Check your connection and try again.',
+              style: theme.typography.small.copyWith(
+                color: muted.withValues(alpha: 0.8),
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const Gap(14),
+            Semantics(
+              button: true,
+              label: 'Retry loading this song',
+              child: IconButton.ghost(
+                size: ButtonSize.small,
+                icon: Icon(
+                  SangeetIcons.refresh,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+                onPressed: onRetry,
               ),
             ),
           ],
