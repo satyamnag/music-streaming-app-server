@@ -99,64 +99,59 @@ void main() {
     });
   });
 
-  group('the ringtone sheet is wired to both keys (item 25)', () {
+  // Updated 2026-12-09: the owner REMOVED the ready-made ringtone, so the sheet is
+  // now wired to the FULL-LENGTH source only. These assertions used to require
+  // `sources.clip` and the "Use available ringtone" path; they now require the
+  // opposite, so a regression that reintroduces the fixed clip fails here.
+  group('the ringtone sheet builds only a custom window', () {
     final source = File(
       'lib/modules/player/ringtone_options.dart',
     ).readAsStringSync();
 
-    test('the sheet asks the server for both ringtone files', () {
+    test('the sheet still asks the server for the track''s files', () {
       expect(
         source.contains('fetchRingtoneSources'),
         isTrue,
-        reason: 'without this the window picker never sees the full-length MP3',
+        reason: 'without this the builder never sees the full-length MP3',
       );
       expect(
         source.contains('sources.source'),
         isTrue,
-        reason: 'the full-length source must reach the window picker',
+        reason: 'the full-length source must reach the builder',
       );
       expect(
         source.contains('sources.clip'),
-        isTrue,
-        reason: '"Use available ringtone" must keep using the short clip',
+        isFalse,
+        reason: 'the ready-made clip was removed by the owner',
       );
     });
 
-    test('the custom window is cut from the whole-song path', () {
+    test('the window is cut from the whole-song path', () {
       expect(
-        source.contains('setCustomFromStoragePath(\n                      windowPath,'),
+        source.contains('setCustomFromStoragePath('),
         isTrue,
-        reason: 'the cut must be taken from the full-length source, not the '
-            'short clip',
+        reason: 'the cut must be taken from the full-length source',
       );
       expect(
-        source.contains('inspectSource(windowPath)'),
+        source.contains('inspectSource(sourcePath)'),
         isTrue,
         reason: 'the measured duration must describe the file being cut',
       );
     });
 
     test('the play / adjust / replay loop exists', () {
+      expect(source.contains('RingtonePreview'), isTrue);
+      expect(source.contains('Preview this piece'), isTrue);
       expect(
-        source.contains('RingtonePreview'),
-        isTrue,
-        reason: 'the owner asked to preview, adjust and preview again',
-      );
-      expect(
-        source.contains('Preview this piece'),
-        isTrue,
-        reason: 'the audition must be reachable from the sheet',
-      );
-      expect(
-        source.contains('stopPreviewIfPlaying();'),
+        source.contains('preview.stop()'),
         isTrue,
         reason: 'changing the window must stop the preview of the old one',
       );
     });
 
-    test('the 25-30 second rule is still the slider bounds', () {
-      expect(source.contains('RingtoneRules.minDurationMs / 1000'), isTrue);
-      expect(source.contains('RingtoneRules.maxDurationMs / 1000'), isTrue);
+    test('the 25-30 second rule still bounds the length', () {
+      expect(source.contains('RingtoneRules.minDurationMs'), isTrue);
+      expect(source.contains('seconds <= 30'), isTrue);
     });
   });
 }

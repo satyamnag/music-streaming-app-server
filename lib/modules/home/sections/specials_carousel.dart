@@ -109,10 +109,13 @@ class HomeSpecialsCarousel extends HookConsumerWidget {
     // screen's wallpaper stack.
     if (specials.isEmpty) return const SizedBox.shrink();
 
-    // One dot row, handed to each slide so the dots are painted INSIDE the
-    // slide's own artwork at its bottom centre, rather than in a separate band
-    // below the carousel. A single instance is shared because only one slide is
-    // ever fully visible, and every dot tap drives the same controller.
+    // One dot row, shared by the whole carousel.
+    //
+    // Owner follow-up (2026-12-09): the dots used to be handed to EACH slide and
+    // painted inside it, so they travelled with the banner during a swipe. Only the
+    // banner should move; the dots must stay put and change only their active
+    // state. They are therefore rendered ONCE, outside the PageView, in the band
+    // under it (see the Column below) - a slide no longer receives them at all.
     final dots = specials.length > 1
         ? _PageDots(
             count: specials.length,
@@ -170,8 +173,11 @@ class HomeSpecialsCarousel extends HookConsumerWidget {
         // banner keeps exactly the size and position it had, so nothing about the
         // settled layout changes - only what is visible mid-swipe.
         // ---------------------------------------------------------------------
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: slideMargin * scale),
+        child: Column(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: slideMargin * scale),
           // ClipRRect with the SAME radius a slide rounds its own corners with
           // ([slideRadius]), not a plain ClipRect.
           //
@@ -200,7 +206,6 @@ class HomeSpecialsCarousel extends HookConsumerWidget {
                 return _SpecialSlide(
                   key: ValueKey(special.id),
                   special: special,
-                  dots: dots,
                   // A shelf published within the last 48 hours carries the NEW
                   // pennant (owner, 2026-12-09).
                   isNew:
@@ -257,6 +262,13 @@ class HomeSpecialsCarousel extends HookConsumerWidget {
               },
             ),
           ),
+              ),
+            ),
+            // The dot row, OUTSIDE the pager: it does not move with a slide, only
+            // its active dot changes. It sits in the band under the banner, inside
+            // the carousel's existing height, so nothing below shifts.
+            if (dots != null) dots,
+          ],
         ),
       ),
     );
@@ -269,10 +281,6 @@ class _SpecialSlide extends StatelessWidget {
   final HomeSpecial special;
   final VoidCallback onPlay;
 
-  /// The shared page-dot row, painted inside this slide's artwork. Null when
-  /// there is only one slide (nothing to page between).
-  final Widget? dots;
-
   /// Whether this shelf was published within the last 48 hours, which draws the
   /// NEW pennant on the artwork.
   final bool isNew;
@@ -281,7 +289,6 @@ class _SpecialSlide extends StatelessWidget {
     super.key,
     required this.special,
     required this.onPlay,
-    this.dots,
     this.isNew = false,
   });
 
@@ -293,41 +300,31 @@ class _SpecialSlide extends StatelessWidget {
         : special.tracks.first.album.images
             .smallest(ImagePlaceholder.albumArt);
 
-    // The page dots live BELOW the artwork, not on top of it (owner reference,
-    // 2026-12-09). Painting them inside the banner put them on the lower edge of
-    // the artwork, where they overlapped the "Play Now" button on a real phone;
-    // they now sit in their own band under whichever slide shape this shelf uses.
+    // A slide is ONLY the artwork now.
     //
-    // The band is part of the slide's own box, so the carousel keeps its exact
-    // height and nothing below it moves: a banner is 8:3 inside the taller slide
-    // box, so there is room for the band without growing the row.
-    final slide = special.hasBanner
-        ? Center(
-            child: AspectRatio(
-              aspectRatio: HomeSpecialsCarousel.bannerAspectRatio,
-              child: _BannerSlide(
-                special: special,
-                cover: cover,
-                onPlay: onPlay,
-                isNew: isNew,
-              ),
-            ),
-          )
-        : _SquareSlide(
+    // The page dots used to be wrapped around it here, which made them a child of
+    // the PageView's item and therefore something that slid with the banner. They
+    // belong to the carousel, not to a slide, so they are rendered once in
+    // `HomeSpecialsCarousel.build`, outside the pager.
+    if (special.hasBanner) {
+      return Center(
+        child: AspectRatio(
+          aspectRatio: HomeSpecialsCarousel.bannerAspectRatio,
+          child: _BannerSlide(
             special: special,
             cover: cover,
             onPlay: onPlay,
             isNew: isNew,
-          );
+          ),
+        ),
+      );
+    }
 
-    if (dots == null) return slide;
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Flexible(child: slide),
-        dots!,
-      ],
+    return _SquareSlide(
+      special: special,
+      cover: cover,
+      onPlay: onPlay,
+      isNew: isNew,
     );
   }
 }

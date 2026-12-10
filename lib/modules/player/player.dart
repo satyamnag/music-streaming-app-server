@@ -238,49 +238,59 @@ class PlayerView extends HookConsumerWidget {
                   //
                   // The slots stay equal, so the middle action is exactly centred,
                   // and both outer items are pinned to their own slot's outer edge.
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: _PlayerTextAction(
-                            icon: SangeetIcons.queue,
-                            label: context.l10n.queue,
-                            onPressed: () {
-                              if (!context.mounted) return;
-                              context.pushRoute(const PlayerQueueRoute());
-                            },
+                  // Owner follow-up (2026-12-09): both glyphs sat too close to their
+                  // own screen edge. The row is inset SYMMETRICALLY - one padding on
+                  // the Row, not one per item - so the Queue glyph and the Lyrics
+                  // glyph move inward by exactly the same amount and stay
+                  // equidistant, which is the property the mirror above exists to
+                  // guarantee. 12dp more per side: enough to stop the glyphs hugging
+                  // the edge, small enough that the middle action stays centred.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _PlayerTextAction(
+                              icon: SangeetIcons.queue,
+                              label: context.l10n.queue,
+                              onPressed: () {
+                                if (!context.mounted) return;
+                                context.pushRoute(const PlayerQueueRoute());
+                              },
+                            ),
                           ),
                         ),
-                      ),
-                      // THIRD LINE (owner's round-5 item 15): Queue, Add
-                      // Ringtone, Lyrics - all labelled. Ringtone lives here and
-                      // nowhere else now, and shows as a disabled button when the
-                      // track has no ringtone file, so the row keeps three slots.
-                      // Its label scales down rather than wrapping (see
-                      // RingtoneActionButton), which is what makes an equal third
-                      // enough for "Add Ringtone" on a 720 px device.
-                      const Expanded(
-                        child: Center(
-                          child: RingtoneActionButton(showLabel: true),
-                        ),
-                      ),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: _PlayerTextAction(
-                            icon: SangeetIcons.music,
-                            label: context.l10n.lyrics,
-                            // Glyph on the OUTSIDE, so it mirrors the Queue item.
-                            iconAfterLabel: true,
-                            onPressed: () {
-                              if (!context.mounted) return;
-                              context.pushRoute(const PlayerLyricsRoute());
-                            },
+                        // THIRD LINE (owner's round-5 item 15): Queue, Add
+                        // Ringtone, Lyrics - all labelled. Ringtone lives here and
+                        // nowhere else now, and shows as a disabled button when the
+                        // track has no ringtone file, so the row keeps three slots.
+                        // Its label scales down rather than wrapping (see
+                        // RingtoneActionButton), which is what makes an equal third
+                        // enough for "Add Ringtone" on a 720 px device.
+                        const Expanded(
+                          child: Center(
+                            child: RingtoneActionButton(showLabel: true),
                           ),
                         ),
-                      ),
-                    ],
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: _PlayerTextAction(
+                              icon: SangeetIcons.music,
+                              label: context.l10n.lyrics,
+                              // Glyph on the OUTSIDE, so it mirrors the Queue item.
+                              iconAfterLabel: true,
+                              onPressed: () {
+                                if (!context.mounted) return;
+                                context.pushRoute(const PlayerLyricsRoute());
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Padding(

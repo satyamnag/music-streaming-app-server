@@ -18,10 +18,14 @@ import 'package:sangeet/services/ringtone/ringtone_service.dart';
 /// cannot work. Ringtones need a separate MP3 because Android's RingtoneManager
 /// cannot use the streamed .opus original.
 ///
-/// Tapping opens [openRingtoneOptions], which offers the track's **available**
-/// ringtone and a **custom 25-30 second clip** cut from it. Both are gated by
-/// sign-in and by the track's tier (see `ringtone_access.dart`), and both can be
-/// repeated without any limit.
+/// Tapping opens [openRingtoneOptions], which now offers ONLY a ringtone the
+/// listener builds themselves: a 25-30 second window, placed anywhere in the
+/// full-length MP3 the admin uploaded, adjustable to a hundredth of a second and
+/// previewable before it is set (owner instruction, 2026-12-09).
+///
+/// The ready-made ringtone was removed by that instruction, so a track whose admin
+/// upload has no full-length MP3 cannot produce a ringtone - the sheet says so
+/// rather than quietly setting a fixed clip.
 ///
 /// ignore: avoid_redundant_argument_values
 class RingtoneActionButton extends HookConsumerWidget {
