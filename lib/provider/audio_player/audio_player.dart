@@ -274,10 +274,20 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     // Stopping here keeps the player truthful instead of showing a queue that
     // can never produce sound. Only a real signed-in -> signed-out transition
     // triggers it, so the first auth read at launch is never mistaken for one.
+    //
+    // EXCEPT a downloaded track (owner rule, 2026-12-11). Offline, Clerk cannot
+    // refresh, so this transition fires a few seconds after a launch with no
+    // network even though the listener never signed out — measured on a device:
+    // the download started, then went silent at 00:07 and sat paused. A local
+    // file needs no session, so a locally playable track keeps playing.
     ref.listen(clerkAuthProvider, (previous, next) {
       final wasSignedIn = previous?.valueOrNull?.signedIn == true;
       final isSignedIn = next.valueOrNull?.signedIn == true;
       if (wasSignedIn && !isSignedIn) {
+        if (_hasLocalCopy(state.activeTrack)) {
+          _log('signed out: keeping the local download playing');
+          return;
+        }
         unawaited(stop());
       }
     });

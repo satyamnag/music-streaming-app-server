@@ -327,6 +327,24 @@ void main() {
       expect(notifier, contains('unawaited(stop())'));
     });
 
+    test('but a downloaded track survives the offline auth transition', () {
+      // Offline, Clerk cannot refresh and the session resolves signed-out a few
+      // seconds after launch, which used to stop a perfectly playable local file
+      // (measured on a device: it went silent at 00:07). The sign-out handler must
+      // therefore exempt a locally playable track.
+      final start = notifier.indexOf('ref.listen(clerkAuthProvider');
+      final body = notifier.substring(start, start + 1200);
+      expect(
+        body.contains('_hasLocalCopy(state.activeTrack)'),
+        isTrue,
+        reason: 'a sign-out caused by an offline launch must not cut a download',
+      );
+      final exemption = body.indexOf('_hasLocalCopy(state.activeTrack)');
+      final stop = body.indexOf('unawaited(stop())');
+      expect(stop, greaterThan(exemption),
+          reason: 'the exemption must return before stop() is reached');
+    });
+
     test('a saved queue is not restored into a signed-out session', () {
       expect(notifier, contains('_playbackAllowedWhenKnown()'));
     });
