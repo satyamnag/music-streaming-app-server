@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import express from 'express'
 import cors from 'cors'
 import path from 'path'
@@ -23,6 +23,7 @@ import {
 } from './upload_limits.mjs'
 import { registerPartnerRoutes } from './partner_routes.mjs'
 import { registerUserDataRoutes } from './user_data_routes.mjs'
+import { registerHomeBannerRoutes } from './home_banners.mjs'
 import { shouldCountClick } from './libs/click_filter.mjs'
 import { resolveUserStore } from './user_store.mjs'
 import {
@@ -3781,6 +3782,10 @@ registerPartnerRoutes(app, {
 // here can write without the listener having accepted the gate.
 registerUserDataRoutes(app, { supabase, requireClerkUser })
 
+// Home hero banners for the website: read/add/remove, stored in app_settings so
+// no migration has to be applied by hand.
+registerHomeBannerRoutes(app, { supabase, requireAdmin })
+
 // Root path: this server exists to serve the admin panel and the API, so a
 // bare visit to the domain (e.g. https://admin.soulfulbhakti.com) renders the
 // admin panel directly - no redirect, so the URL in the address bar is
@@ -6191,6 +6196,27 @@ app.post('/api/admin/upload', requireAdmin, upload.single('file'), async (req, r
           error: `Wallpaper must be ${WALLPAPER_LABEL} `
             + `(got ${size.width}x${size.height}). `
             + `Recommended ${WALLPAPER_WIDTH}x${WALLPAPER_HEIGHT}.`,
+        })
+      }
+    }
+
+    // The website home hero banner (admin-uploaded art behind the "Become a
+    // Member" copy). STRICTLY WebP, and STRICTLY wide landscape: the hero is a band
+    // on desktop and a tall crop on a phone, so anything squarer than 2:1 loses its
+    // subject to object-cover. Read from the file header, so a direct API call
+    // cannot bypass what the admin panel asks for.
+    if (req.body && req.body.kind === 'home_banner') {
+      if (ext !== 'webp') {
+        return res.status(400).json({ error: 'Home banner must be a WebP file' })
+      }
+      const size = readWebpSize(req.file.buffer)
+      if (!size) {
+        return res.status(400).json({ error: 'Could not read that WebP image (is the file complete?)' })
+      }
+      if (!matchesAspectRatioRange(size, 2.0, 6.0)) {
+        return res.status(400).json({
+          error: `Home banner must be wide landscape, between 2:1 and 6:1 `
+            + `(got ${size.width}x${size.height}). Recommended 2400x800.`,
         })
       }
     }
