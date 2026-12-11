@@ -57,26 +57,36 @@ class AnalyticsHeader extends HookConsumerWidget {
   /// ~4.9:1 and 0.50 only ~3.9:1, so this is a floor, not a preference.
   static const double scrimAlpha = 0.62;
 
+  /// Opacity of the dark scrim at the TOP of the band.
+  ///
+  /// The gradient used to start fully transparent, so the sky kept its own
+  /// brightness while everything below the title was dark - which reads as two
+  /// different treatments on one image (owner, 2026-12-11: "why is the upper part
+  /// light gradient and lower part dark gradient ... make the upper part also
+  /// dark"). It now starts at 0.38: dark enough that the whole band is one wash,
+  /// light enough that the temple still shows through the top.
+  static const double scrimTopAlpha = 0.38;
+
   /// Where the scrim ramps in and out, as fractions of the band's height.
   ///
-  /// Between [scrimInEnd] and [scrimOutStart] the scrim is at full [scrimAlpha],
-  /// and the title/subtitle block sits entirely inside that stretch. The edges
-  /// are soft so the band does not look like a black rectangle pasted on.
-  static const double scrimInStart = 0.30;
-  static const double scrimInEnd = 0.50;
+  /// From [scrimInStart] (the top) the gradient ramps from [scrimTopAlpha] to the
+  /// full [scrimAlpha] by [scrimInEnd], holds there across the wording, then becomes
+  /// the page colour from [scrimOutStart] down.
+  static const double scrimInStart = 0.0;
+  static const double scrimInEnd = 0.48;
   // Holds to 0.92 so the wording (which ends at ~0.89 of the band) is still fully
   // covered before the single gradient turns into the page colour.
   static const double scrimOutStart = 0.92;
 
   /// Opacity of the scrim at [fraction] of the band's height.
   ///
-  /// Pure and public so a test can prove the guarantee at the fractions the text
-  /// actually occupies, instead of trusting the numbers by eye.
+  /// Pure and public so a test can prove both guarantees - dark at the TOP, and at
+  /// least [scrimAlpha] under the wording - instead of trusting the numbers by eye.
   static double scrimOpacityAt(double fraction) {
-    if (fraction <= scrimInStart || fraction >= 1.0) return 0;
+    if (fraction <= scrimInStart) return scrimTopAlpha;
     if (fraction < scrimInEnd) {
       final t = (fraction - scrimInStart) / (scrimInEnd - scrimInStart);
-      return scrimAlpha * t;
+      return scrimTopAlpha + (scrimAlpha - scrimTopAlpha) * t;
     }
     if (fraction <= scrimOutStart) return scrimAlpha;
     final t = (fraction - scrimOutStart) / (1.0 - scrimOutStart);
@@ -138,17 +148,22 @@ class AnalyticsHeader extends HookConsumerWidget {
                   // between darker ones - which is exactly the two-tone look the
                   // owner reported. They are now a single ramp:
                   //
-                  //   transparent  ->  dark (holds across the wording)
-                  //                ->  page colour at the very bottom
+                  //   DARK at the top (scrimTopAlpha)
+                  //     -> full dark, held across the wording
+                  //     -> page colour at the very bottom
                   //
-                  // so the band still blends into the cards below, the wording keeps
-                  // its measured >= 4.5:1 floor (see scrimAlpha), and there is no
-                  // second gradient left to disagree with the first.
+                  // The top is dark as well on purpose: starting transparent left the
+                  // sky at its own brightness while everything below the title was
+                  // dark, which the owner reported as the upper half being light and
+                  // the lower half dark. The wording keeps its measured >= 4.5:1 floor
+                  // (see scrimAlpha), and the last stop still blends into the cards.
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.transparent,
+                      Colors.black.withValues(
+                        alpha: AnalyticsHeader.scrimTopAlpha,
+                      ),
                       Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
                       Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
                       theme.colorScheme.background,

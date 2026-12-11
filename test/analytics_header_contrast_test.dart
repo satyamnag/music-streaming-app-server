@@ -69,13 +69,14 @@ void main() {
       }
     });
 
-    test('it stays clear of the top of the artwork', () {
-      // A scrim across the whole image would just dim the photograph the admin chose.
-      expect(AnalyticsHeader.scrimOpacityAt(0.0), 0);
-      expect(AnalyticsHeader.scrimOpacityAt(0.20), 0);
-      expect(AnalyticsHeader.scrimOpacityAt(0.30), lessThan(0.1));
+    test('the TOP is dark too, not a bright sky', () {
+      // Owner, 2026-12-11: "why is the upper part light gradient and lower part dark
+      // gradient ... make the upper part also dark". The gradient used to start fully
+      // transparent, which left the sky at its own brightness.
+      expect(AnalyticsHeader.scrimOpacityAt(0.0), greaterThanOrEqualTo(0.30));
+      expect(AnalyticsHeader.scrimOpacityAt(0.20), greaterThanOrEqualTo(0.30));
+      expect(AnalyticsHeader.scrimOpacityAt(0.40), greaterThanOrEqualTo(0.30));
     });
-
     test('it dissolves again at the bottom edge', () {
       // The band still has to blend into the page, not end in a black bar.
       expect(AnalyticsHeader.scrimOpacityAt(0.99), lessThan(0.1));
@@ -83,8 +84,8 @@ void main() {
     });
 
     test('the ramp is monotonic in and out', () {
-      var previous = AnalyticsHeader.scrimOpacityAt(0.30);
-      for (var f = 0.30; f <= 0.90; f += 0.05) {
+      var previous = AnalyticsHeader.scrimOpacityAt(0.0);
+      for (var f = 0.0; f <= 0.90; f += 0.05) {
         final value = AnalyticsHeader.scrimOpacityAt(f);
         expect(value, greaterThanOrEqualTo(previous - 1e-9));
         previous = value;
