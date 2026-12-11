@@ -90,6 +90,68 @@ void main() {
     });
   });
 
+  // Owner report, 2026-12-11: "not able to play downloaded tracks when completely
+  // offline / airplane mode". Offline, Clerk cannot refresh, so the auth mirror
+  // reads signed OUT and EVERY playback path refused a track that was already on
+  // the device. The exemption below is the fix; these tests pin both halves of it:
+  // a local copy plays, and nothing else becomes playable.
+  group('the local-copy exemption: downloads play offline, streaming does not', () {
+    test('a downloaded track plays for a signed-out Android listener', () {
+      expect(
+        isPlaybackUnlocked(
+          signInRequiredOnPlatform: true,
+          signedIn: false,
+          locallyPlayable: true,
+        ),
+        isTrue,
+        reason: 'a download was entitled when it was downloaded and needs no '
+            'network; requiring a session to replay it is the bug',
+      );
+    });
+
+    test('the exemption is opt-in and changes nothing by default', () {
+      expect(
+        isPlaybackUnlocked(signInRequiredOnPlatform: true, signedIn: false),
+        isFalse,
+        reason: 'omitting locallyPlayable must still lock a signed-out listener',
+      );
+      expect(
+        isPlaybackUnlocked(
+          signInRequiredOnPlatform: true,
+          signedIn: false,
+          locallyPlayable: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('the strict form the stream proxy uses has no exemption', () {
+      final premium =
+          File('lib/modules/monetization/premium_access.dart').readAsStringSync();
+      final body = _member(premium, 'static bool isPlaybackAllowed(');
+      expect(body, isNotEmpty);
+      // Match the ARGUMENT (`locallyPlayable:`), not the word: the member slice
+      // also carries the next member's doc comment, which mentions the concept.
+      expect(
+        body.contains('locallyPlayable:'),
+        isFalse,
+        reason: 'GET/HEAD /stream/<id> must keep refusing every signed-out '
+            'request, or the exemption would unlock streaming too',
+      );
+    });
+
+    test('the Downloads screen plays without a sign-in gate', () {
+      final page =
+          File('lib/pages/downloads/downloads_page.dart').readAsStringSync();
+      expect(
+        RegExp(r'PremiumAccess\.requireSignInToPlay\(').hasMatch(page),
+        isFalse,
+        reason: 'a local file must play in airplane mode, signed out (the file '
+            'still mentions the old call in the comment explaining its removal)',
+      );
+    });
+  });
+
   group('the boundary: the local stream proxy refuses signed-out requests', () {
     final playback =
         File('lib/provider/server/routes/playback.dart').readAsStringSync();
@@ -226,22 +288,37 @@ void main() {
     final notifier =
         File('lib/provider/audio_player/audio_player.dart').readAsStringSync();
 
-    test('the player holds the same gate as the server', () {
+    test('the player applies the same rule as the server, per track', () {
       expect(
-        notifier.contains(
-          'bool get _playbackAllowed => PremiumAccess.isPlaybackAllowed(ref);',
-        ),
+        notifier.contains('PremiumAccess.isPlaybackAllowedForTrack('),
         isTrue,
+        reason: 'the notifier must go through the one shared rule, so it cannot '
+            'drift from the server gate',
+      );
+      expect(
+        notifier.contains('DownloadsStore.instance.audioPathFor('),
+        isTrue,
+        reason: 'the exemption must be decided by what is actually on disk, not '
+            'by a flag the caller passes in',
       );
     });
 
     test('load, jumpToTrack and swapActiveSource are all guarded', () {
       expect(
-        _count(notifier, RegExp(r'if \(!_playbackAllowed\)')),
+        _count(notifier, RegExp(r'if \(!_playbackAllowedFor\(')),
         greaterThanOrEqualTo(3),
         reason: 'load() starts a queue, jumpToTrack() starts a queued track and '
             'swapActiveSource() restarts the current one — each can produce '
             'audio, so each must refuse without a session',
+      );
+    });
+
+    test('jumping to a track that is not queued still starts it', () {
+      expect(
+        notifier.contains('opening it as a one-track queue'),
+        isTrue,
+        reason: 'a tap on the Downloads screen used to hit "index == -1" and '
+            'return silently, so nothing played and no error appeared',
       );
     });
 

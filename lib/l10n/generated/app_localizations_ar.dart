@@ -1675,7 +1675,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get local => 'Ù…Ø­Ù„ÙŠ';
 
   @override
-  String get set_as_ringtone => 'Set as ringtone';
+  String get set_as_ringtone => 'Ringtone';
 
   @override
   String get ringtone_set => 'Ringtone set';

@@ -1646,7 +1646,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get local => 'Cá»¥c bá»™';
 
   @override
-  String get set_as_ringtone => 'Set as ringtone';
+  String get set_as_ringtone => 'Ringtone';
 
   @override
   String get ringtone_set => 'Ringtone set';

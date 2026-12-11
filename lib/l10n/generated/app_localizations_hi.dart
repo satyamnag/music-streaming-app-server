@@ -1746,7 +1746,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get local => 'à¤¸à¥à¤¥à¤¾à¤¨à¥€à¤¯';
 
   @override
-  String get set_as_ringtone => 'Set as ringtone';
+  String get set_as_ringtone => 'Ringtone';
 
   @override
   String get ringtone_set => 'Ringtone set';

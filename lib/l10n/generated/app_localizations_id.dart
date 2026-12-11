@@ -1623,7 +1623,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get local => 'Lokal';
 
   @override
-  String get set_as_ringtone => 'Set as ringtone';
+  String get set_as_ringtone => 'Ringtone';
 
   @override
   String get ringtone_set => 'Ringtone set';

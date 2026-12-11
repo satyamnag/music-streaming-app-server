@@ -9,6 +9,7 @@ import 'package:sangeet/services/audio_player/playlist_mode.dart';
 import 'package:sangeet/extensions/list.dart';
 import 'package:sangeet/models/database/database.dart';
 import 'package:sangeet/models/metadata/metadata.dart';
+import 'package:sangeet/services/downloads/downloads_store.dart';
 import 'package:sangeet/services/sync/play_recorder.dart';
 import 'package:sangeet/provider/audio_player/state.dart';
 import 'package:sangeet/provider/database/database.dart';
@@ -25,16 +26,37 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   /// Last track id recorded as a play, so resuming or seeking never counts again.
   String? _lastRecordedPlayTrack;
 
-  /// Whether playback may start at all.
+  /// Whether [track] is already on this device, so it can be replayed without a
+  /// network and without a live session.
+  ///
+  /// [DownloadsStore.audioPathFor] is synchronous and re-checks the file exists,
+  /// which is what makes this safe to call from a gate: a stale index entry for a
+  /// file the listener deleted answers null, so the exemption cannot be claimed
+  /// for audio that is not really there.
+  bool _hasLocalCopy(SangeetTrackObject? track) {
+    if (track == null) return false;
+    if (track is SangeetLocalTrackObject) return true;
+    return DownloadsStore.instance.audioPathFor(track.id) != null;
+  }
+
+  /// Whether playback of a KNOWN track may start.
   ///
   /// Listening to ANY track — free or paid — requires a signed-in user, so every
-  /// path that could start audio is guarded by this. It is read synchronously
-  /// because the notifier has no `BuildContext`; the UI surfaces ask the user to
-  /// sign in themselves (`PremiumAccess.gateTrackPlay` / `gateAlbumPlay` /
+  /// path that could start audio is guarded by this. It answers without a
+  /// `BuildContext` because the notifier has none; the UI surfaces ask the user
+  /// to sign in themselves (`PremiumAccess.gateTrackPlay` / `gateAlbumPlay` /
   /// `requireSignInToPlay`), and this is the last line of defence for any path
-  /// that does not — including queue restore, auto-advance and the endless-
-  /// playback radio append.
-  bool get _playbackAllowed => PremiumAccess.isPlaybackAllowed(ref);
+  /// that does not — including auto-advance and the endless-playback radio append.
+  ///
+  /// The one exception is the owner's rule for downloads: a track whose bytes are
+  /// already on this device plays completely offline and signed out. Without it,
+  /// a listener in airplane mode had nothing playable at all, because Clerk
+  /// cannot refresh a session with no network and the auth mirror reads OUT.
+  bool _playbackAllowedFor(SangeetTrackObject? track) =>
+      PremiumAccess.isPlaybackAllowedForTrack(
+        ref,
+        locallyPlayable: _hasLocalCopy(track),
+      );
 
   void _assertAllowedTracks(Iterable<SangeetTrackObject> tracks) {
     assert(
@@ -134,11 +156,11 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
         .write(companion);
   }
 
-  /// [_playbackAllowed], awaiting the auth state while it is still loading.
+  /// Awaits the auth state while it is still loading.
   ///
   /// Returns `true` when the answer is unknown (provider error or timeout), so an
   /// auth hiccup can never discard a user's saved queue. The stream server and
-  /// [_playbackAllowed] still enforce the rule at playback time, so returning
+  /// [_playbackAllowedFor] still enforce the rule at playback time, so returning
   /// `true` here only decides whether the queue is *restored*, never whether
   /// audio may play.
   Future<bool> _playbackAllowedWhenKnown() async {
@@ -463,7 +485,14 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     // Listening requires a signed-in user for EVERY track, free or paid. This
     // covers every caller that starts a queue without going through a UI gate
     // (home shelves, the specials carousel, "play all", start-radio, ...).
-    if (!_playbackAllowed) {
+    //
+    // The track that actually starts the queue is exempt when it is already on
+    // this device: a download must play in airplane mode, signed out (owner rule,
+    // 2026-12-11). Streamed tracks keep the full requirement.
+    final startingTrack = tracks.isEmpty
+        ? null
+        : tracks[initialIndex.clamp(0, tracks.length - 1)];
+    if (!_playbackAllowedFor(startingTrack)) {
       _log('load(): blocked - sign-in is required to listen');
       return;
     }
@@ -575,7 +604,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       return;
     }
 
-    if (!_playbackAllowed) return;
+    if (!_playbackAllowedFor(state.activeTrack)) return;
 
     final oldState = state;
     await audioPlayer.stop();
@@ -621,13 +650,22 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   }
 
   Future<void> jumpToTrack(SangeetTrackObject track) async {    // Jumping to a queued track starts it playing, so it is gated like load().
-    if (!_playbackAllowed) {
+    if (!_playbackAllowedFor(track)) {
       _log('jumpToTrack(): blocked - sign-in is required to listen');
       return;
     }
     final index =
         state.tracks.toList().indexWhere((element) => element.id == track.id);
-    if (index == -1) return;
+    if (index == -1) {
+      // Not in the current queue. This used to return silently, which is why a
+      // tap on the Downloads screen could do nothing at all: that screen plays a
+      // track the listener may never have queued (a fresh launch, or a download
+      // they opened directly), so the id was never found and no audio started -
+      // with no error and no spinner. Opening it as a one-track queue is the
+      // behaviour the tap clearly means.
+      _log('jumpToTrack(): not queued, opening it as a one-track queue');
+      return load(<SangeetTrackObject>[track], initialIndex: 0, autoPlay: true);
+    }
     _recordPlayStart(track);
     await audioPlayer.jumpTo(index);
   }

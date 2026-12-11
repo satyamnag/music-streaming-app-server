@@ -3084,7 +3084,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_as_ringtone.
   ///
   /// In en, this message translates to:
-  /// **'Set as ringtone'**
+  /// **'Ringtone'**
   String get set_as_ringtone;
 
   /// No description provided for @ringtone_set.

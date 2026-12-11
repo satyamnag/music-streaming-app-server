@@ -20,11 +20,23 @@ import 'package:superwallkit_flutter/superwallkit_flutter.dart';
 ///    requires a signed-in user, so `signedIn == false` locks playback.
 ///  - Where no sign-in bridge exists, requiring one would make the app able to
 ///    play nothing at all, so playback is not gated on sign-in there.
+///  - A track that is ALREADY ON THIS DEVICE ([locallyPlayable]) is exempt. The
+///    listener was entitled when they downloaded it, and requiring a session to
+///    replay a local file is what made downloaded tracks unplayable in airplane
+///    mode: offline, Clerk cannot refresh, so the mirror reads signed OUT and
+///    every playback path refused (owner report, 2026-12-11: "completely offline
+///    users can listen to the downloaded tracks even when they are not logged
+///    in").
+///
+/// The exemption is deliberately scoped to LOCAL BYTES. Network streaming stays
+/// fully gated: the local stream proxy still refuses a signed-out request, so
+/// this cannot be used to listen to anything that is not on the device.
 bool isPlaybackUnlocked({
   required bool signInRequiredOnPlatform,
   required bool signedIn,
+  bool locallyPlayable = false,
 }) =>
-    !signInRequiredOnPlatform || signedIn;
+    locallyPlayable || !signInRequiredOnPlatform || signedIn;
 
 /// Access helpers for playback: the sign-in requirement that applies to every
 /// track, plus the paid (premium) rules on top of it.
@@ -103,6 +115,28 @@ class PremiumAccess {
   static bool isPlaybackAllowed(dynamic ref) => isPlaybackUnlocked(
         signInRequiredOnPlatform: loginRequiredForPlayback,
         signedIn: isSignedIn(ref),
+      );
+
+  /// [isPlaybackAllowed] plus the "this track is already on the device" exemption.
+  ///
+  /// Used by the audio player notifier for the paths that know WHICH track is
+  /// about to play (starting a queue, jumping to a track). A listener who is
+  /// offline and signed out can still replay what they downloaded; anything that
+  /// still has to come over the network keeps the full sign-in requirement,
+  /// because the stream proxy applies [isPlaybackAllowed] — the strict form, with
+  /// no exemption — to every request it serves.
+  ///
+  /// [locallyPlayable] is computed by the caller (the notifier asks
+  /// `DownloadsStore`), so this file stays free of service dependencies and the
+  /// rule itself stays a pure, testable function.
+  static bool isPlaybackAllowedForTrack(
+    dynamic ref, {
+    required bool locallyPlayable,
+  }) =>
+      isPlaybackUnlocked(
+        signInRequiredOnPlatform: loginRequiredForPlayback,
+        signedIn: isSignedIn(ref),
+        locallyPlayable: locallyPlayable,
       );
 
   /// [isPlaybackAllowed] for callers that hold no ref at all.
