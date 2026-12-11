@@ -69,21 +69,27 @@ void main() {
       }
     });
 
-    test('the TOP is dark too, not a bright sky', () {
-      // Owner, 2026-12-11: "why is the upper part light gradient and lower part dark
-      // gradient ... make the upper part also dark". The gradient used to start fully
-      // transparent, which left the sky at its own brightness.
-      expect(AnalyticsHeader.scrimOpacityAt(0.0), greaterThanOrEqualTo(0.30));
-      expect(AnalyticsHeader.scrimOpacityAt(0.20), greaterThanOrEqualTo(0.30));
-      expect(AnalyticsHeader.scrimOpacityAt(0.40), greaterThanOrEqualTo(0.30));
-    });
-    test('it dissolves again at the bottom edge', () {
+    test('the scrim is ONE FLAT TONE over the artwork, not a ramp', () {
+      // Owner, 2026-12-11 (second report): "still it is showing two types of
+      // gradients ... there should be only one type of gradient i.e. dark". Every
+      // version that varied the strength down the band was read as two washes - a
+      // transparent top, then a 38% top. The tone is now identical from the very top
+      // to where it turns into the page colour.
+      final tone = AnalyticsHeader.scrimAlpha;
+      for (final f in [0.0, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90]) {
+        expect(
+          AnalyticsHeader.scrimOpacityAt(f),
+          tone,
+          reason: 'the scrim changed strength at % of the band',
+        );
+      }
+    });    test('it dissolves again at the bottom edge', () {
       // The band still has to blend into the page, not end in a black bar.
       expect(AnalyticsHeader.scrimOpacityAt(0.99), lessThan(0.1));
       expect(AnalyticsHeader.scrimOpacityAt(1.0), 0);
     });
 
-    test('the ramp is monotonic in and out', () {
+    test('the tone never dips, and only falls at the page blend', () {
       var previous = AnalyticsHeader.scrimOpacityAt(0.0);
       for (var f = 0.0; f <= 0.90; f += 0.05) {
         final value = AnalyticsHeader.scrimOpacityAt(f);
@@ -104,7 +110,10 @@ void main() {
       final painted = 'DecoratedBox('.allMatches(source).length;
       expect(painted, 1, reason: 'a second gradient is the two-tone seam');
       expect(source.contains('stops: const [0.78, 0.93, 1]'), isFalse);
-      expect(source.contains('scrimInStart'), isTrue);
+      // The flat tone is what stops it reading as two washes; the ramp constants are
+      // gone on purpose, so assert they are NOT back.
+      expect(source.contains('scrimInStart'), isFalse);
+      expect(source.contains('scrimTopAlpha'), isFalse);
     });
     test('the scrim only exists when there is artwork', () {
       // With no wallpaper the title sits on the page surface and needs no scrim;

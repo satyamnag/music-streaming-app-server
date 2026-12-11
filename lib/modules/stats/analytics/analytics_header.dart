@@ -49,45 +49,31 @@ class AnalyticsHeader extends HookConsumerWidget {
   /// header collapses to a page title of a sensible size instead.
   static const double plainHeight = 92;
 
-  /// Opacity of the dark scrim across the text band.
+  /// Opacity of the dark scrim over the artwork, as ONE FLAT tone.
   ///
   /// 0.62 is the LIGHTEST value that keeps white text at >= 4.5:1 (WCAG AA)
   /// against a pure-white photograph: 0.62 black over white composites to
   /// #616161, whose contrast against white is ~6.1:1. 0.55 would already be
   /// ~4.9:1 and 0.50 only ~3.9:1, so this is a floor, not a preference.
+  ///
+  /// It is applied UNIFORMLY from the top of the band to [scrimOutStart] - no ramp.
+  /// Every earlier version varied the strength down the band and the owner read that
+  /// variation as "two types of gradient": first transparent-to-dark, then 38%-to-62%.
+  /// A single flat tone is the only thing that cannot be seen as two washes.
   static const double scrimAlpha = 0.62;
 
-  /// Opacity of the dark scrim at the TOP of the band.
+  /// Fraction of the band below which the flat scrim turns into the page colour.
   ///
-  /// The gradient used to start fully transparent, so the sky kept its own
-  /// brightness while everything below the title was dark - which reads as two
-  /// different treatments on one image (owner, 2026-12-11: "why is the upper part
-  /// light gradient and lower part dark gradient ... make the upper part also
-  /// dark"). It now starts at 0.38: dark enough that the whole band is one wash,
-  /// light enough that the temple still shows through the top.
-  static const double scrimTopAlpha = 0.38;
-
-  /// Where the scrim ramps in and out, as fractions of the band's height.
-  ///
-  /// From [scrimInStart] (the top) the gradient ramps from [scrimTopAlpha] to the
-  /// full [scrimAlpha] by [scrimInEnd], holds there across the wording, then becomes
-  /// the page colour from [scrimOutStart] down.
-  static const double scrimInStart = 0.0;
-  static const double scrimInEnd = 0.48;
-  // Holds to 0.92 so the wording (which ends at ~0.89 of the band) is still fully
-  // covered before the single gradient turns into the page colour.
+  /// This is the ONLY variation in the layer, it lives entirely in the last 8% of
+  /// the band (about 12dp of a 148dp header), and it exists so the header joins the
+  /// page instead of ending in a hard line. The wording ends at ~0.89, above it.
   static const double scrimOutStart = 0.92;
 
   /// Opacity of the scrim at [fraction] of the band's height.
   ///
-  /// Pure and public so a test can prove both guarantees - dark at the TOP, and at
-  /// least [scrimAlpha] under the wording - instead of trusting the numbers by eye.
+  /// Pure and public so a test can prove the two guarantees: **the same tone
+  /// everywhere over the artwork**, and the blend into the page only at the end.
   static double scrimOpacityAt(double fraction) {
-    if (fraction <= scrimInStart) return scrimTopAlpha;
-    if (fraction < scrimInEnd) {
-      final t = (fraction - scrimInStart) / (scrimInEnd - scrimInStart);
-      return scrimTopAlpha + (scrimAlpha - scrimTopAlpha) * t;
-    }
     if (fraction <= scrimOutStart) return scrimAlpha;
     final t = (fraction - scrimOutStart) / (1.0 - scrimOutStart);
     return scrimAlpha * (1 - t);
@@ -139,38 +125,31 @@ class AnalyticsHeader extends HookConsumerWidget {
             if (hasWallpaper)
               DecoratedBox(
                 decoration: BoxDecoration(
-                  // ONE gradient, not two (owner, 2026-12-11: "a split-tone /
-                  // two-tone overlay is showing - just show the dark gradient only,
-                  // as one single gradient").
+                  // ONE FLAT DARK TONE over the artwork (owner, 2026-12-11).
                   //
-                  // It used to be a page fade PLUS a scrim on top. Where they
-                  // overlapped the two produced a visible seam - a lighter band
-                  // between darker ones - which is exactly the two-tone look the
-                  // owner reported. They are now a single ramp:
+                  // History, because this took three attempts to get right: the band
+                  // first had a page fade PLUS a scrim (a seam between them), then a
+                  // single gradient that ran transparent -> dark (bright sky above a
+                  // dark title), then 38% -> 62% (a lighter top half above a darker
+                  // bottom half). Every version that VARIED the strength down the band
+                  // read as "two types of gradient", because that is exactly what it
+                  // was.
                   //
-                  //   DARK at the top (scrimTopAlpha)
-                  //     -> full dark, held across the wording
-                  //     -> page colour at the very bottom
-                  //
-                  // The top is dark as well on purpose: starting transparent left the
-                  // sky at its own brightness while everything below the title was
-                  // dark, which the owner reported as the upper half being light and
-                  // the lower half dark. The wording keeps its measured >= 4.5:1 floor
-                  // (see scrimAlpha), and the last stop still blends into the cards.
+                  // So the scrim is now one flat tone (scrimAlpha) from the top of the
+                  // band all the way to [scrimOutStart], and the only variation left is
+                  // the last 8% turning into the page colour so the header joins the
+                  // page instead of ending in a hard line. The wording keeps its
+                  // measured >= 4.5:1 floor.
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.black.withValues(
-                        alpha: AnalyticsHeader.scrimTopAlpha,
-                      ),
                       Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
                       Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
                       theme.colorScheme.background,
                     ],
                     stops: const [
-                      AnalyticsHeader.scrimInStart,
-                      AnalyticsHeader.scrimInEnd,
+                      0,
                       AnalyticsHeader.scrimOutStart,
                       1,
                     ],
