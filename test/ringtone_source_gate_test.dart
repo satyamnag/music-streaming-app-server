@@ -27,6 +27,8 @@ SangeetSimpleAlbumObject _album() => SangeetSimpleAlbumObject(
     );
 
 void main() {
+  serverFallbackTests();
+
   group('the model carries the full-length ringtone source', () {
     test('the constructor keeps it', () {
       // .full returns the union type; the fields live on the full variant.
@@ -130,7 +132,7 @@ void main() {
       // no clip must still offer the action.
       expect(button.contains('ringtoneSourceStoragePath'), isTrue);
       expect(
-        button.contains('available = service.isSupported && storagePath != null'),
+        button.contains('(storagePath != null || serverSaysAvailable)'),
         isTrue,
         reason: 'storagePath is now source-else-clip',
       );
@@ -143,5 +145,41 @@ void main() {
       expect(clip, greaterThan(source),
           reason: 'the builder cuts from the source, so it must win the ??');
     });
+  });
+}
+
+// The server fallback (found on the device, 2026-12-11): a queue restored from a build
+// that predates the model field carries tracks with `ringtoneSourceStoragePath` null,
+// which left "Add Ringtone" greyed for a track that does have a full-length source
+// (`Andala Hamsapai`: no clip, valid source, greyed action).
+void serverFallbackTests() {
+  final button = File(
+    'lib/modules/player/ringtone_action_button.dart',
+  ).readAsStringSync();
+  final sources = File(
+    'lib/services/ringtone/ringtone_sources.dart',
+  ).readAsStringSync();
+
+  test('the button asks the server when the model has no key', () {
+    expect(button.contains('ringtoneServerAvailabilityProvider'), isTrue);
+    expect(
+      button.contains('storagePath != null || serverSaysAvailable'),
+      isTrue,
+      reason: 'the local key must stay authoritative when present',
+    );
+  });
+
+  test('the fallback request is the bounded, never-throwing one', () {
+    expect(sources.contains('final ringtoneServerAvailabilityProvider'), isTrue);
+    expect(
+      sources.contains('final sources = await fetchRingtoneSources(trackId);'),
+      isTrue,
+      reason: 'same endpoint the builder uses, so one cache not two',
+    );
+    expect(
+      sources.contains('return sources.source != null;'),
+      isTrue,
+      reason: 'only a FULL-LENGTH source can make a custom ringtone',
+    );
   });
 }

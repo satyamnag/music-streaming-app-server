@@ -9,6 +9,7 @@ import 'package:sangeet/modules/player/player_ui_metrics.dart';
 import 'package:sangeet/modules/player/ringtone_options.dart';
 import 'package:sangeet/provider/audio_player/audio_player.dart';
 import 'package:sangeet/services/ringtone/ringtone_service.dart';
+import 'package:sangeet/services/ringtone/ringtone_sources.dart';
 
 /// "Ringtone" action, shared by the maximised player (via [PlayerActions]) and
 /// the collapsed mini player.
@@ -54,7 +55,7 @@ class RingtoneActionButton extends HookConsumerWidget {
     // The model carries BOTH R2 object keys: `ringtoneStoragePath` (the short
     // ready-made clip) and `ringtoneSourceStoragePath` (the FULL-LENGTH MP3 the
     // custom builder cuts from). Both are populated in supabase_data.dart from the
-    // list columns, so neither needs a round trip to decide availability.
+    // list columns.
     //
     // The action is available when EITHER key exists (owner, 2026-12-11). It used to
     // require the clip, which hid the action for a track that had a full-length
@@ -74,7 +75,26 @@ class RingtoneActionButton extends HookConsumerWidget {
       [track],
     );
 
-    final available = service.isSupported && storagePath != null;
+    // WHEN THE MODEL HAS NO KEY, ASK THE SERVER (found on the device, 2026-12-11).
+    //
+    // The queue is persisted as JSON, so a queue restored from a build that predates
+    // `ringtoneSourceStoragePath` carries tracks with that field null - and "Add
+    // Ringtone" stayed greyed for `Andala Hamsapai`, a track with no short clip and a
+    // perfectly good full-length source. The local key stays authoritative when it is
+    // present (no request at all in that case); this fallback keeps the action
+    // correct for a stale or partially-built track object.
+    //
+    // An empty id resolves without touching the network (see fetchRingtoneSources),
+    // so watching unconditionally costs nothing and keeps the watches stable.
+    final serverCheck = ref.watch(
+      ringtoneServerAvailabilityProvider(
+        track is SangeetFullTrackObject ? track.id : '',
+      ),
+    );
+    final serverSaysAvailable = serverCheck.asData?.value ?? false;
+
+    final available = service.isSupported &&
+        (storagePath != null || serverSaysAvailable);
 
     if (showLabel) {
       // Borderless, matching the two buttons beside it (owner's round-5 item 28):
@@ -94,7 +114,7 @@ class RingtoneActionButton extends HookConsumerWidget {
                   context: context,
                   ref: ref,
                   track: track,
-                  storagePath: storagePath,
+                  storagePath: storagePath ?? '',
                 )
             : null,
         // "Add Ringtone" is by far the longest label in the labelled row, and on a
@@ -128,7 +148,7 @@ class RingtoneActionButton extends HookConsumerWidget {
           context: context,
           ref: ref,
           track: track,
-          storagePath: storagePath,
+          storagePath: storagePath ?? '',
         ),
       ),
     );

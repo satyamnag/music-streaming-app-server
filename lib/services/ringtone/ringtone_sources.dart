@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:sangeet/services/audio_player/audio_player.dart';
@@ -100,3 +101,23 @@ Future<RingtoneSources> fetchRingtoneSources(String trackId) async {
     return RingtoneSources.empty;
   }
 }
+
+/// Whether the SERVER says a ringtone can be made for a track.
+///
+/// ## Why this exists as well as the model field
+/// The track object in hand is not always fresh enough to answer. The playback queue
+/// is persisted as JSON, so a queue RESTORED from a build that predates
+/// `ringtoneSourceStoragePath` carries tracks whose field is null - which left "Add
+/// Ringtone" disabled for a track that really does have a full-length source (found on
+/// the device, 2026-12-11, for `Andala Hamsapai`: no short clip, a valid source, and a
+/// greyed action).
+///
+/// The button therefore falls back to this one request whenever the model carries no
+/// key of its own. It is the same endpoint the builder already uses, cached by the
+/// server, bounded, and false on any failure - so a failure leaves the action disabled
+/// exactly as before rather than promising a ringtone it cannot make.
+final ringtoneServerAvailabilityProvider =
+    FutureProvider.family<bool, String>((ref, trackId) async {
+  final sources = await fetchRingtoneSources(trackId);
+  return sources.source != null;
+});
