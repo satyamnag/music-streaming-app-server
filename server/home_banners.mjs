@@ -152,10 +152,7 @@ export function registerHomeBannerRoutes(app, { supabase, requireAdmin }) {
       res.set('Cache-Control', 'no-store')
       res.status(201).json({ banners: next, limit: MAX_BANNERS })
     } catch (err) {
-      // TEMPORARY diagnostic: surface the message so a write failure can be
-      // identified from the API instead of guessed at. Reverted in the next commit.
-      console.error('[home-banners] add failed:', err.message)
-      res.status(500).json({ error: 'home-banners add failed: ' + err.message })
+      next(err)
     }
   })
 
