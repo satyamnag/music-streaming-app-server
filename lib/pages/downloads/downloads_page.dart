@@ -17,7 +17,6 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:sangeet/models/metadata/metadata.dart';
-import 'package:sangeet/modules/monetization/premium_access.dart';
 import 'package:sangeet/provider/audio_player/audio_player.dart';
 import 'package:sangeet/components/downloads/track_download_button.dart';
 import 'package:sangeet/services/downloads/downloaded_track.dart';
@@ -113,8 +112,19 @@ class DownloadsPage extends ConsumerWidget {
     WidgetRef ref,
     DownloadedTrack row,
   ) async {
-    // Same gate as every other play control: a signed-in listener is required.
-    if (!await PremiumAccess.requireSignInToPlay(context, ref)) return;
+    // NO SIGN-IN GATE HERE (owner report, 2026-12-11).
+    //
+    // This used to call `PremiumAccess.requireSignInToPlay`, whose "the session is
+    // still resolving" branch waits on Clerk and then opens the sign-in sheet. A
+    // listener who is OFFLINE and signed out can satisfy neither: Clerk cannot
+    // refresh without a network, and the sign-in sheet cannot complete either. The
+    // result was the spinner that span forever on the Downloads screen - the track
+    // was already on the device and could have played immediately.
+    //
+    // A downloaded track is already local and was entitled when it was downloaded,
+    // so it needs no network check at play time. This is the rule the owner asked
+    // for: "completely offline users can listen to the downloaded tracks even when
+    // they are not logged in".
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final json = row.trackJson;

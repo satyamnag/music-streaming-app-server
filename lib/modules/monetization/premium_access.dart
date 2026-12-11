@@ -304,6 +304,18 @@ class PremiumAccess {
     Object? albumLock,
     required Future<void> Function() feature,
   }) async {
+    // A DOWNLOADED track plays without any account check (owner report, 2026-12-11).
+    //
+    // `SangeetLocalTrackObject` is a track that exists as a file on this device. It
+    // was entitled when it was downloaded, there is no stream to authorise, and the
+    // listener may well be offline - where the sign-in gate cannot resolve and the
+    // play control spins forever. This is the rule the owner asked for: downloaded
+    // songs must play "even when they are not logged in".
+    if (track is SangeetLocalTrackObject) {
+      await feature();
+      return true;
+    }
+
     final isPaid =
         isPaidTrack(track) || (albumLock != null && isPaidAlbum(albumLock));
 

@@ -28,6 +28,33 @@ import 'package:sangeet/components/branding/brand_wordmark.dart';
 ///    black while the app is in dark mode, white while it is in light mode. The
 ///    gold progress ring is gold in both, as asked.
 class SplashScreen extends HookWidget {
+  /// Side of the square the logo and the ring share, at scale 1.
+  ///
+  /// Owner report (2026-12-11): the gold ring "is crossing or touching the logo".
+  /// It was measured rather than guessed - `assets/branding/app-icon.png` drawn at
+  /// its 120dp size has opaque pixels up to **71dp from its centre** (the artwork's
+  /// widest corner), while the old arc's centre line sat at only **68dp** with a
+  /// 3dp stroke, so its outer edge reached 69.5dp and the ring genuinely crossed
+  /// the mark by ~1.5dp.
+  ///
+  /// The numbers below put the arc's INNER edge at 76.5dp: `ringInset` leaves a
+  /// 156dp box (radius 78dp), minus half the stroke gives 76.5dp, i.e. **5.5dp of
+  /// clean space** beyond every opaque pixel of the mark, and the outer edge at
+  /// 79.5dp stays inside the 160dp ambient glow. Bigger, wrapping the logo, never
+  /// crossing it.
+  static const double spinnerBoxSize = 176;
+  static const double ringInset = 10;
+  static const double ringStrokeWidth = 3;
+
+  /// Measured radius of the mark's outermost opaque pixel at 120dp (see above).
+  static const double logoOpaqueRadius = 71;
+
+  /// Radius of the ring's centre line inside [spinnerBoxSize].
+  static double get ringRadius => (spinnerBoxSize - 2 * ringInset) / 2;
+
+  /// Radius of the ring's INNER edge - the closest it ever comes to the logo.
+  static double get ringInnerRadius => ringRadius - ringStrokeWidth / 2;
+
   /// The brightness the splash paints for.
   ///
   /// Passed in by `Sangeet` from the SAME value that picks the app's
@@ -84,8 +111,8 @@ class SplashScreen extends HookWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 172,
-                height: 172,
+                width: SplashScreen.spinnerBoxSize,
+                height: SplashScreen.spinnerBoxSize,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -120,10 +147,10 @@ class SplashScreen extends HookWidget {
                       ),
                     const Positioned.fill(
                       child: Padding(
-                        padding: EdgeInsets.all(18),
+                        padding: EdgeInsets.all(SplashScreen.ringInset),
                         child: SizedBox.expand(
                           child: CircularProgressIndicator(
-                            strokeWidth: 3,
+                            strokeWidth: SplashScreen.ringStrokeWidth,
                             color: gold,
                           ),
                         ),

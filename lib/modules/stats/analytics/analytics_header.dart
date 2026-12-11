@@ -62,9 +62,11 @@ class AnalyticsHeader extends HookConsumerWidget {
   /// Between [scrimInEnd] and [scrimOutStart] the scrim is at full [scrimAlpha],
   /// and the title/subtitle block sits entirely inside that stretch. The edges
   /// are soft so the band does not look like a black rectangle pasted on.
-  static const double scrimInStart = 0.34;
-  static const double scrimInEnd = 0.46;
-  static const double scrimOutStart = 0.90;
+  static const double scrimInStart = 0.30;
+  static const double scrimInEnd = 0.50;
+  // Holds to 0.92 so the wording (which ends at ~0.89 of the band) is still fully
+  // covered before the single gradient turns into the page colour.
+  static const double scrimOutStart = 0.92;
 
   /// Opacity of the scrim at [fraction] of the band's height.
   ///
@@ -127,37 +129,29 @@ class AnalyticsHeader extends HookConsumerWidget {
             if (hasWallpaper)
               DecoratedBox(
                 decoration: BoxDecoration(
-                  // The page fade, DELAYED to the last fifth: it used to start at
-                  // 72% and put the page colour straight behind the wording, which
-                  // is why white-on-cream became unreadable. It still does its real
-                  // job - blending the band into the cards below.
+                  // ONE gradient, not two (owner, 2026-12-11: "a split-tone /
+                  // two-tone overlay is showing - just show the dark gradient only,
+                  // as one single gradient").
+                  //
+                  // It used to be a page fade PLUS a scrim on top. Where they
+                  // overlapped the two produced a visible seam - a lighter band
+                  // between darker ones - which is exactly the two-tone look the
+                  // owner reported. They are now a single ramp:
+                  //
+                  //   transparent  ->  dark (holds across the wording)
+                  //                ->  page colour at the very bottom
+                  //
+                  // so the band still blends into the cards below, the wording keeps
+                  // its measured >= 4.5:1 floor (see scrimAlpha), and there is no
+                  // second gradient left to disagree with the first.
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
-                      theme.colorScheme.background.withValues(alpha: 0.55),
+                      Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
+                      Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
                       theme.colorScheme.background,
-                    ],
-                    stops: const [0.78, 0.93, 1],
-                  ),
-                ),
-              ),
-            if (hasWallpaper)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  // The dark scrim the owner asked for, behind the wording only.
-                  // Its opacity is fixed by the contrast floor (see scrimAlpha);
-                  // the stops keep it clear of the very top of the artwork and let
-                  // it dissolve into the page fade at the bottom.
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
-                      Colors.black.withValues(alpha: AnalyticsHeader.scrimAlpha),
-                      Colors.transparent,
                     ],
                     stops: const [
                       AnalyticsHeader.scrimInStart,

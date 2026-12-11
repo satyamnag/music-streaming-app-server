@@ -96,19 +96,22 @@ void main() {
     final source =
         File('lib/modules/stats/analytics/analytics_header.dart').readAsStringSync();
 
-    test('the page fade no longer starts under the wording', () {
-      // 0.78 was chosen so the page colour arrives AFTER the text block. The old
-      // value was 0.72 (with a stop at 0.25), which is what caused the report.
-      expect(source.contains('stops: const [0.78, 0.93, 1]'), isTrue);
+    test('there is ONE gradient, not two stacked ones', () {
+      // Owner, 2026-12-11: "a split-tone / two-tone overlay is showing - just show
+      // the dark gradient only as one single gradient". The page fade and the scrim
+      // are merged, so exactly one DecoratedBox paints the band.
+      final painted = 'DecoratedBox('.allMatches(source).length;
+      expect(painted, 1, reason: 'a second gradient is the two-tone seam');
+      expect(source.contains('stops: const [0.78, 0.93, 1]'), isFalse);
+      expect(source.contains('scrimInStart'), isTrue);
     });
-
     test('the scrim only exists when there is artwork', () {
       // With no wallpaper the title sits on the page surface and needs no scrim;
       // the plain header must stay pixel-identical.
       final scrimIndex = source.indexOf('AnalyticsHeader.scrimAlpha');
       expect(scrimIndex, greaterThan(0));
       final regionBefore = source.substring(
-        math.max(0, scrimIndex - 700),
+        math.max(0, scrimIndex - 2000),
         scrimIndex,
       );
       expect(
