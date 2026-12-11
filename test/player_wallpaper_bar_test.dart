@@ -58,18 +58,21 @@ void main() {
     });
   });
 
-  group('the ringtone action is labelled "Set as Ringtone"', () {
-    test('the visible label is updated', () {
-      expect(ringtone.contains("Text('Set as Ringtone')"), isTrue);
+  // Owner instruction, 2026-12-11: the label is the single word "Ringtone"
+  // (it read "Set as Ringtone", and "Add Ringtone" before that).
+  group('the ringtone action is labelled "Ringtone"', () {
+    test('the visible label is the short one', () {
+      expect(ringtone.contains("Text('Ringtone')"), isTrue);
+      expect(ringtone.contains("Text('Set as Ringtone')"), isFalse);
       expect(ringtone.contains("Text('Add Ringtone')"), isFalse);
     });
 
     test('the label still fits on one line', () {
-      // "Set as Ringtone" is longer than "Add Ringtone" was; the FittedBox that kept
-      // the old wording on one line must still wrap it.
-      final labelIndex = ringtone.indexOf("Text('Set as Ringtone')");
+      // The one-word label is short, but the FittedBox stays so the row keeps its
+      // height whatever wording it carries later.
+      final labelIndex = ringtone.indexOf("Text('Ringtone')");
       final region = ringtone.substring(
-        (labelIndex - 600).clamp(0, labelIndex),
+        (labelIndex - 700).clamp(0, labelIndex),
         labelIndex,
       );
       expect(region.contains('FittedBox'), isTrue);
