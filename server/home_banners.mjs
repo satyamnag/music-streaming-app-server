@@ -1,4 +1,4 @@
-// Home hero banners for the website.
+﻿// Home hero banners for the website.
 //
 // WHY app_settings AND NOT A NEW TABLE: `app_settings` already exists, is public-
 // read (the Android home screen needs the wallpaper without a session) and stores
@@ -30,11 +30,35 @@ const ALLOWED_URL_PATTERNS = [
   /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\//i,
 ]
 
+/**
+ * The hostname this deployment serves images from, when R2 uses a custom domain
+ * (`R2_BASE_URL`, e.g. https://music.soulfulbhakti.com) rather than the default
+ * r2.dev host. Read from the environment so the allowlist follows the deployment
+ * instead of hard-coding a domain that could differ between environments.
+ */
+export const configuredStorageHost = () => {
+  const base = process.env.R2_BASE_URL || ''
+  if (!base) return ''
+  try {
+    return new URL(base).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
 /** True when `value` is an https URL on one of this project's storage hosts. */
 export const isAllowedBannerUrl = (value) => {
   const url = String(value || '').trim()
   if (!url) return false
-  return ALLOWED_URL_PATTERNS.some((pattern) => pattern.test(url))
+  if (!url.startsWith('https://')) return false
+  if (ALLOWED_URL_PATTERNS.some((pattern) => pattern.test(url))) return true
+  const configured = configuredStorageHost()
+  if (!configured) return false
+  try {
+    return new URL(url).hostname.toLowerCase() === configured
+  } catch {
+    return false
+  }
 }
 
 /** Parse the stored setting into an array of banners. Never throws. */
@@ -128,7 +152,10 @@ export function registerHomeBannerRoutes(app, { supabase, requireAdmin }) {
       res.set('Cache-Control', 'no-store')
       res.status(201).json({ banners: next, limit: MAX_BANNERS })
     } catch (err) {
-      next(err)
+      // TEMPORARY diagnostic: surface the message so a write failure can be
+      // identified from the API instead of guessed at. Reverted in the next commit.
+      console.error('[home-banners] add failed:', err.message)
+      res.status(500).json({ error: 'home-banners add failed: ' + err.message })
     }
   })
 
