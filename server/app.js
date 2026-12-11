@@ -7052,7 +7052,7 @@ async function loadUserEnrichment(userIds) {
     grab('razorpay_subscriptions', 'user_id', 'user_id, plan_slug, status, current_end, subscription_id, updated_at'),
     grab('referral_attributions', 'referred_user_id', 'referred_user_id, referrer_user_id, code, created_at'),
     grab('commissions', 'referred_user_id', 'referred_user_id, commission_amount, status, product_id, created_at'),
-    grab('user_directory', 'user_id', 'user_id, email, name'),
+    grab('user_directory', 'user_id', 'user_id, email, name, source'),
   ])
 
   const subs = new Map()
@@ -7091,25 +7091,57 @@ async function loadUserEnrichment(userIds) {
   for (const row of playRows) put(row, 'play', row.product_id, row.subscription_id)
   for (const row of webRows) put(row, 'web', row.plan_slug, row.subscription_id)
 
-  // Which store an account belongs to (libs: user_store.mjs).
+  // Which store an account belongs to (see ./user_store.mjs).
   //
-  // Play side: any play_subscriptions row, or any row in one of the tables ONLY
-  // the Android app writes (consent, content language, preferences, playlists -
-  // the web keeps likes/playlists in the browser and never touches these). Web
-  // side: a razorpay_subscriptions row, which only the web checkout can produce.
+  // Play side - any of these can only exist because the Android app ran:
+  //   * a play_subscriptions row (the app's Play billing),
+  //   * a referral_purchases row with rail 'play',
+  //   * a referral_bind_log row (the app's Play install-referrer bind),
+  //   * a user_directory row whose source is 'superwall-*' (Superwall is the
+  //     app's paywall; the web app never talks to it),
+  //   * a row in one of the tables ONLY the app writes: user_consent,
+  //     user_content_preferences, user_preferences, user_playlists (the web keeps
+  //     likes and playlists in the browser and never touches these).
+  // Web side - a razorpay_subscriptions row, which only the web checkout produces.
   //
   // The four app-record tables are small by construction (one row per user for
   // consent / preferences / content language, a handful of playlists), so one
   // `.in()` per table stays inside PostgREST's 1000-row response and needs no
   // paging. The high-volume tables (track_plays, user_likes,
   // user_playlist_tracks) are deliberately NOT scanned here: a single page could
-  // exceed 1000 rows and silently hide a user, and every app user already has at
-  // least one of these four written during first run.
+  // exceed 1000 rows and silently hide a user.
   const recordTables = ['user_consent', 'user_content_preferences', 'user_preferences', 'user_playlists']
-  const recordRows = await Promise.all(recordTables.map((table) => grab(table, 'user_id', 'user_id')))
+  const [recordRows, playPurchaseRows, bindLogRows] = await Promise.all([
+    Promise.all(recordTables.map((table) => grab(table, 'user_id', 'user_id'))),
+    // rail is a column of referral_purchases (migration 047).
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('referral_purchases')
+          .select('referred_user_id, rail')
+          .in('referred_user_id', ids)
+        if (error) return []
+        return Array.isArray(data) ? data : []
+      } catch (_) {
+        return []
+      }
+    })(),
+    // Diagnostic table from migration 041; absent in some environments, which the
+    // try/catch (and the missing-table error) turns into "no evidence".
+    grab('referral_bind_log', 'user_id', 'user_id'),
+  ])
   const appRecords = new Set()
   for (const rows of recordRows) {
     for (const row of rows) if (row && row.user_id) appRecords.add(row.user_id)
+  }
+  for (const row of bindLogRows) if (row && row.user_id) appRecords.add(row.user_id)
+  for (const row of playPurchaseRows) {
+    if (row && row.referred_user_id && row.rail === 'play') appRecords.add(row.referred_user_id)
+  }
+  for (const row of directoryRows) {
+    if (row && row.user_id && String(row.source || '').toLowerCase().startsWith('superwall')) {
+      appRecords.add(row.user_id)
+    }
   }
 
   return {
