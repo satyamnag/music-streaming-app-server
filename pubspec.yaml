@@ -91,15 +91,18 @@ publish_to: "none"
 #     warmed on launch, verified on-device as "a warm start writes 0 files";
 #   * OneSignal in-app messages are wired: an `app_open` dashboard trigger,
 #     observable lifecycle listeners, and messages paused while audio plays.
-# OWNER INSTRUCTION (2026-12-09): ship versionCode 95 for this Play upload.
-# NOTE for the record: Play requires every upload to a track to use a versionCode
-# HIGHER than any previously uploaded one
-# (https://developer.android.com/google/play/publishing/updates - "the version code
-# must be greater than the current version code"). Builds installed on the phone so
-# far reported 1.0.0 (120). If 120 was already uploaded to a Play track, this build
-# will be REJECTED at upload and the number has to go above 120 instead; nothing in
-# the app depends on the number itself.
-version: 1.0.0+95
+# OWNER INSTRUCTION (2026-12-11): ship versionCode 96 for this Play upload, one
+# above the 95 that was uploaded from `789b5ed3` (and which is what the phone has
+# installed from the Play Store).
+#
+# Play's rule, per its own documentation, is that every upload to a track must carry
+# a versionCode HIGHER than any previously uploaded one; 96 satisfies that against
+# the 95 already on the track. Nothing in the app depends on the number itself - the
+# About screen simply reads it at runtime.
+#
+# (Historical note kept for the record: an earlier build carried 1.0.0 (120), which
+# was never uploaded to Play, so it does not constrain this sequence.)
+version: 1.0.0+96
 
 homepage: https://sangeet.app
 repository: https://github.com/user/sangeet
