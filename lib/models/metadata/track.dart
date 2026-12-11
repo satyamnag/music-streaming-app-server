@@ -37,6 +37,20 @@ class SangeetTrackObject with _$SangeetTrackObject {
     /// it, so `fromJson` silently dropped it and the player's dynamic read threw
     /// (and was swallowed) - which hid the ringtone action for every track.
     String? ringtoneStoragePath,
+    /// R2 object key of the track's FULL-LENGTH ringtone source
+    /// (`tracks.ringtone_source_storage_path`, migration 066).
+    ///
+    /// This is the file the custom-ringtone builder cuts a 25-30 second window from.
+    /// Since the ready-made clip can no longer be set on its own (owner,
+    /// 2026-12-09) it is this field - not [ringtoneStoragePath] - that says whether a
+    /// ringtone can be made for the track at all.
+    ///
+    /// Declared here for the reason the comment above records: a payload field the
+    /// model does not declare is silently dropped by `fromJson`, and the UI then
+    /// behaves as if the track has no ringtone. The player reads it to decide whether
+    /// to show the ringtone action, so it has to exist on the model AND in the list
+    /// payload (`_trackListColumns`).
+    String? ringtoneSourceStoragePath,
     String? plainLyrics,
     String? plainLyricsEn,
     String? plainLyricsHi,

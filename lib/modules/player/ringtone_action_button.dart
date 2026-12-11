@@ -51,13 +51,25 @@ class RingtoneActionButton extends HookConsumerWidget {
     final service = RingtoneService.instance;
     final track = ref.watch(audioPlayerProvider.select((s) => s.activeTrack));
 
-    // The model carries the R2 object key under `ringtoneStoragePath`
-    // (populated in supabase_data.dart). Tracks without one hide the action.
+    // The model carries BOTH R2 object keys: `ringtoneStoragePath` (the short
+    // ready-made clip) and `ringtoneSourceStoragePath` (the FULL-LENGTH MP3 the
+    // custom builder cuts from). Both are populated in supabase_data.dart from the
+    // list columns, so neither needs a round trip to decide availability.
+    //
+    // The action is available when EITHER key exists (owner, 2026-12-11). It used to
+    // require the clip, which hid the action for a track that had a full-length
+    // source but no clip - exactly the case the custom-ringtone feature needs.
     final storagePath = useMemoized(
       () {
         if (track is! SangeetFullTrackObject) return null;
-        final value = track.ringtoneStoragePath;
-        return value != null && value.trim().isNotEmpty ? value : null;
+        String? clean(String? value) {
+          final trimmed = value?.trim();
+          return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+        }
+
+        // The builder works from the full-length source, so prefer it when present.
+        return clean(track.ringtoneSourceStoragePath) ??
+            clean(track.ringtoneStoragePath);
       },
       [track],
     );

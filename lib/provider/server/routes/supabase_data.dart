@@ -37,7 +37,10 @@ const _trackFactTtl = Duration(minutes: 30);
 const _trackListColumns =
     'id,title,artist_names,album,album_id,duration,thumbnail,storage_path,'
     'status,language,tags,created_at,featured_order,karaoke_storage_path,'
-    'ringtone_storage_path,'
+    // The FULL-LENGTH ringtone MP3 (migration 066) travels with the list now, next to
+    // the short clip, so the player can decide whether the custom-ringtone action is
+    // available WITHOUT a per-track round trip (2026-12-11).
+    'ringtone_storage_path,ringtone_source_storage_path,'
     'plain_lyrics,plain_lyrics_en,plain_lyrics_hi,plain_lyrics_en_tr,'
     'plain_lyrics_hi_tr,'
     'card_bg_color,card_text_color,miniplayer_bg_color';
@@ -174,6 +177,10 @@ Map<String, dynamic> _trackToJson(Map<String, dynamic> t) {
     'featuredOrder': t['featured_order'],
     'karaokeStoragePath': t['karaoke_storage_path'],
     'ringtoneStoragePath': t['ringtone_storage_path'],
+    // The full-length source the custom-ringtone builder cuts from. The short clip
+    // above is no longer settable on its own (owner, 2026-12-09), so THIS is the
+    // field that says a ringtone can be made at all.
+    'ringtoneSourceStoragePath': t['ringtone_source_storage_path'],
     'plainLyrics': t['plain_lyrics'],
     'plainLyricsEn': t['plain_lyrics_en'],
     'plainLyricsHi': t['plain_lyrics_hi'],
