@@ -24,6 +24,7 @@ import {
 import { registerPartnerRoutes } from './partner_routes.mjs'
 import { registerUserDataRoutes } from './user_data_routes.mjs'
 import { shouldCountClick } from './libs/click_filter.mjs'
+import { resolveUserStore } from './user_store.mjs'
 import {
   createRazorpayClient,
   createWebhookHandler,
@@ -7025,7 +7026,15 @@ app.get('/api/admin/subscriptions', requireAdmin, async (req, res, next) => {
 /** Paid state + referral context for a page of user ids. Never throws. */
 async function loadUserEnrichment(userIds) {
   const ids = (userIds || []).filter((id) => typeof id === 'string' && id.startsWith('user_'))
-  const empty = { subs: new Map(), attributions: new Map(), commissions: new Map(), directory: new Map() }
+  const empty = {
+    subs: new Map(),
+    attributions: new Map(),
+    commissions: new Map(),
+    directory: new Map(),
+    playUsers: new Set(),
+    webUsers: new Set(),
+    appRecords: new Set(),
+  }
   if (!ids.length) return empty
 
   const grab = async (table, column, select) => {
@@ -7082,11 +7091,35 @@ async function loadUserEnrichment(userIds) {
   for (const row of playRows) put(row, 'play', row.product_id, row.subscription_id)
   for (const row of webRows) put(row, 'web', row.plan_slug, row.subscription_id)
 
+  // Which store an account belongs to (libs: user_store.mjs).
+  //
+  // Play side: any play_subscriptions row, or any row in one of the tables ONLY
+  // the Android app writes (consent, content language, preferences, playlists -
+  // the web keeps likes/playlists in the browser and never touches these). Web
+  // side: a razorpay_subscriptions row, which only the web checkout can produce.
+  //
+  // The four app-record tables are small by construction (one row per user for
+  // consent / preferences / content language, a handful of playlists), so one
+  // `.in()` per table stays inside PostgREST's 1000-row response and needs no
+  // paging. The high-volume tables (track_plays, user_likes,
+  // user_playlist_tracks) are deliberately NOT scanned here: a single page could
+  // exceed 1000 rows and silently hide a user, and every app user already has at
+  // least one of these four written during first run.
+  const recordTables = ['user_consent', 'user_content_preferences', 'user_preferences', 'user_playlists']
+  const recordRows = await Promise.all(recordTables.map((table) => grab(table, 'user_id', 'user_id')))
+  const appRecords = new Set()
+  for (const rows of recordRows) {
+    for (const row of rows) if (row && row.user_id) appRecords.add(row.user_id)
+  }
+
   return {
     subs,
     attributions: new Map(attributionRows.map((r) => [r.referred_user_id, r])),
     commissions: new Map(commissionRows.map((r) => [r.referred_user_id, r])),
     directory: new Map(directoryRows.map((r) => [r.user_id, r])),
+    playUsers: new Set(playRows.map((r) => r.user_id)),
+    webUsers: new Set(webRows.map((r) => r.user_id)),
+    appRecords,
   }
 }
 
@@ -7139,6 +7172,12 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
       const sub = enrichment.subs.get(user.id) || null
       const attribution = enrichment.attributions.get(user.id) || null
       const commission = enrichment.commissions.get(user.id) || null
+      // Which store this account belongs to, and which evidence decided it.
+      const storeInfo = resolveUserStore({
+        hasPlaySubscription: enrichment.playUsers.has(user.id),
+        hasWebSubscription: enrichment.webUsers.has(user.id),
+        hasAppRecord: enrichment.appRecords.has(user.id),
+      })
       return {
         user_id: user.id,
         email: email || dir?.email || null,
@@ -7147,6 +7186,8 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
         last_sign_in_at: user.lastSignInAt ? new Date(user.lastSignInAt).toISOString() : null,
         paid: Boolean(sub?.active),
         rail: sub?.rail || null,
+        store: storeInfo.store,
+        store_evidence: storeInfo.evidence,
         product: sub?.product || null,
         subscription_status: sub?.status || null,
         subscription_end: sub?.current_end || null,

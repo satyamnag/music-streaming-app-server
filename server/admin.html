@@ -1168,8 +1168,16 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <h2 style="margin-bottom:12px;">Signed-up users</h2>
   <p style="font-size:13px;color:#666;margin-bottom:12px;">
     Everyone who created an account (from Clerk), with their email and Clerk id, whether they are
-    <b>paid</b> right now, on which store, who referred them, and the ₹51 state. This is the only
-    complete list of sign-ups — subscribers alone would hide every free account.
+    <b>paid</b> right now, which <b>store</b> the account belongs to (Web or Play), who referred them,
+    and the ₹51 state. This is the only complete list of sign-ups — subscribers alone would hide
+    every free account.
+  </p>
+  <p style="font-size:12px;color:#888;margin:-4px 0 12px;">
+    <b>Store</b> is derived from what each surface records, because Clerk does not store which client
+    created an account: <b>Play</b> means the account has Play-side evidence (a Play subscription, or a
+    record in one of the tables only the Android app writes — consent, content language, preferences,
+    playlists); <b>Web</b> means there is no Play-side record at all. Hover a badge for the exact
+    evidence, or download the CSV, which carries it per row as <code>store_evidence</code>.
   </p>
 
   <div class="toolbar" style="flex-wrap:wrap;">
@@ -5940,6 +5948,7 @@ function renderUsers(rows, data) {
     + '<th style="text-align:left;padding:8px 10px;">Signed up</th>'
     + '<th style="text-align:left;padding:8px 10px;">Last sign-in</th>'
     + '<th style="text-align:center;padding:8px 10px;">Plan</th>'
+    + '<th style="text-align:center;padding:8px 10px;" title="Play = the account has Play-side evidence (a Play subscription, or any record only the Android app writes). Web = no Play-side record at all. The CSV carries the exact evidence per row.">Store</th>'
     + '<th style="text-align:left;padding:8px 10px;">Valid until</th>'
     + '<th style="text-align:left;padding:8px 10px;">Referred by</th>'
     + '<th style="text-align:right;padding:8px 10px;">₹51</th>'
@@ -5949,6 +5958,18 @@ function renderUsers(rows, data) {
       ? '<span style="background:#dcfce7;color:#166534;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">PAID</span>'
         + (u.rail ? ' <span style="font-size:11px;color:#666;">' + (u.rail === 'play' ? 'Play' : 'Web') + '</span>' : '')
       : '<span style="background:#f3f4f6;color:#555;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">FREE</span>';
+    // Store of the ACCOUNT (not of the subscription): Play when the account has
+    // Play-side evidence, Web when it has none. The evidence decides the wording,
+    // so a row that is Web only because nothing was recorded says exactly that.
+    const storeEvidenceTitle = {
+      play_subscription: 'Play: this account has a Play subscription',
+      app_record: 'Play: this account has Android-app records',
+      web_subscription: 'Web: Razorpay subscription and no Play-side record',
+      no_app_record: 'Web: no Play-side record at all',
+    }[u.store_evidence] || '';
+    const store = u.store === 'play'
+      ? '<span title="' + esc(storeEvidenceTitle) + '" style="background:#dbeafe;color:#1e40af;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">Play</span>'
+      : '<span title="' + esc(storeEvidenceTitle) + '" style="background:#f3f4f6;color:#555;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">Web</span>';
     const refBy = u.referred_by_user_id
       ? '<div>' + esc(u.referred_by_email || u.referred_by_user_id) + '</div>'
         + '<div style="font-size:11px;color:#888;">' + esc(u.referral_code || '') + '</div>'
@@ -5962,6 +5983,7 @@ function renderUsers(rows, data) {
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(u.signed_up_at) + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(u.last_sign_in_at) + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + plan + '</td>'
+      + '<td style="padding:8px 10px;text-align:center;">' + store + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + (u.paid ? referralDate(u.subscription_end) : '—') + '</td>'
       + '<td style="padding:8px 10px;">' + refBy + '</td>'
       + '<td style="padding:8px 10px;text-align:right;">' + commission + '</td>'
@@ -5975,13 +5997,15 @@ function renderUsers(rows, data) {
 function exportUsersCsv() {
   if (!userRows.length) { toast('Nothing to export yet'); return; }
   const header = ['email', 'name', 'user_id', 'signed_up_at', 'last_sign_in_at', 'paid', 'rail',
+    'store', 'store_evidence',
     'product', 'subscription_status', 'subscription_end', 'store_ref',
     'referred_by_email', 'referred_by_user_id', 'referral_code', 'commission_inr', 'commission_status'];
   const lines = [header.join(',')];
   userRows.forEach(function (u) {
     lines.push([
       u.email || '', u.name || '', u.user_id || '', u.signed_up_at || '', u.last_sign_in_at || '',
-      u.paid ? 'paid' : 'free', u.rail || '', u.product || '', u.subscription_status || '',
+      u.paid ? 'paid' : 'free', u.rail || '', u.store || '', u.store_evidence || '',
+      u.product || '', u.subscription_status || '',
       u.subscription_end || '', u.store_ref || '', u.referred_by_email || '',
       u.referred_by_user_id || '', u.referral_code || '',
       u.commission_amount != null ? u.commission_amount : '', u.commission_status || '',
