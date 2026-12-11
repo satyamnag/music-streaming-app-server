@@ -32,7 +32,7 @@ import 'package:sangeet/services/ringtone/ringtone_sources.dart';
 class RingtoneActionButton extends HookConsumerWidget {
   final ButtonSize size;
 
-  /// Renders as a labelled button ("Add Ringtone") instead of a bare icon.
+  /// Renders as a labelled button ("Set as Ringtone") instead of a bare icon.
   ///
   /// The full player's third row is a row of LABELLED actions (Queue / Add
   /// Ringtone / Lyrics - owner's round-5 item 15), while an icon row wants just
@@ -117,7 +117,7 @@ class RingtoneActionButton extends HookConsumerWidget {
                   storagePath: storagePath ?? '',
                 )
             : null,
-        // "Add Ringtone" is by far the longest label in the labelled row, and on a
+        // "Set as Ringtone" is the longest label in the labelled row, and on a
         // 720 px-wide phone the row's three equal slots gave it ~100 px of text
         // space: it wrapped onto THREE lines ("Add Ri / ngton / e") and grew to
         // 144 px tall beside neighbours of 80. FittedBox(scaleDown) keeps the full
@@ -125,7 +125,7 @@ class RingtoneActionButton extends HookConsumerWidget {
         child: const FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.center,
-          child: Text('Add Ringtone'),
+          child: Text('Set as Ringtone'),
         ),
       );
     }

@@ -205,3 +205,88 @@ class _WallpaperSheet extends StatelessWidget {
     );
   }
 }
+
+/// The "Set as Wallpaper" bar drawn across the BOTTOM OF THE COVER on the
+/// full-screen player (owner instruction, 2026-12-11).
+///
+/// ## Why it moved onto the artwork
+/// The action used to be one more glyph in the player's secondary row, where it read as
+/// a generic control. The owner's reference puts it where the listener is already
+/// looking - a full-width band on the bottom edge of the cover, the same place every
+/// gallery app puts "set as wallpaper" - so it is unmistakably about THIS artwork.
+///
+/// ## It still renders nothing without wallpapers
+/// Same rule as [WallpaperActionButton]: the sheet would be empty, so a band that did
+/// nothing would be a dead control. It appears on every track the admin has given
+/// artwork to, and vanishes otherwise.
+///
+/// The band's colours are fixed rather than themed: it sits on a photograph, so it
+/// needs its own contrast (0.62 black over any artwork keeps white text above 4.5:1,
+/// the same floor the My Bhakti header uses).
+class PlayerWallpaperBar extends HookConsumerWidget {
+  const PlayerWallpaperBar({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    final service = WallpaperService.instance;
+    final track = ref.watch(audioPlayerProvider.select((s) => s.activeTrack));
+    final trackId = track?.id;
+
+    if (!service.isSupported || trackId == null) {
+      return const SizedBox.shrink();
+    }
+
+    final wallpapers =
+        ref.watch(trackWallpapersProvider(trackId)).asData?.value;
+    if (wallpapers == null || wallpapers.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Semantics(
+      button: true,
+      label: 'Set as Wallpaper',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showTrackWallpaperSheet(
+          context: context,
+          wallpapers: wallpapers,
+        ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          color: Colors.black.withValues(alpha: 0.62),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                SangeetIcons.wallpaper,
+                size: 18,
+                color: Colors.white,
+              ),
+              Gap(8),
+              // FittedBox so a narrow phone shrinks the wording instead of
+              // truncating it; the reference shows it on ONE line, centred.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Set as Wallpaper',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                      shadows: [
+                        Shadow(color: Color(0x99000000), blurRadius: 3),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

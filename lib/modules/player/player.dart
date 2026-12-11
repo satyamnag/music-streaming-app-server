@@ -13,6 +13,7 @@ import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/player/player_actions.dart';
 import 'package:sangeet/modules/player/player_circle_shell.dart';
 import 'package:sangeet/modules/player/player_ui_metrics.dart';
+import 'package:sangeet/modules/player/wallpaper_action_button.dart';
 import 'package:sangeet/modules/player/ringtone_action_button.dart';
 import 'package:sangeet/modules/player/player_controls.dart';
 import 'package:sangeet/modules/player/volume_slider.dart';
@@ -166,11 +167,31 @@ class PlayerView extends HookConsumerWidget {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(20),
-                      child: UniversalImage(
-                        path: albumArt,
-                        coverPixels: CoverRendition.hero,
-                        placeholder: Assets.images.albumPlaceholder.path,
-                        fit: BoxFit.cover,
+                      child: Stack(
+                        children: [
+                          UniversalImage(
+                            path: albumArt,
+                            coverPixels: CoverRendition.hero,
+                            placeholder: Assets.images.albumPlaceholder.path,
+                            fit: BoxFit.cover,
+                          ),
+                          // "Set as Wallpaper" across the BOTTOM OF THE COVER
+                          // (owner reference, 2026-12-11): the listener is looking at
+                          // this artwork, so the action belongs on it rather than in
+                          // the secondary glyph row. It renders nothing for a track
+                          // with no admin-uploaded wallpapers, so the cover is
+                          // untouched for the rest of the catalogue.
+                          //
+                          // Bottom-aligned inside the existing ClipRRect, so the band
+                          // inherits the cover's rounded corners and can never bleed
+                          // past the artwork's edge.
+                          const Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: PlayerWallpaperBar(),
+                          ),
+                        ],
                       ),
                     ),
                   ),

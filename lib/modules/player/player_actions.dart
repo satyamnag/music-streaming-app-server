@@ -10,7 +10,6 @@ import 'package:sangeet/models/metadata/metadata.dart';
 import 'package:sangeet/modules/player/player_circle_shell.dart';
 import 'package:sangeet/modules/player/player_queue.dart';
 import 'package:sangeet/modules/player/player_ui_metrics.dart';
-import 'package:sangeet/modules/player/wallpaper_action_button.dart';
 import 'package:sangeet/components/adaptive/adaptive_pop_sheet_list.dart';
 import 'package:sangeet/components/heart_button/local_heart_button.dart';
 import 'package:sangeet/extensions/context.dart';
@@ -278,9 +277,9 @@ class PlayerActions extends HookConsumerWidget {
               ),
             ),
           ),
-        // Renders nothing unless an admin uploaded wallpapers for this track, so
-        // the row is unchanged for the whole current catalogue.
-        const WallpaperActionButton(),
+        // 'Set as Wallpaper' is NOT here any more: it moved onto the cover itself
+        // (owner reference, 2026-12-11). Keeping both would give one action two
+        // controls on the same screen.
         ...(extraActions ?? [])
       ];
 
