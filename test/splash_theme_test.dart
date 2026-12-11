@@ -90,8 +90,13 @@ void main() {
     );
     expect(
       ring.color,
-      const Color(0xFFF2C14E),
-      reason: 'the gold ring is kept in light mode on purpose',
+      // The ring stays GOLD, but not the pale gold (measured 2026-12-11):
+      // `goldLight` on the cream glow came out at about 1.3:1 - invisible, which is
+      // exactly what the owner reported on a light phone. The light theme uses the
+      // deeper amber that measures 3.86:1 on the same cream; dark mode keeps
+      // goldLight, where it is perfect against black.
+      SplashScreen.lightRingColor,
+      reason: 'light mode needs a ring that actually reads on white',
     );
   });
 

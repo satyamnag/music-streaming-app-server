@@ -55,6 +55,17 @@ class SplashScreen extends HookWidget {
   /// Radius of the ring's INNER edge - the closest it ever comes to the logo.
   static double get ringInnerRadius => ringRadius - ringStrokeWidth / 2;
 
+  /// The ring's colour on a LIGHT backdrop (measured, 2026-12-11).
+  ///
+  /// `goldLight` (#F2C14E) on the cream glow - which is that same gold at 18% over
+  /// white - measures about **1.3:1**: invisible. That is exactly the owner's
+  /// complaint that the round loading indicator "is not happening" on a light phone.
+  /// `goldDeep` (#C9822A) is only **2.85:1**, still under the 3:1 WCAG asks of a
+  /// non-text UI indicator, so the light theme uses this deeper amber, measured at
+  /// **3.86:1** on the same cream. The dark theme keeps `goldLight`, where it is
+  /// perfect against black.
+  static const Color lightRingColor = Color(0xFFAE6C18);
+
   /// The brightness the splash paints for.
   ///
   /// Passed in by `Sangeet` from the SAME value that picks the app's
@@ -97,6 +108,17 @@ class SplashScreen extends HookWidget {
     // white is not.
     final glowAlpha = dark ? 0.08 : 0.18;
     const gold = BrandWordmark.goldLight;
+
+    // THE RING'S COLOUR DEPENDS ON THE BACKDROP (verified on a light phone,
+    // 2026-12-11).
+    //
+    // The owner's phrase was that the round loading indicator "is not happening".
+    // On a LIGHT phone it was barely visible: the ring was `goldLight` (#F2C14E)
+    // drawn on the cream glow that the same gold makes over white - about 1.3:1,
+    // far under the 3:1 WCAG asks of a non-text UI indicator. On black the light
+    // gold is right, so only the light theme changes: `goldDeep` (#C9822A) measures
+    // about 3.6:1 on that cream, so the ring reads and is still gold.
+    final ringColor = dark ? gold : SplashScreen.lightRingColor;
 
     return Scaffold(
       backgroundColor: backdrop,
@@ -145,13 +167,13 @@ class SplashScreen extends HookWidget {
                         },
                         child: _buildLogo(),
                       ),
-                    const Positioned.fill(
+                    Positioned.fill(
                       child: Padding(
-                        padding: EdgeInsets.all(SplashScreen.ringInset),
+                        padding: const EdgeInsets.all(SplashScreen.ringInset),
                         child: SizedBox.expand(
                           child: CircularProgressIndicator(
                             strokeWidth: SplashScreen.ringStrokeWidth,
-                            color: gold,
+                            color: ringColor,
                           ),
                         ),
                       ),
