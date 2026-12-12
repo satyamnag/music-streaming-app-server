@@ -1,0 +1,105 @@
+// My Bhakti must show the ACCOUNT's listening data, not only the device's
+// (owner report, 2026-12-12).
+//
+// Every number on that screen was read from the local `history_table`, so clearing the
+// app's cache zeroed the whole journey - for every listener at once - while Supabase
+// still held every play in `track_plays` and `/api/me/stats/detail` had been returning
+// the same figures since round 5. The screen simply never read them.
+//
+// The fix keeps ONE calculation (`computeListeningActivity`) and adds a second SOURCE:
+// the account's daily rows are mapped into the same per-day shape the local query
+// produces. These tests pin the mapping and the preference order.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sangeet/provider/history/listening_activity.dart';
+import 'package:sangeet/provider/history/top.dart';
+import 'package:sangeet/services/sync/user_data_api.dart';
+
+void main() {
+  final source = File(
+    'lib/provider/history/listening_activity.dart',
+  ).readAsStringSync();
+
+  group('the account rows become the same per-day map as the device rows', () {
+    test('plays and minutes are summed per day', () {
+      final perDay = perDayFromAccountDaily([
+        (date: '2026-12-10', plays: 2, seconds: 180),
+        (date: '2026-12-10', plays: 1, seconds: 60),
+        (date: '2026-12-11', plays: 4, seconds: 600),
+      ]);
+
+      final d10 = DateTime(2026, 12, 10);
+      final d11 = DateTime(2026, 12, 11);
+      expect(perDay[d10]?.plays, 3);
+      expect(perDay[d10]?.minutes, 4); // 240 s
+      expect(perDay[d11]?.plays, 4);
+      expect(perDay[d11]?.minutes, 10); // 600 s
+    });
+
+    test('a malformed date is skipped rather than throwing', () {
+      final perDay = perDayFromAccountDaily([
+        (date: 'not-a-date', plays: 9, seconds: 900),
+        (date: '2026-12-10', plays: 1, seconds: 60),
+      ]);
+      expect(perDay.length, 1);
+      expect(perDay[DateTime(2026, 12, 10)]?.plays, 1);
+    });
+
+    test('negative values cannot corrupt the totals', () {
+      final perDay = perDayFromAccountDaily([
+        (date: '2026-12-10', plays: -5, seconds: -600),
+      ]);
+      expect(perDay[DateTime(2026, 12, 10)]?.plays, 0);
+      expect(perDay[DateTime(2026, 12, 10)]?.minutes, 0);
+    });
+
+    test('the account map drives the SAME calculation as the local map', () {
+      // The point of the mapping: both sources end up in computeListeningActivity,
+      // so a play and a minute mean one thing on this screen.
+      final now = DateTime(2026, 12, 12, 10);
+      final perDay = perDayFromAccountDaily([
+        // Three CONSECUTIVE days ending on 'now' below, so the streak is a real one.
+        (date: '2026-12-10', plays: 3, seconds: 540),
+        (date: '2026-12-11', plays: 2, seconds: 300),
+        (date: '2026-12-12', plays: 5, seconds: 900),
+      ]);
+
+      final activity = computeListeningActivity(
+        perDay: perDay,
+        now: now,
+        range: HistoryDuration.days30,
+      );
+
+      expect(activity.plays, 10);
+      expect(activity.totalMinutes, 29); // 1740 s
+      expect(activity.devotionalDays, 3);
+      expect(activity.currentStreakDays, 3,
+          reason: 'three consecutive days ending today');
+    });
+  });
+
+  group('the account is preferred, the device is the fallback', () {
+    test('the provider reads the account first', () {
+      expect(source.contains('accountListeningDetailProvider'), isTrue);
+      final accountAt = source.indexOf('accountListeningDetailProvider');
+      final localAt = source.indexOf('database.customSelect', accountAt);
+      expect(accountAt, greaterThan(0));
+      expect(localAt, greaterThan(accountAt),
+          reason: 'the account branch must come before the local query');
+    });
+
+    test('an account with no daily rows falls through to the device', () {
+      expect(source.contains('account.daily.isNotEmpty'), isTrue);
+    });
+
+    test('a failed account read does not blank the screen', () {
+      // The account branch is wrapped, so an offline or consent-off device still shows
+      // its own history instead of zeros.
+      final accountAt = source.indexOf('accountListeningDetailProvider');
+      final region = source.substring((accountAt - 200).clamp(0, accountAt), accountAt + 200);
+      expect(region.contains('try {'), isTrue);
+      expect(source.contains('} catch (_) {'), isTrue);
+    });
+  });
+}

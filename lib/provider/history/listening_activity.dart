@@ -2,7 +2,9 @@ import 'package:drift/drift.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:sangeet/modules/home/sections/featured_playlists.dart';
 import 'package:sangeet/provider/database/database.dart';
+import 'package:sangeet/provider/history/synced_stats.dart';
 import 'package:sangeet/provider/history/top.dart';
+import 'package:sangeet/services/sync/user_data_api.dart';
 
 /// One calendar day of listening, as the Analytics screen charts it.
 class ListeningDay {
@@ -351,7 +353,34 @@ FavouriteDeity? computeFavouriteDeity({
 /// Days are bucketed in SQL so the watch stream carries one row per day instead
 /// of re-reading the whole history on every play.
 final listeningActivityProvider =
-    StreamProvider.family<ListeningActivity, HistoryDuration>((ref, range) {
+    StreamProvider.family<ListeningActivity, HistoryDuration>((ref, range) async* {
+  // THE ACCOUNT COMES FIRST (owner report, 2026-12-12).
+  //
+  // Every figure on this screen used to come from the DEVICE's `history_table`, so
+  // clearing the app's cache set the whole journey to zero - for every listener at
+  // once - even though Supabase still held every play in `track_plays` and
+  // `/api/me/stats/detail` had been returning them since round 5.
+  //
+  // The account's own rows are now preferred, and the local table remains the
+  // fallback for the cases where the account genuinely cannot answer: signed out, no
+  // analytics consent, offline, no API base, or an account that has never recorded a
+  // play. The maths is the SAME `computeListeningActivity` in both branches, so the
+  // two sources cannot describe a play or a minute differently.
+  try {
+    final account = await ref.watch(accountListeningDetailProvider.future);
+    if (account != null && account.daily.isNotEmpty) {
+      yield computeListeningActivity(
+        perDay: perDayFromAccountDaily(account.daily),
+        now: DateTime.now(),
+        range: range,
+      );
+      return;
+    }
+  } catch (_) {
+    // A failed account read falls through to the device's own history rather than
+    // leaving the screen empty.
+  }
+
   final database = ref.watch(databaseProvider);
 
   final query = database.customSelect(
@@ -368,7 +397,9 @@ final listeningActivityProvider =
     ''',
   );
 
-  return query.watch().map((rows) {
+  // The device's own rows, streamed exactly as before, so this branch keeps updating
+  // live while the listener is playing.
+  yield* query.watch().map((rows) {
     final perDay = <DateTime, ({int plays, int minutes})>{};
     for (final row in rows) {
       final rawDay = row.data['day']?.toString();
@@ -451,3 +482,38 @@ final favouriteDeityProvider =
     ],
   );
 });
+
+/// Builds the per-day map [computeListeningActivity] needs from the ACCOUNT's daily
+/// rows (`/api/me/stats/detail`).
+///
+/// ## Why this exists (owner report, 2026-12-12)
+/// Every number on My Bhakti was read from the DEVICE's local `history_table`. Clearing
+/// the app's cache deletes that table, so every listener's journey went to zero at once
+/// while Supabase still held all of their plays in `track_plays`. The server has been
+/// returning the same numbers through `/api/me/stats/detail` since round 5 - the screen
+/// simply never read them.
+///
+/// The maths is untouched: this only turns the account's rows into the same
+/// `Map<DateTime, ({int plays, int minutes})>` the local query produces, and the SAME
+/// [computeListeningActivity] runs on it. One calculation, two sources, so the two can
+/// never disagree about what a play or a minute means.
+///
+/// Rows with an unparsable date are skipped rather than throwing: a malformed date must
+/// never blank the screen.
+Map<DateTime, ({int plays, int minutes})> perDayFromAccountDaily(
+  Iterable<AccountListeningDay> daily,
+) {
+  final perDay = <DateTime, ({int plays, int minutes})>{};
+  for (final row in daily) {
+    final parsed = DateTime.tryParse(row.date);
+    if (parsed == null) continue;
+    final day = DateTime(parsed.year, parsed.month, parsed.day);
+    final existing = perDay[day];
+    final seconds = row.seconds < 0 ? 0 : row.seconds;
+    perDay[day] = (
+      plays: (existing?.plays ?? 0) + (row.plays < 0 ? 0 : row.plays),
+      minutes: (existing?.minutes ?? 0) + (seconds / 60).round(),
+    );
+  }
+  return perDay;
+}
