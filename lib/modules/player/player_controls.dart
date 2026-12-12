@@ -163,7 +163,7 @@ class PlayerControls extends HookConsumerWidget {
                               : context.l10n.shuffle_playlist,
                         ),
                       ).call,
-                      child: PlayerCircleShell(
+                      child: PlayerCircleShell(ring: true, 
                         child: IconButton(
                           size: buttonSize,
                           icon: PlayerGlyph(
@@ -188,7 +188,7 @@ class PlayerControls extends HookConsumerWidget {
                     tooltip: TooltipContainer(
                       child: Text(context.l10n.previous_track),
                     ).call,
-                    child: PlayerCircleShell(
+                    child: PlayerCircleShell(ring: true, 
                       child: IconButton.ghost(
                         size: buttonSize,
                         enabled: !isFetchingActiveTrack,
@@ -228,7 +228,7 @@ class PlayerControls extends HookConsumerWidget {
                     tooltip:
                         TooltipContainer(child: Text(context.l10n.next_track))
                             .call,
-                    child: PlayerCircleShell(
+                    child: PlayerCircleShell(ring: true, 
                       child: IconButton.ghost(
                         size: buttonSize,
                         icon: const PlayerGlyph(SangeetIcons.skipForward),
@@ -252,7 +252,7 @@ class PlayerControls extends HookConsumerWidget {
                                   : "",
                         ),
                       ).call,
-                      child: PlayerCircleShell(
+                      child: PlayerCircleShell(ring: true, 
                         child: IconButton(
                           size: buttonSize,
                           icon: PlayerGlyph(

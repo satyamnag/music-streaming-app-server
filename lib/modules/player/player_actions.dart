@@ -79,7 +79,7 @@ class PlayerActions extends HookConsumerWidget {
         if (showQueue)
           Tooltip(
             tooltip: TooltipContainer(child: Text(context.l10n.queue)).call,
-            child: PlayerCircleShell(
+            child: PlayerCircleShell(ring: true, 
               child: IconButton.ghost(
                 icon: const PlayerGlyph(SangeetIcons.queue),
                 enabled: playlist.activeTrack != null,
@@ -119,7 +119,7 @@ class PlayerActions extends HookConsumerWidget {
         // hunting for another copy of the song on a different source, the listener
         // keeps this one on the device and plays it with no network at all.
         if (playlist.activeTrack != null)
-          PlayerCircleShell(
+          PlayerCircleShell(ring: true, 
             child: TrackDownloadButton(
               track: playlist.activeTrack!,
               size: kPlayerDownloadButtonSize,
@@ -134,7 +134,7 @@ class PlayerActions extends HookConsumerWidget {
         // download, timer, heart, add-to-playlist, share. The timer therefore sits
         // directly after download, which is why the three blocks that used to
         // precede it are emitted after it below.
-        PlayerCircleShell(
+        PlayerCircleShell(ring: true, 
           child: AdaptivePopSheetList<Duration>(
             tooltip: context.l10n.sleep_timer,
             offset: Offset(0, -50 * (sleepTimerEntries.values.length + 2)),
@@ -227,7 +227,7 @@ class PlayerActions extends HookConsumerWidget {
         // after it, so the line reads download, timer, heart, add-to-playlist,
         // share (wallpaper, when an admin uploaded any, follows).
         if (playlist.activeTrack != null && !isLocalTrack)
-          PlayerCircleShell(
+          PlayerCircleShell(ring: true, 
             child: LocalTrackHeartButton(
               track: playlist.activeTrack!,
               // Same button metric as the transport row, so the like control is
@@ -245,7 +245,7 @@ class PlayerActions extends HookConsumerWidget {
             tooltip: TooltipContainer(
               child: Text(context.l10n.add_to_playlist),
             ).call,
-            child: PlayerCircleShell(
+            child: PlayerCircleShell(ring: true, 
               child: IconButton.ghost(
                 enabled: playlist.activeTrack != null,
                 icon: const PlayerGlyph(SangeetIcons.playlistAdd),
@@ -264,7 +264,7 @@ class PlayerActions extends HookConsumerWidget {
         if (showShare && playlist.activeTrack != null)
           Tooltip(
             tooltip: TooltipContainer(child: Text(context.l10n.share)).call,
-            child: PlayerCircleShell(
+            child: PlayerCircleShell(ring: true, 
               child: IconButton.ghost(
                 icon: const PlayerGlyph(SangeetIcons.share),
                 onPressed: () {

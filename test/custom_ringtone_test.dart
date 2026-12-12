@@ -88,7 +88,9 @@ void main() {
     test('a full-length source is REQUIRED, with no clip fallback', () {
       expect(source.contains('sources.source == null'), isTrue);
       expect(
-        source.contains('_RingtoneBuilder(sourcePath: sources.source!)'),
+        // The call now also carries the track name (the saved file's name), so the
+        // assertion pins the source argument rather than the whole call spelling.
+        source.contains('sourcePath: sources.source!'),
         isTrue,
       );
       // The short clip must not be used anywhere in this flow any more.

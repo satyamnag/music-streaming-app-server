@@ -292,13 +292,18 @@ class PlayerView extends HookConsumerWidget {
                         Expanded(
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: _PlayerTextAction(
-                              icon: SangeetIcons.queue,
-                              label: context.l10n.queue,
-                              onPressed: () {
-                                if (!context.mounted) return;
-                                context.pushRoute(const PlayerQueueRoute());
-                              },
+                            // The owner's reference (2026-12-12) puts each of these
+                            // three actions in a thin rounded PILL, matching the rings
+                            // on the two rows above.
+                            child: _PlayerPill(
+                              child: _PlayerTextAction(
+                                icon: SangeetIcons.queue,
+                                label: context.l10n.queue,
+                                onPressed: () {
+                                  if (!context.mounted) return;
+                                  context.pushRoute(const PlayerQueueRoute());
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -311,21 +316,25 @@ class PlayerView extends HookConsumerWidget {
                         // enough for "Add Ringtone" on a 720 px device.
                         const Expanded(
                           child: Center(
-                            child: RingtoneActionButton(showLabel: true),
+                            child: _PlayerPill(
+                              child: RingtoneActionButton(showLabel: true),
+                            ),
                           ),
                         ),
                         Expanded(
                           child: Align(
                             alignment: Alignment.centerRight,
-                            child: _PlayerTextAction(
-                              icon: SangeetIcons.music,
-                              label: context.l10n.lyrics,
-                              // Glyph on the OUTSIDE, so it mirrors the Queue item.
-                              iconAfterLabel: true,
-                              onPressed: () {
-                                if (!context.mounted) return;
-                                context.pushRoute(const PlayerLyricsRoute());
-                              },
+                            child: _PlayerPill(
+                              child: _PlayerTextAction(
+                                icon: SangeetIcons.music,
+                                label: context.l10n.lyrics,
+                                // Glyph on the OUTSIDE, so it mirrors the Queue item.
+                                iconAfterLabel: true,
+                                onPressed: () {
+                                  if (!context.mounted) return;
+                                  context.pushRoute(const PlayerLyricsRoute());
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -539,4 +548,34 @@ double playerHeaderTopInset(MediaQueryData mediaQuery, double scale) {
   final safe = statusBar.isFinite && statusBar > 0 ? statusBar : 0.0;
   final gap = kPlayerHeaderGap * (scale > 0 ? scale : 1);
   return safe + gap;
+}
+
+/// The thin rounded outline around one of the player's three bottom actions
+/// (owner reference, 2026-12-12).
+///
+/// It is a plain `Container` rather than a button so it never competes for the tap:
+/// the action inside keeps its own gesture, enabled state and semantics, and the pill
+/// only paints. Transparent fill, hairline border, fully rounded - the same treatment
+/// [PlayerCircleShell] gives the two rows above, in pill form.
+class _PlayerPill extends StatelessWidget {
+  final Widget child;
+
+  const _PlayerPill({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0x00000000),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: theme.colorScheme.border,
+          width: kPlayerRingStroke,
+        ),
+      ),
+      child: child,
+    );
+  }
 }
