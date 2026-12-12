@@ -222,7 +222,10 @@ class _NotificationTile extends StatelessWidget {
                       Expanded(
                         child: Text(
                           entry.title,
-                          maxLines: 2,
+                          // Three lines of headline. A one-line title (the usual case)
+                          // looks identical to before - the extra room only matters for
+                          // a long one, and the body below carries the full message.
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: theme.typography.p.copyWith(
                             fontWeight:
@@ -241,10 +244,17 @@ class _NotificationTile extends StatelessWidget {
                   ),
                   if (entry.body != null && entry.body!.trim().isNotEmpty) ...[
                     const Gap(2),
+                    // THE FULL MESSAGE, never a preview (owner report, 2026-12-12:
+                    // "full onesignal push notification is not showing"). The inbox
+                    // clipped the body to three lines with an ellipsis, so a push written
+                    // in the dashboard arrived intact and was then cut off on screen.
+                    //
+                    // No maxLines and no overflow: the row is a plain Container in a
+                    // scrollable list with no height constraint, so it grows to whatever
+                    // the message needs. The stored body was already complete - the
+                    // truncation was only ever here.
                     Text(
                       entry.body!,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
                       style: theme.typography.small.copyWith(
                         color: theme.colorScheme.mutedForeground,
                       ),
