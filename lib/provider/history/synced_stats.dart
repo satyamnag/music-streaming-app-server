@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'package:sangeet/provider/auth/clerk_auth_provider.dart';
 import 'package:sangeet/services/sync/user_data_api.dart';
 import 'package:sangeet/services/sync/user_data_sync.dart';
 
@@ -86,6 +87,10 @@ final syncedListeningStatsProvider =
     FutureProvider<SyncedListeningStats?>((ref) async {
   // Rebuild whenever the consent decision changes.
   ref.watch(analyticsConsentTickProvider);
+  // Re-run when the listener signs in or out. Without this the provider keeps the
+  // answer it gave while signed OUT (null), so after clearing the cache and signing
+  // back in the screen would still show zeros until a restart.
+  ref.watch(clerkAuthProvider);
   if (!UserDataSync.instance.isConfigured) return null;
   // The account's own decision, restored once per session: a cleared cache or a fresh
   // install starts with consent OFF locally, and without this the read below would be
@@ -112,6 +117,7 @@ final syncedListeningStatsProvider =
 final accountListeningDetailProvider =
     FutureProvider<AccountListeningDetail?>((ref) async {
   ref.watch(analyticsConsentTickProvider);
+  ref.watch(clerkAuthProvider);
   if (!UserDataSync.instance.isConfigured) return null;
   await UserDataSync.instance.restoreConsentIfUnknown();
   if (!UserDataSync.instance.hasConsent) return null;

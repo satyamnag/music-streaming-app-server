@@ -17,6 +17,8 @@ import 'package:sangeet/provider/history/top.dart';
 import 'package:sangeet/services/sync/user_data_api.dart';
 
 void main() {
+  authDependencyTests();
+
   consentRestoreTests();
 
   final source = File(
@@ -146,6 +148,29 @@ void consentRestoreTests() {
       expect(before.contains('restoreConsentIfUnknown'),
           isTrue,
           reason: 'the restore must precede the consent gate');
+    }
+  });
+}
+
+// After a wipe the listener must sign in again, and these providers had already
+// answered "null" while signed out. Riverpod caches that answer, so without a
+// dependency on the auth state the screen would keep showing zeros until a restart.
+void authDependencyTests() {
+  final stats = File('lib/provider/history/synced_stats.dart').readAsStringSync();
+
+  test('both account readers re-run when the sign-in state changes', () {
+    final watches = RegExp(r'ref\.watch\(clerkAuthProvider\);').allMatches(stats).length;
+    expect(watches, greaterThanOrEqualTo(2),
+        reason: 'each account provider needs the auth dependency');
+    expect(stats.contains("import 'package:sangeet/provider/auth/clerk_auth_provider.dart';"),
+        isTrue);
+  });
+
+  test('the auth dependency is declared before the consent gate', () {
+    for (final gate in RegExp(r'if \(!UserDataSync\.instance\.hasConsent\) return null;')
+        .allMatches(stats)) {
+      final before = stats.substring((gate.start - 600).clamp(0, gate.start), gate.start);
+      expect(before.contains('ref.watch(clerkAuthProvider)'), isTrue);
     }
   });
 }
