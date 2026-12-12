@@ -145,6 +145,19 @@ String formatRingtoneStart(int ms) {
   return '$m:${s.toString().padLeft(2, '0')}.${cs.toString().padLeft(2, '0')}';
 }
 
+/// `mm:ss` for the preview countdown beside the Preview button.
+///
+/// Ceiling rather than floor, and two digits each, so the last second of a window reads
+/// "00:01" and the display reaches "00:00" only when the audition is over - a floor would
+/// show "00:00" for a second while the audio was still playing.
+String formatRingtoneCountdown(double milliseconds) {
+  final ms = milliseconds.isFinite && milliseconds > 0 ? milliseconds : 0.0;
+  final totalSeconds = (ms / 1000).ceil();
+  final m = totalSeconds ~/ 60;
+  final s = totalSeconds % 60;
+  return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+}
+
 /// The custom-ringtone builder.
 ///
 /// Designed around the three things the listener does, in order: choose a length,
@@ -172,9 +185,42 @@ class _RingtoneBuilder extends HookWidget {
     final previewing = useState(false);
     final preview = useMemoized(RingtonePreview.new, const []);
 
-    // A sheet that closes mid-audition must not leave a player running.
+    // How much of the window is left, shown beside the Preview button (owner's
+    // reference, 2026-12-12: "put a timer here"). Cosmetic: the audition already stops
+    // itself at the window's end - this only shows the listener how long the piece they
+    // are hearing actually is.
+    final previewRemainingMs = useState<double>(0);
+    final countdownTimer = useRef<Timer?>(null);
+
+    void stopCountdown() {
+      countdownTimer.value?.cancel();
+      countdownTimer.value = null;
+      previewRemainingMs.value = 0;
+    }
+
+    void startCountdown(int windowMs) {
+      stopCountdown();
+      previewRemainingMs.value = windowMs.toDouble();
+      countdownTimer.value = Timer.periodic(
+        const Duration(milliseconds: 200),
+        (timer) {
+          final left = previewRemainingMs.value - 200;
+          if (left <= 0) {
+            timer.cancel();
+            countdownTimer.value = null;
+            previewRemainingMs.value = 0;
+          } else {
+            previewRemainingMs.value = left;
+          }
+        },
+      );
+    }
+
+    // A sheet that closes mid-audition must not leave a player or a timer running.
     useEffect(() {
       return () {
+        countdownTimer.value?.cancel();
+        countdownTimer.value = null;
         unawaited(preview.dispose());
       };
     }, const []);
@@ -208,11 +254,12 @@ class _RingtoneBuilder extends HookWidget {
     void setStart(int value) {
       if (previewing.value) {
         previewing.value = false;
+        stopCountdown();
         unawaited(preview.stop());
       }
       // Snap to the step so the readout is EXACTLY the value that will be cut: a
-      // slider drag would otherwise produce a start like 12,347 ms while the
-      // readout says 12.34.
+      // drag would otherwise produce a start like 12,347 ms while the readout says
+      // 12.34.
       final snapped = (value / kRingtoneStepMs).round() * kRingtoneStepMs;
       startMs.value = snapped.clamp(0, maxStart);
     }
@@ -220,6 +267,7 @@ class _RingtoneBuilder extends HookWidget {
     Future<void> togglePreview() async {
       if (previewing.value) {
         previewing.value = false;
+        stopCountdown();
         await preview.stop();
         return;
       }
@@ -239,17 +287,20 @@ class _RingtoneBuilder extends HookWidget {
         }
       }
       previewing.value = true;
+      startCountdown(lengthMs.value);
       final started = await preview.play(
         url: url,
         startMs: start,
         durationMs: lengthMs.value,
         onStopped: () {
           previewing.value = false;
+          stopCountdown();
           if (wasPlaying) unawaited(audioPlayer.resume());
         },
       );
       if (!started) {
         previewing.value = false;
+        stopCountdown();
         if (wasPlaying) unawaited(audioPlayer.resume());
         error.value = 'Could not preview this window. Check your connection and '
             'try again.';
@@ -337,21 +388,21 @@ class _RingtoneBuilder extends HookWidget {
             ],
           ),
           const Gap(8),
-          // The whole song as a bar, with the chosen window drawn on it. This is
-          // the "where am I" view; the slider below is the control.
+          // The whole song as a bar, with the chosen window drawn on it - and, since
+          // the owner's 2026-12-12 revision, the CONTROL as well: dragging it slides
+          // the window, and the separate horizontal slider that used to sit under it
+          // is gone (the reference marks it "remove this horizontal slider").
           _TimelineBar(
             totalMs: totalMs,
             startMs: start,
             lengthMs: lengthMs.value,
-          ),
-          const Gap(4),
-          Slider(
-            min: 0,
-            max: (maxStart / 1000).clamp(0.001, double.infinity).toDouble(),
-            value: SliderValue.single(
-              (start / 1000).clamp(0, maxStart / 1000).toDouble(),
-            ),
-            onChanged: (value) => setStart((value.value * 1000).round()),
+            onScrub: (fraction) {
+              // The window follows the finger: the touch becomes the window's centre,
+              // clamped so it can never poke past either end of the song.
+              final target =
+                  (fraction * totalMs).round() - lengthMs.value ~/ 2;
+              setStart(target);
+            },
           ),
           // The precise control: 10 ms per press, with the readout in the same
           // units, so a press always changes a digit the listener can see.
@@ -401,35 +452,39 @@ class _RingtoneBuilder extends HookWidget {
               ),
             ),
           ),
-          const Gap(10),
+          const Gap(14),
 
-          // Jump buttons, for the two places people actually want.
+          // ---- 3. Hear it --------------------------------------------------
+          // The preview button and, while it plays, the time left in the window. The
+          // "To the start" / "To the end" pair that used to sit above this is gone
+          // (owner's reference, 2026-12-12): the draggable bar and the 10 ms stepper
+          // already reach both ends, so the two buttons were redundant.
           Row(
             children: [
               Expanded(
                 child: Button.secondary(
-                  onPressed: maxStart > 0 ? () => setStart(0) : null,
-                  child: const Text('To the start'),
+                  onPressed: busy.value ? null : togglePreview,
+                  leading: Icon(
+                    previewing.value ? SangeetIcons.pause : SangeetIcons.play,
+                  ),
+                  child: Text(
+                    previewing.value ? 'Stop preview' : 'Preview this piece',
+                  ),
                 ),
               ),
-              const Gap(8),
-              Expanded(
-                child: Button.secondary(
-                  onPressed: maxStart > 0 ? () => setStart(maxStart) : null,
-                  child: const Text('To the end'),
+              if (previewing.value) ...[
+                const Gap(10),
+                // Tabular figures so the countdown does not jitter as digits change.
+                Text(
+                  formatRingtoneCountdown(previewRemainingMs.value),
+                  style: theme.typography.h4.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
+              ],
             ],
-          ),
-          const Gap(14),
-
-          // ---- 3. Hear it --------------------------------------------------
-          Button.secondary(
-            onPressed: busy.value ? null : togglePreview,
-            leading: Icon(
-              previewing.value ? SangeetIcons.pause : SangeetIcons.play,
-            ),
-            child: Text(previewing.value ? 'Stop preview' : 'Preview this piece'),
           ),
           if (error.value != null) ...[
             const Gap(8),
@@ -598,7 +653,9 @@ class _StepButton extends StatelessWidget {
   }
 }
 
-/// The whole song as a bar, with the chosen window highlighted.
+/// The whole song as a bar, with the chosen window highlighted — and, since the owner's
+/// 2026-12-12 revision, the CONTROL: dragging anywhere on it slides the window, so the
+/// separate horizontal slider underneath was removed.
 ///
 /// Drawn with plain boxes inside a LayoutBuilder rather than a painter: the shape is
 /// two rounded rectangles, and this way the window's geometry is exact at any width
@@ -608,10 +665,14 @@ class _TimelineBar extends StatelessWidget {
   final int startMs;
   final int lengthMs;
 
+  /// Where the listener is dragging, as a fraction (0..1) of the whole song.
+  final ValueChanged<double>? onScrub;
+
   const _TimelineBar({
     required this.totalMs,
     required this.startMs,
     required this.lengthMs,
+    this.onScrub,
   });
 
   @override
@@ -626,34 +687,52 @@ class _TimelineBar extends StatelessWidget {
         final left = (startMs / total) * width;
         final windowWidth = (lengthMs / total) * width;
 
-        return SizedBox(
-          height: height,
-          width: width,
-          child: Stack(
-            children: [
-              // The song.
-              Container(
-                height: height,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.muted.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: theme.colorScheme.border),
-                ),
-              ),
-              // The chosen window.
-              Positioned(
-                left: left.clamp(0, width),
-                top: 0,
-                bottom: 0,
-                width: windowWidth.clamp(2.0, width),
-                child: Container(
+        /// Maps a touch inside the bar to a 0..1 position in the song.
+        void scrub(Offset localPosition) {
+          if (onScrub == null || width <= 0) return;
+          onScrub!((localPosition.dx / width).clamp(0.0, 1.0));
+        }
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: onScrub == null
+              ? null
+              : (details) => scrub(details.localPosition),
+          onHorizontalDragStart: onScrub == null
+              ? null
+              : (details) => scrub(details.localPosition),
+          onHorizontalDragUpdate: onScrub == null
+              ? null
+              : (details) => scrub(details.localPosition),
+          child: SizedBox(
+            height: height,
+            width: width,
+            child: Stack(
+              children: [
+                // The song.
+                Container(
+                  height: height,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
+                    color: theme.colorScheme.muted.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: theme.colorScheme.border),
                   ),
                 ),
-              ),
-            ],
+                // The chosen window.
+                Positioned(
+                  left: left.clamp(0, width),
+                  top: 0,
+                  bottom: 0,
+                  width: windowWidth.clamp(2.0, width),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

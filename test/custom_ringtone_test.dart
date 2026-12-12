@@ -14,6 +14,8 @@ import 'package:sangeet/modules/player/ringtone_options.dart';
 import 'package:sangeet/services/ringtone/ringtone_clip.dart';
 
 void main() {
+  revisedBuilderTests();
+
   group('the start point is adjustable in hundredths of a second', () {
     test('the step is 10 ms', () {
       expect(kRingtoneStepMs, 10);
@@ -104,9 +106,81 @@ void main() {
       expect(RingtoneRules.maxDurationMs, 30000);
     });
 
-    test('the slider snaps to the step, so the readout is exact', () {
+    test('a DRAG snaps to the step, so the readout is exact', () {
       expect(source.contains('(value / kRingtoneStepMs).round() * kRingtoneStepMs'),
           isTrue);
+    });
+  });
+}
+
+// The owner's 2026-12-12 revision of the builder sheet:
+//  * the separate horizontal slider is REMOVED - users slide the timeline bar itself;
+//  * the "To the start" / "To the end" buttons are REMOVED;
+//  * a countdown timer is added beside the Preview button.
+void revisedBuilderTests() {
+  final source =
+      File('lib/modules/player/ringtone_options.dart').readAsStringSync();
+
+  group('the timeline bar is the control', () {
+    test('the separate slider is gone', () {
+      expect(source.contains('Slider('), isFalse);
+      expect(source.contains('SliderValue.single'), isFalse);
+    });
+
+    test('the bar accepts a scrub', () {
+      expect(source.contains('onScrub'), isTrue);
+      expect(source.contains('onHorizontalDragUpdate'), isTrue);
+      expect(source.contains('onTapDown'), isTrue);
+    });
+
+    test('scrubbing still snaps to the 10 ms step', () {
+      // A drag can land on any millisecond; the readout must still be the value that
+      // will be cut, so every change goes through setStart -> the step snap.
+      expect(source.contains('final snapped = (value / kRingtoneStepMs).round() * kRingtoneStepMs;'),
+          isTrue);
+    });
+  });
+
+  group('the jump buttons are gone', () {
+    test('neither label survives', () {
+      expect(source.contains("'To the start'"), isFalse);
+      expect(source.contains("'To the end'"), isFalse);
+    });
+  });
+
+  group('the preview countdown', () {
+    test('reads as mm:ss', () {
+      expect(formatRingtoneCountdown(1000), '00:01');
+      expect(formatRingtoneCountdown(27000), '00:27');
+      expect(formatRingtoneCountdown(61000), '01:01');
+      expect(formatRingtoneCountdown(300000), '05:00');
+    });
+
+    test('a partial second rounds UP, so 00:00 means finished', () {
+      expect(formatRingtoneCountdown(1), '00:01');
+      expect(formatRingtoneCountdown(999), '00:01');
+      expect(formatRingtoneCountdown(1001), '00:02');
+    });
+
+    test('zero, negative and nonsense values read 00:00', () {
+      expect(formatRingtoneCountdown(0), '00:00');
+      expect(formatRingtoneCountdown(-500), '00:00');
+      expect(formatRingtoneCountdown(double.nan), '00:00');
+      expect(formatRingtoneCountdown(double.infinity), '00:00');
+    });
+
+    test('the sheet shows the countdown beside Preview', () {
+      expect(source.contains('formatRingtoneCountdown(previewRemainingMs.value)'),
+          isTrue);
+    });
+
+    test('the timer is cancelled when the preview stops and when the sheet closes', () {
+      // A timer that outlives the audition would keep ticking on a closed sheet.
+      final cancels =
+          RegExp(r'countdownTimer\.value\?\.cancel\(\);').allMatches(source).length;
+      expect(cancels, greaterThanOrEqualTo(2),
+          reason: 'dispose effect + stopCountdown');
+      expect(source.contains('void stopCountdown()'), isTrue);
     });
   });
 }
