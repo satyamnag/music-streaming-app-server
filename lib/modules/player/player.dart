@@ -101,8 +101,27 @@ class PlayerView extends HookConsumerWidget {
         child: Scaffold(
           backgroundColor: Colors.transparent,
           headers: [
-            SafeArea(
-              bottom: false,
+            // The header's two controls must clear the STATUS BAR (owner report,
+            // 2026-12-12): the collapse arrow and the (i) button were drawn level with
+            // the battery icon, which overlapped them.
+            //
+            // `MediaQuery.padding` is what SafeArea consumes, and an ancestor (the
+            // sliding panel / Scaffold header) can zero it - which is exactly how a
+            // SafeArea here ended up applying nothing. `viewPadding` is the device's
+            // own inset and cannot be removed, so the row is positioned from it
+            // directly, plus a small gap so the controls are not flush against the
+            // status bar.
+            Padding(
+              padding: EdgeInsets.only(
+                top: playerHeaderTopInset(
+                  MediaQuery.of(context),
+                  Theme.of(context).scaling,
+                ),
+                // Horizontal insets are kept so a landscape display cutout still
+                // pushes the controls inward, exactly as the replaced SafeArea did.
+                left: MediaQuery.of(context).viewPadding.left,
+                right: MediaQuery.of(context).viewPadding.right,
+              ),
               child: TitleBar(
                 surfaceOpacity: 0,
                 surfaceBlur: 0,
@@ -495,4 +514,29 @@ class _ToggleButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Gap the full player keeps between the status bar and its own top controls, at
+/// scale 1.
+const double kPlayerHeaderGap = 6;
+
+/// Top inset the full player's header must clear.
+///
+/// ## Why the player does not just use SafeArea (owner report, 2026-12-12)
+/// The collapse arrow and the (i) button were drawn level with the status bar's battery
+/// icon, so the two overlapped. The header WAS wrapped in `SafeArea`, but `SafeArea`
+/// consumes `MediaQuery.padding` - and an ancestor (the player's sliding panel /
+/// Scaffold header) had already zeroed it, so the SafeArea applied nothing at all.
+///
+/// `viewPadding` is the device's own inset and survives
+/// `MediaQuery.removePadding`, so it always describes the real status bar. The result is
+/// that inset plus [kPlayerHeaderGap], which is why the controls sit just below the
+/// status icons instead of on top of them.
+///
+/// Pure, so the relationship is testable without a device.
+double playerHeaderTopInset(MediaQueryData mediaQuery, double scale) {
+  final statusBar = mediaQuery.viewPadding.top;
+  final safe = statusBar.isFinite && statusBar > 0 ? statusBar : 0.0;
+  final gap = kPlayerHeaderGap * (scale > 0 ? scale : 1);
+  return safe + gap;
 }
