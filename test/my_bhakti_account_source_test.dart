@@ -17,6 +17,8 @@ import 'package:sangeet/provider/history/top.dart';
 import 'package:sangeet/services/sync/user_data_api.dart';
 
 void main() {
+  playDurationTests();
+
   authDependencyTests();
 
   consentRestoreTests();
@@ -172,5 +174,30 @@ void authDependencyTests() {
       final before = stats.substring((gate.start - 600).clamp(0, gate.start), gate.start);
       expect(before.contains('ref.watch(clerkAuthProvider)'), isTrue);
     }
+  });
+}
+
+// The third piece of the cache-clear investigation (found on the device, 2026-12-12):
+// the account had 20 plays but ZERO total seconds, because the app uploaded plays
+// without their duration. My Bhakti reads the account now, so Listening Time was 0.0 h
+// while "Songs Played" was 20.
+void playDurationTests() {
+  final player = File('lib/provider/audio_player/audio_player.dart').readAsStringSync();
+  final recorder = File('lib/services/sync/play_recorder.dart').readAsStringSync();
+
+  test('the play is recorded WITH its duration', () {
+    expect(player.contains('PlayRecorder.instance.record('), isTrue);
+    expect(
+      player.contains('seconds: track.durationMs <= 0 ? 0 : track.durationMs / 1000'),
+      isTrue,
+      reason: 'a play uploaded without seconds leaves the account time at zero',
+    );
+    // The bare id-only call must be gone.
+    expect(player.contains('PlayRecorder.instance.record(track.id);'), isFalse);
+  });
+
+  test('the recorder still accepts the duration', () {
+    expect(recorder.contains('void record(String trackId, {double seconds = 0'),
+        isTrue);
   });
 }

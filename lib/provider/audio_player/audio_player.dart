@@ -653,7 +653,21 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   void _recordPlayStart(SangeetTrackObject? track) {
     try {
       if (track == null) return;
-      PlayRecorder.instance.record(track.id);
+      // THE DURATION MUST TRAVEL WITH THE PLAY (owner report, 2026-12-12).
+      //
+      // This used to send the id alone, so every uploaded row carried
+      // `seconds = 0`. The account therefore counted the plays correctly (20 songs,
+      // 4 devotional days) while its TOTAL TIME was zero - and because My Bhakti now
+      // reads the account, Listening Time showed 0.0 h and the chart was empty.
+      //
+      // The local computation has always used the track's nominal length ("minutes
+      // listened" = the sum of the full lengths of the tracks played). Sending the
+      // same number here makes the two sources mean the same thing, which is the whole
+      // point of one calculation over two sources.
+      PlayRecorder.instance.record(
+        track.id,
+        seconds: track.durationMs <= 0 ? 0 : track.durationMs / 1000,
+      );
     } catch (_) {
       // Losing one count is cosmetic; breaking the play button is not.
     }
