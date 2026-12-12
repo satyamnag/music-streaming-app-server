@@ -17,6 +17,8 @@ import 'package:sangeet/provider/history/top.dart';
 import 'package:sangeet/services/sync/user_data_api.dart';
 
 void main() {
+  consentRestoreTests();
+
   final source = File(
     'lib/provider/history/listening_activity.dart',
   ).readAsStringSync();
@@ -101,5 +103,49 @@ void main() {
       expect(region.contains('try {'), isTrue);
       expect(source.contains('} catch (_) {'), isTrue);
     });
+  });
+}
+
+// The second half of the cache-clear bug (found on the device, 2026-12-12): the local
+// consent flag is wiped with the data, so the account read was skipped as "no consent"
+// and the screen still showed zeros. The account's own decision is now restored.
+void consentRestoreTests() {
+  final sync = File('lib/services/sync/user_data_sync.dart').readAsStringSync();
+  final stats = File('lib/provider/history/synced_stats.dart').readAsStringSync();
+  final api = File('lib/services/sync/user_data_api.dart').readAsStringSync();
+
+  test('the account consent endpoint is actually called now', () {
+    // It existed in the client from the start and nothing ever called it.
+    expect(api.contains("'/api/me/consent'"), isTrue);
+    expect(sync.contains('restoreConsentIfUnknown'), isTrue);
+    expect(sync.contains('client.consentState()'), isTrue);
+  });
+
+  test('it can only turn consent ON', () {
+    // A local OFF must never be overridden by an older decision elsewhere, so the
+    // only write in the restore path is start(consent: true).
+    final body = sync.substring(
+      sync.indexOf('Future<void> restoreConsentIfUnknown'),
+      sync.indexOf('/// Mirrors one like/unlike'),
+    );
+    expect(body.contains('start(consent: true)'), isTrue);
+    expect(body.contains('setConsent(false)'), isFalse);
+    expect(body.contains('start(consent: false)'), isFalse);
+  });
+
+  test('both account readers restore consent before the consent gate', () {
+    final occurrences = RegExp(r'restoreConsentIfUnknown\(\)')
+        .allMatches(stats)
+        .length;
+    expect(occurrences, greaterThanOrEqualTo(2));
+    // Each must come BEFORE its `if (!hasConsent) return null;`, or the gate still
+    // short-circuits on a fresh install.
+    for (final gate in RegExp(r'if \(!UserDataSync\.instance\.hasConsent\) return null;')
+        .allMatches(stats)) {
+      final before = stats.substring((gate.start - 400).clamp(0, gate.start), gate.start);
+      expect(before.contains('restoreConsentIfUnknown'),
+          isTrue,
+          reason: 'the restore must precede the consent gate');
+    }
   });
 }

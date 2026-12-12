@@ -130,6 +130,39 @@ class UserDataSync {
     }
   }
 
+  /// Restores the ACCOUNT's own analytics consent decision.
+  ///
+  /// ## Why this is needed (owner report, 2026-12-12)
+  /// Consent is kept in the local `_consent` flag, set by the Settings switch. Clearing
+  /// the app's data - or installing fresh, or opening the app on a second device -
+  /// starts that flag at FALSE, so every `/api/me/*` read was skipped as "no consent"
+  /// and My Bhakti fell back to the device's empty history, which is why clearing the
+  /// cache still showed zeros after the screen had been switched to account data.
+  /// The account already knows what the listener decided, and it is the authority, so
+  /// it is asked once here.
+  ///
+  /// ## Safety
+  ///  * It only ever turns consent ON. A local OFF stays OFF, so declining in THIS
+  ///    install is never overridden by an older decision elsewhere.
+  ///  * No API base, signed out, offline or a failed call all simply return, leaving
+  ///    the flag exactly as it was.
+  ///  * Idempotent and cheap: it returns immediately once consent is on.
+  Future<void> restoreConsentIfUnknown() async {
+    if (_consent) return;
+    if (!isConfigured) return;
+    try {
+      final client = await api();
+      if (client == null) return;
+      if (!await client.consentState()) return;
+      // `start` sets the flag AND (re)starts the periodic upload, exactly as the
+      // Settings switch does when consent is turned on.
+      start(consent: true);
+      debugPrint('[sync] analytics consent restored from the account');
+    } catch (error) {
+      debugPrint('[sync] consent not restored: $error');
+    }
+  }
+
   /// Mirrors one like/unlike to the account.
   ///
   /// Consent-gated and best-effort: the local liked-songs table is what the UI

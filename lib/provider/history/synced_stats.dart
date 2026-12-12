@@ -87,6 +87,10 @@ final syncedListeningStatsProvider =
   // Rebuild whenever the consent decision changes.
   ref.watch(analyticsConsentTickProvider);
   if (!UserDataSync.instance.isConfigured) return null;
+  // The account's own decision, restored once per session: a cleared cache or a fresh
+  // install starts with consent OFF locally, and without this the read below would be
+  // skipped entirely even though the listener had consented before (2026-12-12).
+  await UserDataSync.instance.restoreConsentIfUnknown();
   if (!UserDataSync.instance.hasConsent) return null;
   final json = await UserDataSync.instance.myStats();
   return SyncedListeningStats.fromJson(json);
@@ -109,6 +113,7 @@ final accountListeningDetailProvider =
     FutureProvider<AccountListeningDetail?>((ref) async {
   ref.watch(analyticsConsentTickProvider);
   if (!UserDataSync.instance.isConfigured) return null;
+  await UserDataSync.instance.restoreConsentIfUnknown();
   if (!UserDataSync.instance.hasConsent) return null;
   return UserDataSync.instance.fetchStatsDetail();
 });
