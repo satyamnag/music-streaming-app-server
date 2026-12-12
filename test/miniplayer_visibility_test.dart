@@ -27,8 +27,17 @@ void main() {
     });
 
     test('the published collapsed height is the one the bar renders', () {
-      // The regression was a stale constant, so pin the constant's own value.
-      expect(kNavigationBarHeight, 64);
+      // The regression was a stale constant, so pin the constant's own value AND its
+      // composition. 76 = the 64dp bar + the 12dp bottom gap the owner asked for on
+      // 2026-12-12; pinning both means the gap can be neither lost nor double-counted
+      // by the player's slide maths.
+      expect(kNavigationBarHeight, 76);
+      expect(kNavigationBarContentHeight, 64);
+      expect(kNavigationBarBottomGap, 12);
+      expect(
+        kNavigationBarHeight,
+        kNavigationBarContentHeight + kNavigationBarBottomGap,
+      );
     });
   });
 

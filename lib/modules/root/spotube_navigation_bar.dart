@@ -14,16 +14,30 @@ import 'package:sangeet/models/database/database.dart';
 import 'package:sangeet/provider/auth/clerk_auth_provider.dart';
 import 'package:sangeet/provider/user_preferences/user_preferences_provider.dart';
 
-/// Height of the bottom navigation bar, in logical pixels.
+/// Height of the bottom navigation bar, in logical pixels — the bar's content PLUS
+/// [kNavigationBarBottomGap], because this number is what the rest of the app treats as
+/// "how much of the screen the bar occupies".
 ///
 /// 50 was enough for icon-only tabs. A labelled tab adds the label line under
 /// the icon, and at 50 the label was laid out but clipped away by the bar's own
-/// height, so the bar showed four bare icons. 64 is the height the reference
-/// design uses and leaves room for icon + label.
+/// height, so the bar showed four bare icons. 64 left room for icon + label.
 ///
-/// The player's slide maths reads this same constant (see
-/// `player_overlay.dart` and `player.dart`), so the three cannot drift.
-const double kNavigationBarHeight = 64;
+/// 76 = 64 + the 12dp gap the owner asked for on 2026-12-12: the four labels were
+/// sitting on the very bottom edge of the screen, with the system gesture bar drawn
+/// over them. The gap is included HERE rather than added around the widget, so the
+/// player's slide maths (which multiplies this constant — see `player_overlay.dart`
+/// and `player_overlay_collapsed.dart`) keeps the mini player exactly on top of the
+/// bar instead of 12dp inside it.
+const double kNavigationBarHeight = 76;
+
+/// Air between the tab labels and the bottom edge of the screen (owner request,
+/// 2026-12-12). Part of [kNavigationBarHeight], not additional to it.
+const double kNavigationBarBottomGap = 12;
+
+/// The bar's own content height: everything in [kNavigationBarHeight] that is not the
+/// bottom gap.
+const double kNavigationBarContentHeight =
+    kNavigationBarHeight - kNavigationBarBottomGap;
 
 final navigationPanelHeight =
     StateProvider<double>((ref) => kNavigationBarHeight);
@@ -148,6 +162,11 @@ class SangeetNavigationBar extends HookConsumerWidget {
                 for (var i = 0; i < navbarTileList.length; i++) tab(i),
               ],
             ),
+            // The gap the owner asked for: the labels used to sit on the very bottom
+            // edge, where the system gesture bar is drawn over them. It is part of
+            // kNavigationBarHeight, so the bar's total footprint (and therefore the
+            // mini player sitting on top of it) is unchanged in the maths.
+            const SizedBox(height: kNavigationBarBottomGap),
           ],
         ),
       ),
