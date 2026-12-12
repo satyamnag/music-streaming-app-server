@@ -200,3 +200,61 @@ int durationMsOfFrames({
     frames * samplesPerFrame * 1000 ~/ sampleRate;
 
 int _ceilDiv(int value, int divisor) => (value + divisor - 1) ~/ divisor;
+
+/// The name the system Ringtone list shows for a clip the listener made.
+///
+/// Owner's format (2026-12-12):
+///
+/// ```
+/// soulfulbhakti-ringtone-<trackname>-<from>-<to>.mp3
+/// ```
+///
+///  * **trackname** - the track's name, lower-cased, with every run of characters that
+///    a filename cannot hold (whitespace, `/ \ : * ? " < > |`, control characters)
+///    turned into a single `-`. Everything else is kept, so a Telugu title stays
+///    readable in the phone's Sounds list instead of collapsing to a placeholder.
+///  * **from / to** - the window's own start and end, as `minutes.seconds` (e.g. `2.32`
+///    is 2 min 32 s). Seconds are always two digits so the two values can never be
+///    confused with each other, and a `.` is used instead of `:` because a colon is
+///    not a legal filename character on every filesystem the media store may sit on.
+///
+/// Pure, so the exact name is unit-tested rather than checked by eye on a phone.
+String ringtoneDisplayName({
+  required String trackName,
+  required int startMs,
+  required int endMs,
+}) {
+  final slug = _ringtoneSlug(trackName);
+  final from = _ringtoneTimeLabel(startMs);
+  final to = _ringtoneTimeLabel(endMs < startMs ? startMs : endMs);
+  return 'soulfulbhakti-ringtone-$slug-$from-$to.mp3';
+}
+
+/// Lower-case, hyphen-joined words, capped so a very long title cannot produce an
+/// unusable filename. Falls back to `track` when nothing usable is left.
+String _ringtoneSlug(String name) {
+  // Letters, digits and MARKS of any script, plus nothing else: every run of everything
+  // else (spaces, the reserved filename set, punctuation, emoji) collapses to ONE
+  // hyphen. A blocklist was tried first and left `---` and `!!` in the name, turning
+  // `Sri  Rama --- Vaibhavam!!` into `sri-rama-----vaibhavam!!`.
+  //
+  // `\p{M}` is not optional: Telugu vowel signs are Unicode MARKS, not letters, so
+  // `[\p{L}\p{N}]` alone split `గోపాల` into `గ-ప-ల`. A test caught it.
+  final slug = name
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\p{L}\p{N}\p{M}]+', unicode: true), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  if (slug.isEmpty) return 'track';
+  return slug.length <= 60
+      ? slug
+      : slug.substring(0, 60).replaceAll(RegExp(r'-+$'), '');
+}
+
+/// `minutes.seconds`, seconds zero-padded: 0 ms -> `0.00`, 27 s -> `0.27`,
+/// 152_900 ms -> `2.32`.
+String _ringtoneTimeLabel(int ms) {
+  final clamped = ms < 0 ? 0 : ms;
+  final minutes = clamped ~/ 60000;
+  final seconds = (clamped % 60000) ~/ 1000;
+  return '$minutes.${seconds.toString().padLeft(2, '0')}';
+}

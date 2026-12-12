@@ -228,6 +228,10 @@ class RingtoneService {
     required int startMs,
     required int durationMs,
     RingtoneType type = RingtoneType.ringtone,
+    /// The track's own name, used to build the name the system shows for the clip
+    /// (soulfulbhakti-ringtone-<trackname>-<from>-<to>, owner 2026-12-12). An empty
+    /// name still produces a valid file - the slug falls back to 	rack.
+    String trackName = '',
   }) async {
     if (!isSupported) return RingtoneResult.unsupportedPlatform;
     if (storagePath.trim().isEmpty) {
@@ -273,6 +277,15 @@ class RingtoneService {
         // its bitrate, and a cut clip carries no header describing itself, so
         // this is the only accurate number available to the media store.
         'durationMs': measured,
+        // The name the system shows for this clip (owner, 2026-12-12):
+        // `soulfulbhakti-ringtone-<trackname>-<from>-<to>.mp3`. Built here rather than
+        // in Kotlin so the format is pure Dart and unit-tested; the native side uses
+        // it when present and keeps its own timestamp name otherwise.
+        'displayName': ringtoneDisplayName(
+          trackName: trackName,
+          startMs: startMs,
+          endMs: startMs + measured,
+        ),
       });
       return ok == true ? RingtoneResult.success : RingtoneResult.nativeFailed;
     } catch (_) {

@@ -87,7 +87,12 @@ Future<void> openRingtoneOptions({
 
   final result = await showDialog<RingtoneResult>(
     context: context,
-    builder: (_) => _RingtoneBuilder(sourcePath: sources.source!),
+    builder: (_) => _RingtoneBuilder(
+      sourcePath: sources.source!,
+      // The track's name goes into the saved file's name (owner, 2026-12-12):
+      // soulfulbhakti-ringtone-<trackname>-<from>-<to> in the phone's Sounds list.
+      trackName: track?.name ?? '',
+    ),
   );
   if (result == null || !context.mounted) return;
   _showMessage(context, _messageFor(context, result));
@@ -168,7 +173,13 @@ class _RingtoneBuilder extends HookWidget {
   /// The full-length MP3 the window is cut from.
   final String sourcePath;
 
-  const _RingtoneBuilder({required this.sourcePath});
+  /// The track's own name, used for the name the system shows for the clip.
+  final String trackName;
+
+  const _RingtoneBuilder({
+    required this.sourcePath,
+    required this.trackName,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -543,6 +554,7 @@ class _RingtoneBuilder extends HookWidget {
                       sourcePath,
                       startMs: start,
                       durationMs: lengthMs.value,
+                      trackName: trackName,
                       type: RingtoneType.ringtone,
                     );
                     busy.value = false;

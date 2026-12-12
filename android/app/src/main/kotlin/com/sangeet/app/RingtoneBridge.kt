@@ -115,13 +115,18 @@ class RingtoneBridge(
                     val durationMs =
                         ((call.arguments as? Map<*, *>)?.get("durationMs") as? Number)
                             ?.toLong()
+                    // The name the system Ringtone list shows (owner, 2026-12-12):
+                    // `soulfulbhakti-ringtone-<trackname>-<from>-<to>`. Built and
+                    // sanitised in Dart; null/blank keeps the old timestamp name, so an
+                    // older client still works.
+                    val displayName = call.argument<String>("displayName")
                     if (path.isNullOrBlank()) {
                         result.error("bad_args", "path is required", null)
                         return@setMethodCallHandler
                     }
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) {
-                            applyRingtoneFile(path, type, durationMs)
+                            applyRingtoneFile(path, type, durationMs, displayName)
                         }
                         result.success(ok)
                     }
@@ -163,6 +168,7 @@ class RingtoneBridge(
         path: String,
         type: String,
         durationMs: Long?,
+        displayName: String? = null,
     ): Boolean {
         if (!Settings.System.canWrite(activity)) return false
 
@@ -176,7 +182,7 @@ class RingtoneBridge(
             return false
         }
 
-        val contentUri = copyFileToMediaStore(file, clipMs) ?: return false
+        val contentUri = copyFileToMediaStore(file, clipMs, displayName) ?: return false
         return try {
             RingtoneManager.setActualDefaultRingtoneUri(
                 activity,
@@ -228,14 +234,43 @@ class RingtoneBridge(
     }
 
     /**
+     * A filename-safe version of [requested], or null when nothing usable is left.
+     *
+     * Letters and digits of ANY script are kept - the catalogue is Telugu, and a clip
+     * that reads as the actual song's name is the point of this - while every other
+     * character, including `/`, `\` and `:`, collapses to a single `-`. That keeps the
+     * name legal for the media store and makes it impossible for a track title to steer
+     * the file anywhere but the ringtones folder.
+     */
+    private fun safeDisplayName(requested: String): String? {
+        val cleaned = requested
+            // Same rule as Dart: letters, digits and MARKS of any script, everything
+            // else collapsed to one hyphen. `\p{M}` matters - Telugu vowel signs are
+            // marks, not letters, so without it `గోపాల` would be split apart.
+            .replace(Regex("""[^\p{L}\p{N}\p{M}]+"""), "-")
+            .trim('-', '.', ' ')
+            .take(120)
+        if (cleaned.isEmpty()) return null
+        return if (cleaned.endsWith(".mp3", ignoreCase = true)) cleaned else "$cleaned.mp3"
+    }
+
+    /**
      * Copies [file] into the shared media store and returns its content URI.
      *
      * [durationMs] is written to the row so the system's ringtone list shows the
      * clip's real length rather than a bitrate-based estimate of it.
      */
-    private fun copyFileToMediaStore(file: File, durationMs: Long): Uri? {
-        val displayName =
-            "soulfulbhakti-custom-ringtone-${System.currentTimeMillis()}.mp3"
+    private fun copyFileToMediaStore(
+        file: File,
+        durationMs: Long,
+        requestedName: String? = null,
+    ): Uri? {
+        // The name the phone's Sounds list shows (owner, 2026-12-12):
+        // `soulfulbhakti-ringtone-<trackname>-<from>-<to>`. Dart builds it; this side
+        // strips anything unsafe for a filename, so a title can never become a path,
+        // and falls back to the old timestamp name when there is none.
+        val displayName = requestedName?.let(::safeDisplayName)
+            ?: "soulfulbhakti-custom-ringtone-${System.currentTimeMillis()}.mp3"
         val values = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
             put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
