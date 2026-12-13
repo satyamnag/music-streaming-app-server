@@ -524,7 +524,22 @@ class _RingtoneBuilder extends HookWidget {
           ),
         ],
       ),
-      content: SizedBox(width: 360, child: body),
+      // SCROLLABLE CONTENT (device report, 2026-12-12).
+      //
+      // The Column below is taller than a small phone allows. Measured on this
+      // 720x1600 device: the builder painted down to ~y1130 while the dialog's own box
+      // ended near y950. Flutter still PAINTS an overflowing child, but the parent's hit
+      // box stays at its constrained height - so Preview, Cancel and Set as ringtone were
+      // visible and unclickable, while the length chips and the 10 ms steppers above them
+      // worked. Confirmed on the device: taps on those three did nothing, a tap outside
+      // on the barrier dismissed the sheet normally.
+      //
+      // A SingleChildScrollView bounds the body to the height the dialog actually has, so
+      // every control sits inside the hit box whatever the screen size or font scale.
+      content: SizedBox(
+        width: 360,
+        child: SingleChildScrollView(child: body),
+      ),
       actions: [
         Button.secondary(
           onPressed: busy.value
