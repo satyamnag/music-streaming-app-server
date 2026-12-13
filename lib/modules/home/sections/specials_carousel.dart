@@ -406,6 +406,26 @@ class _BannerSlide extends StatelessWidget {
                       // docs/HOME-CAROUSEL.md.
                       color: theme.colorScheme.primary,
                       height: 1.05,
+                      // A CREAM HALO so the maroon title stays legible on ANY uploaded
+                      // banner (owner request, 2026-12-12: "put shadow for title text of
+                      // each banner so that it can easily be visible even on the banner
+                      // image"). Two shadows: a tight one that hugs each glyph and traces
+                      // its outline, and a soft wide one that lifts the whole word off a
+                      // busy photograph. Both are the banner's own cream, so the treatment
+                      // reads as part of the artwork rather than a grey drop shadow - and
+                      // because it is a shadow, the text colour and weight are unchanged.
+                      shadows: const [
+                        Shadow(
+                          color: Color(0xE6F7EEDC),
+                          blurRadius: 3,
+                          offset: Offset(0, 0),
+                        ),
+                        Shadow(
+                          color: Color(0xB3F7EEDC),
+                          blurRadius: 10,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
                     ),
                   ),
                   Gap(2 * scale),

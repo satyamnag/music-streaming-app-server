@@ -168,24 +168,43 @@ class _WallpaperSheet extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Set as wallpaper'),
-        content: const Text('Where should this wallpaper go?'),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(WallpaperTarget.home),
-            child: const Text('Home screen'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(WallpaperTarget.lock),
-            child: const Text('Lock screen'),
-          ),
-          Button.primary(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(WallpaperTarget.both),
-            child: const Text('Both'),
-          ),
-        ],
+        // THE THREE CHOICES WRAP INSTEAD OF OVERFLOWING (owner report, 2026-12-12:
+        // "the Both button is shifted towards the right side of the screen, shift it
+        // left so it is not cut"). In `actions` the row is laid out on ONE line, and on
+        // a 360dp dialog the third button ran past the right edge and was clipped.
+        // A Wrap keeps all three inside the dialog at any width or font scale: they sit
+        // on one line when they fit and move to a second line when they do not, so no
+        // choice can ever be cut off again.
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Where should this wallpaper go?'),
+            const Gap(16),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () =>
+                      Navigator.of(dialogContext).pop(WallpaperTarget.home),
+                  child: const Text('Home screen'),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      Navigator.of(dialogContext).pop(WallpaperTarget.lock),
+                  child: const Text('Lock screen'),
+                ),
+                Button.primary(
+                  onPressed: () =>
+                      Navigator.of(dialogContext).pop(WallpaperTarget.both),
+                  child: const Text('Both'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
     if (target == null) return;

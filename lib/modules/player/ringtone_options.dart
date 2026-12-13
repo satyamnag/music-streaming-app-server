@@ -259,7 +259,6 @@ class _RingtoneBuilder extends HookWidget {
     final totalMs = sourceMs.value;
     final maxStart = totalMs > lengthMs.value ? totalMs - lengthMs.value : 0;
     final start = startMs.value.clamp(0, maxStart);
-    final end = start + lengthMs.value;
     final canBuild = totalMs >= RingtoneRules.minDurationMs;
 
     void setStart(int value) {
@@ -452,16 +451,6 @@ class _RingtoneBuilder extends HookWidget {
                 onPressed: start < maxStart ? () => setStart(start + kRingtoneStepMs) : null,
               ),
             ],
-          ),
-          const Gap(2),
-          Center(
-            child: Text(
-              'Each tap moves 10 ms (1/100 s). Ends at ${formatRingtoneStart(end)}.',
-              textAlign: TextAlign.center,
-              style: theme.typography.xSmall.copyWith(
-                color: theme.colorScheme.mutedForeground,
-              ),
-            ),
           ),
           const Gap(14),
 
