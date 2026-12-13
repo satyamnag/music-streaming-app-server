@@ -244,10 +244,17 @@ class RingtoneBridge(
      */
     private fun safeDisplayName(requested: String): String? {
         val cleaned = requested
-            // Same rule as Dart: letters, digits and MARKS of any script, everything
-            // else collapsed to one hyphen. `\p{M}` matters - Telugu vowel signs are
-            // marks, not letters, so without it `గోపాల` would be split apart.
-            .replace(Regex("""[^\p{L}\p{N}\p{M}]+"""), "-")
+            // Same rule as Dart, PLUS the dot and the hyphen, which are legal in a
+            // filename and MEANINGFUL in the name we build:
+            // `soulfulbhakti-ringtone-<track>-<from>-<to>.mp3` separates the two times
+            // with `-` and writes each as `minutes.seconds`.
+            //
+            // Measured on the device (2026-12-12): a sanitiser that kept only letters and
+            // digits turned `...-vaade-veedu-2.38-3.05.mp3` into
+            // `...-vaade-veedu-2-38-3-05-mp3.mp3` - the times lost their separator and the
+            // extension was mangled into `-mp3` before `.mp3` was appended again. `\p{M}`
+            // is kept for Telugu, whose vowel signs are marks, not letters.
+            .replace(Regex("""[^\p{L}\p{N}\p{M}.\-]+"""), "-")
             .trim('-', '.', ' ')
             .take(120)
         if (cleaned.isEmpty()) return null
