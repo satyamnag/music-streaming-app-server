@@ -883,7 +883,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <th class="sortable" onclick="sortTracks('status')">Subscription<span id="arrow-status" class="sort-arrow"></span></th>
   <th title="P = Plain lyrics, S = Sync lyrics · TE = Telugu, EN-T = English (Translation), EN-TR = English (Transliteration)">Lyrics</th>
   <th title="Audio file status — O = Original Audio File, K = Karaoke Audio File, R = Ringtone File. Green = updated, red = not updated. Click the refresh icon to re-verify against the CDN (R2).">Audio Files (O/K/R)</th>
-  <th title="Phone wallpapers for this track. A number = how many phone wallpapers are uploaded for it; 0 = none uploaded; ? = the track_wallpapers table is not set up yet. The app lists these in the player's wallpaper picker.">Wallpapers</th>
+  <th title="Phone wallpapers for this track: &quot;Available (n)&quot; = n phone wallpapers are uploaded and the app offers them in the player; &quot;Not available&quot; = none uploaded; &quot;Unknown&quot; = the track_wallpapers table is not set up yet.">Wallpapers</th>
   <th>Actions</th>
 </tr><tr class="filter-row">
   <th></th>
@@ -5213,13 +5213,13 @@ function audioFilesCell(t) {
 function wallpapersCell(t) {
   const raw = t.wallpaper_count;
   if (raw === null || raw === undefined) {
-    return '<span style="color:#f59e0b;font-weight:600;cursor:help;" title="The track_wallpapers table is not set up yet: run server/migrations/060_track_wallpapers.sql in Supabase. This is NOT the same as having no wallpapers.">?</span>';
+    return '<span style="color:#f59e0b;font-weight:600;cursor:help;" title="The track_wallpapers table is not set up yet: run server/migrations/060_track_wallpapers.sql in Supabase. Unknown is NOT the same as unavailable.">Unknown</span>';
   }
   const count = Number(raw) || 0;
   if (count > 0) {
-    return '<span style="color:#22c55e;font-weight:600;cursor:help;" title="' + count + ' phone wallpaper(s) uploaded for this track - the app offers them in the player.">' + count + '</span>';
+    return '<span style="color:#22c55e;font-weight:600;cursor:help;" title="Available: ' + count + ' phone wallpaper(s) uploaded for this track. The app offers them in the player.">Available (' + count + ')</span>';
   }
-  return '<span style="color:#aaa;cursor:help;" title="No phone wallpaper uploaded for this track yet. Add them with Edit &gt; Phone wallpapers for this track.">0</span>';
+  return '<span style="color:#9ca3af;font-weight:600;cursor:help;" title="Not available: no phone wallpaper has been uploaded for this track. Add them with Edit &gt; Phone wallpapers for this track.">Not available</span>';
 }
 function fmtSize(bytes) {
   if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '';
