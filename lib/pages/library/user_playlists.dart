@@ -173,7 +173,10 @@ class UserPlaylistsPage extends HookConsumerWidget {
                     onChanged: (value) => searchText.value = value,
                     placeholder: Text(context.l10n.filter_playlists),
                     features: const [
-                      InputFeature.leading(Icon(SangeetIcons.filter)),
+                      // A magnifier, as the reference shows: this field FILTERS the
+                      // listener's own playlists, and a search glyph says that more
+                      // plainly than a filter funnel. Same field, same onChanged.
+                      InputFeature.leading(Icon(SangeetIcons.search)),
                     ],
                   ),
                 ),
@@ -224,8 +227,24 @@ class UserPlaylistsPage extends HookConsumerWidget {
                 ),
               ),
               const SliverGap(16),
+              // "Downloaded Songs" SECTION HEADING (owner reference, 2026-12-12).
+              //
+              // The tile below carries its own "Downloaded songs" banner title, but the
+              // reference names the section the same way "Liked Tracks" and "Your
+              // Playlists" are named around it - three headings, three sections. The tile
+              // itself is untouched.
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
+                sliver: SliverToBoxAdapter(
+                  child: Text(
+                    'Downloaded Songs',
+                    style: context.theme.typography.h4,
+                  ),
+                ),
+              ),
+              const SliverGap(8),
+              const SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
                 sliver: SliverToBoxAdapter(
                   child: DownloadsLibraryTile(),
                 ),
