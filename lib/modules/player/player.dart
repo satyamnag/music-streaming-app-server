@@ -173,14 +173,27 @@ class PlayerView extends HookConsumerWidget {
                     margin: const EdgeInsets.all(8),
                     constraints:
                         const BoxConstraints(maxHeight: 300, maxWidth: 300),
+                    // THE CREAM FRAME AROUND THE COVER (owner reference, 2026-12-12).
+                    //
+                    // The reference does not show the artwork flush to its own edge: it
+                    // sits inside a pale mat with a soft drop shadow, and the mat is what
+                    // gives the cover its "print" look. So the frame is painted HERE, by
+                    // the same Container that already owned the shadow - the artwork
+                    // keeps its own 20dp radius inside a 7dp cream border.
+                    //
+                    // Nothing else about the cover moved: same 300dp cap, same margin,
+                    // same ClipRRect radius for the artwork, same "Set as Wallpaper" band
+                    // pinned to its bottom edge (which still inherits that radius, because
+                    // it lives inside this ClipRRect).
+                    padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
+                      color: const Color(0xFFFFFDF8),
+                      borderRadius: BorderRadius.circular(26),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withAlpha(100),
-                          spreadRadius: 2,
-                          blurRadius: 10,
-                          offset: Offset.zero,
+                          color: Colors.black.withAlpha(38),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
                         ),
                       ],
                     ),
