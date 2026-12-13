@@ -23,7 +23,6 @@ import 'package:sangeet/modules/settings/bhakti_color_scheme.dart';
 const double _tile = 110;
 
 /// The default inset `PaidCrownBadge` applies inside the cover [Stack].
-const double _inset = 4;
 
 Widget _harness(Widget child) {
   return Theme(
@@ -75,20 +74,20 @@ void main() {
 
     expect(
       crown.right,
-      closeTo(cover.right - _inset, 0.5),
-      reason: 'the crown must be flush with the cover RIGHT edge (minus the '
-          'badge inset)',
+      closeTo(cover.right, 0.5),
+      reason: 'the badge is FLUSH with the cover right edge (inset is zero since the '
+          'owner asked for it on the cover edge, 2026-12-12)',
     );
     expect(
       crown.top,
-      closeTo(cover.top + _inset, 0.5),
-      reason: 'the crown must be flush with the cover TOP edge (minus the badge '
-          'inset)',
+      closeTo(cover.top, 0.5),
+      reason: 'the badge upper side sits ON the cover upper side, as asked',
     );
-    expect(crown.width, closeTo(20, 0.5));
+    // Owner instruction 2026-12-12: 1.5x bigger than the previous 20dp.
+    expect(crown.width, closeTo(30, 0.5));
     // The supplied art is PORTRAIT (2:3), so the box is 1.5x the width: a square box
     // would shrink the pennant to fit its width and leave it looking small.
-    expect(crown.height, closeTo(30, 0.5));
+    expect(crown.height, closeTo(45, 0.5));
   });
 
   testWidgets('the crown is in the top-right quadrant, not the centre',

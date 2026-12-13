@@ -54,8 +54,14 @@ class PaidCrownBadge extends material.StatelessWidget {
   const PaidCrownBadge({
     super.key,
     required this.paid,
-    this.size = 20,
-    this.inset = const material.EdgeInsets.all(4),
+    // 1.5x the previous 20dp (owner instruction, 2026-12-12): the ribbon now reads at a
+    // glance on a 110dp card. The box follows: 30 wide x 45 tall.
+    this.size = 30,
+    // FLUSH TO THE CORNER (same instruction): "its upper side on the upper side of the
+    // album cover". With the old 4dp inset the badge floated just inside the artwork's
+    // edge; at zero its top and right edges sit exactly on the cover's own top and right
+    // edges, so the ribbon hangs off the corner the way the reference shows.
+    this.inset = material.EdgeInsets.zero,
   });
 
   @override
