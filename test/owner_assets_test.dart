@@ -20,7 +20,7 @@ void main() {
     expect(image.contains('Assets.images.placeholder.path'), isFalse);
   });
 
-  testWidgets('the premium badge is the supplied rosette image', (tester) async {
+  testWidgets('the premium badge is the supplied ribbon image', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Stack(children: [PaidCrown(size: 40)]),
@@ -28,7 +28,7 @@ void main() {
     );
     await tester.pump();
     final img = tester.widget<Image>(find.byType(Image));
-    expect((img.image as AssetImage).assetName, 'assets/images/premium_badge.png');
+    expect((img.image as AssetImage).assetName, 'assets/images/premium_ribbon.png');
   });
 
   testWidgets('the badge still appears ONLY for a paid track', (tester) async {

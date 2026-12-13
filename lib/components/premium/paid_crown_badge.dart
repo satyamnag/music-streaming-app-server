@@ -18,18 +18,24 @@ class PaidCrown extends material.StatelessWidget {
 
   @override
   material.Widget build(material.BuildContext context) {
-    // THE OWNER'S PREMIUM BADGE (2026-12-12): a gold rosette with an orange star and a
-    // pink ribbon, supplied as an image, replacing the drawn three-spike crown.
+    // THE OWNER'S PREMIUM BADGE (2026-12-12, second revision): a maroon pennant with a
+    // gold crown on a gold ribbon, supplied as an image. It replaced the drawn crown and
+    // then the rosette.
     //
-    // The widget's contract is unchanged - same [size] box, same top-right corner, same
-    // `paid` gate - so every surface that already shows it (track cards, rows) picks the
-    // new art up with no call-site change, and WHEN it appears did not move. The painter
-    // stays exported as [paidCrownPainter] for the tests that rasterise it.
+    // The art is PORTRAIT (2:3), so the box is taller than it is wide - a square box
+    // would shrink the pennant to the width that fits and leave it looking small and
+    // floating. Width stays [size]; the height follows the artwork.
+    //
+    // The gate is unchanged and already covers every case the owner named: the badge is
+    // shown wherever `paid` is true, which HomeTrackCard/TrackCard compute as
+    // `PremiumAccess.isTrackLocked` = "this is a paid track AND this viewer is not an
+    // active subscriber". A signed-out viewer is not premium (`isPremiumUser` requires
+    // `isSignedIn`), so logged-out users see it too; only active subscribers do not.
     return material.SizedBox(
       width: size,
-      height: size,
+      height: size * 1.5,
       child: material.Image.asset(
-        'assets/images/premium_badge.png',
+        'assets/images/premium_ribbon.png',
         fit: material.BoxFit.contain,
         filterQuality: material.FilterQuality.medium,
       ),

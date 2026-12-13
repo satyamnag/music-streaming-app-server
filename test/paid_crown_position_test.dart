@@ -86,7 +86,9 @@ void main() {
           'inset)',
     );
     expect(crown.width, closeTo(20, 0.5));
-    expect(crown.height, closeTo(20, 0.5));
+    // The supplied art is PORTRAIT (2:3), so the box is 1.5x the width: a square box
+    // would shrink the pennant to fit its width and leave it looking small.
+    expect(crown.height, closeTo(30, 0.5));
   });
 
   testWidgets('the crown is in the top-right quadrant, not the centre',
