@@ -3939,6 +3939,39 @@ app.get('/api/admin/tracks', requireAdmin, async (req, res, next) => {
       }
     } catch (_) { /* migration 015 not applied — fall back to album_id only */ }
 
+    // Phone-wallpaper availability for every track, in ONE query for the whole
+    // list (never one request per row - that is what would make the Tracks tab
+    // slow). `wallpaper_count` is what the Tracks tab's "Wallpapers" column
+    // renders:
+    //   n > 0 -> that many phone wallpapers are uploaded for the track
+    //   0     -> none uploaded
+    //   null  -> the track_wallpapers table is missing (migration 060 not run),
+    //            so the UI shows "?" instead of a misleading "none"
+    //
+    // Reference data only: a failure here must never fail the track list, so
+    // every failure path falls back to null (unknown) and the rows still return.
+    try {
+      const { data: wallpaperRows, error: wallpaperError } = await supabase
+        .from('track_wallpapers')
+        .select('track_id')
+      if (wallpaperError) {
+        if (!isMissingWallpaperTable(wallpaperError)) {
+          console.error('[tracks] wallpaper counts failed:', wallpaperError.message)
+        }
+        for (const t of out) t.wallpaper_count = null
+      } else {
+        const wallpaperByTrack = Object.create(null)
+        for (const row of wallpaperRows || []) {
+          if (!row || !row.track_id) continue
+          wallpaperByTrack[row.track_id] = (wallpaperByTrack[row.track_id] || 0) + 1
+        }
+        for (const t of out) t.wallpaper_count = wallpaperByTrack[t.id] || 0
+      }
+    } catch (err) {
+      console.error('[tracks] wallpaper counts threw:', err && err.message)
+      for (const t of out) t.wallpaper_count = null
+    }
+
     res.json(out)
   } catch (err) { next(err) }
 })

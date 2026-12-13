@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -883,6 +883,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <th class="sortable" onclick="sortTracks('status')">Subscription<span id="arrow-status" class="sort-arrow"></span></th>
   <th title="P = Plain lyrics, S = Sync lyrics · TE = Telugu, EN-T = English (Translation), EN-TR = English (Transliteration)">Lyrics</th>
   <th title="Audio file status — O = Original Audio File, K = Karaoke Audio File, R = Ringtone File. Green = updated, red = not updated. Click the refresh icon to re-verify against the CDN (R2).">Audio Files (O/K/R)</th>
+  <th title="Phone wallpapers for this track. A number = how many phone wallpapers are uploaded for it; 0 = none uploaded; ? = the track_wallpapers table is not set up yet. The app lists these in the player's wallpaper picker.">Wallpapers</th>
   <th>Actions</th>
 </tr><tr class="filter-row">
   <th></th>
@@ -892,6 +893,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <th><select id="filterStatus" class="col-filter" onchange="applyTrackFilters()"><option value="">All</option><option value="free">Free</option><option value="paid">Paid</option></select></th>
   <th><select id="filterSync" class="col-filter" onchange="applyTrackFilters()"><option value="">All</option><option value="any">All Synced</option><option value="none">None</option><option value="te">Telugu</option><option value="en">English</option><option value="hi">Hindi</option></select></th>
   <th style="display:flex;flex-direction:column;gap:2px;"><div class="duration-filter" title="Filter by duration in seconds"><input id="filterDurMin" class="col-filter" type="number" min="0" step="1" inputmode="numeric" placeholder="Min s" aria-label="Minimum duration in seconds" oninput="applyTrackFilters()" onchange="applyTrackFilters()"><input id="filterDurMax" class="col-filter" type="number" min="0" step="1" inputmode="numeric" placeholder="Max s" aria-label="Maximum duration in seconds" oninput="applyTrackFilters()" onchange="applyTrackFilters()"></div><select id="filterKaraoke" class="col-filter" onchange="applyTrackFilters()"><option value="">Karaoke: All</option><option value="yes">With</option><option value="no">Without</option></select><select id="filterRingtone" class="col-filter" onchange="applyTrackFilters()"><option value="">Ringtone: All</option><option value="yes">With</option><option value="no">Without</option></select></th>
+  <th><select id="filterWallpapers" class="col-filter" onchange="applyTrackFilters()"><option value="">All</option><option value="yes">With</option><option value="no">Without</option></select></th>
   <th></th>
 </tr></thead><tbody id="tbody"></tbody></table>
     <div class="pagination" id="trackPagination" style="display:none;">
@@ -2277,6 +2279,7 @@ let filterStatus = '';
 let filterSync = '';
 let filterKaraoke = '';
 let filterRingtone = '';
+let filterWallpapers = '';
 let pendingConfirm = null;
 let currentView = 'tracks';
 // Guards against accidental double-submits (rapid clicks / re-entrancy).
@@ -2287,10 +2290,10 @@ let _searchTimer = null;
 function debouncedSearch() { clearTimeout(_searchTimer); _searchTimer = setTimeout(renderTracks, 200); }
 function clearTrackFilters() {
   document.getElementById('searchInput').value = '';
-  ['filterArtist', 'filterAlbum', 'filterLanguage', 'filterStatus', 'filterSync', 'filterKaraoke', 'filterRingtone'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['filterArtist', 'filterAlbum', 'filterLanguage', 'filterStatus', 'filterSync', 'filterKaraoke', 'filterRingtone', 'filterWallpapers'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   const dmin = document.getElementById('filterDurMin'); if (dmin) dmin.value = '';
   const dmax = document.getElementById('filterDurMax'); if (dmax) dmax.value = '';
-  filterArtist = ''; filterAlbum = ''; filterLanguage = ''; filterStatus = ''; filterSync = ''; filterKaraoke = ''; filterRingtone = ''; filterDurMin = ''; filterDurMax = '';
+  filterArtist = ''; filterAlbum = ''; filterLanguage = ''; filterStatus = ''; filterSync = ''; filterKaraoke = ''; filterRingtone = ''; filterWallpapers = ''; filterDurMin = ''; filterDurMax = '';
   trackSearch = '';
   trackSortKey = null; trackSortDir = 1;
   document.querySelectorAll('th.sortable .sort-arrow').forEach(a => a.textContent = '');
@@ -3054,6 +3057,15 @@ function filteredTracks() {
     list = list.filter(t => {
       const has = !!((t.ringtone_storage_path || '').trim());
       return filterRingtone === 'yes' ? has : !has;
+    });
+  }
+  if (filterWallpapers) {
+    // "With" = the track offers at least one phone wallpaper to the app.
+    // `wallpaper_count` is attached once per list request by GET /api/admin/tracks;
+    // null means the table is missing, which is treated as "without".
+    list = list.filter(t => {
+      const has = (Number(t.wallpaper_count) || 0) > 0;
+      return filterWallpapers === 'yes' ? has : !has;
     });
   }
   if (trackSortKey) {
@@ -5189,6 +5201,26 @@ function audioFilesCell(t) {
     + '<button class="af-verify" type="button" title="Verify against CDN (R2)" onclick="verifyTrackAudio(\'' + esc(t.id) + '\')">&#10227;</button>'
     + '</span>';
 }
+// The Tracks tab's "Wallpapers" column: whether the track offers phone wallpapers
+// to the app, and how many.
+//
+// `wallpaper_count` is attached once per list request by GET /api/admin/tracks
+// (a single query for the whole page, never one request per row):
+//   n > 0 -> that many wallpapers are available
+//   0     -> available for none: the app shows no wallpaper option for the track
+//   null  -> the track_wallpapers table is missing (migration 060 not run), shown
+//            as "?" so a missing table is never mistaken for "no wallpapers"
+function wallpapersCell(t) {
+  const raw = t.wallpaper_count;
+  if (raw === null || raw === undefined) {
+    return '<span style="color:#f59e0b;font-weight:600;cursor:help;" title="The track_wallpapers table is not set up yet: run server/migrations/060_track_wallpapers.sql in Supabase. This is NOT the same as having no wallpapers.">?</span>';
+  }
+  const count = Number(raw) || 0;
+  if (count > 0) {
+    return '<span style="color:#22c55e;font-weight:600;cursor:help;" title="' + count + ' phone wallpaper(s) uploaded for this track - the app offers them in the player.">' + count + '</span>';
+  }
+  return '<span style="color:#aaa;cursor:help;" title="No phone wallpaper uploaded for this track yet. Add them with Edit &gt; Phone wallpapers for this track.">0</span>';
+}
 function fmtSize(bytes) {
   if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '';
   if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
@@ -5265,12 +5297,12 @@ function renderTracks() {
   // Must list EVERY filter that filteredTracks() honours, otherwise "Clear
   // filters" stays hidden while a filter is still narrowing the result set.
   const hasFilters = !!(trackSearch || filterArtist || filterAlbum || filterLanguage ||
-    filterStatus || filterSync || filterKaraoke || filterRingtone ||
+    filterStatus || filterSync || filterKaraoke || filterRingtone || filterWallpapers ||
     filterDurMin !== '' || filterDurMax !== '');
   const clearBtn = document.getElementById('clearFiltersBtn');
   if (clearBtn) clearBtn.style.display = hasFilters ? 'inline-block' : 'none';
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" class="empty-state">' + (tracks.length === 0 ? 'No tracks yet. Click "+ Add Track".' : 'No tracks match your search or filters.') + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="empty-state">' + (tracks.length === 0 ? 'No tracks yet. Click "+ Add Track".' : 'No tracks match your search or filters.') + '</td></tr>';
     document.getElementById('count').textContent = tracks.length + ' track(s)';
     if (pag) pag.style.display = 'none';
     return;
@@ -5287,6 +5319,7 @@ function renderTracks() {
     <td>${t.status === 'paid' ? '<span style="color:#ef4444;font-weight:600;">Paid</span>' : '<span style="color:#22c55e;">Free</span>'}</td>
     <td>${lyricsStatusCell(t)}</td>
     <td id="af-${t.id}">${audioFilesCell(t)}</td>
+    <td>${wallpapersCell(t)}</td>
     <td class="actions">
       <button class="btn btn-secondary btn-sm icon-btn" type="button" title="Lyrics sync studio — time this song's lyrics against the audio" aria-label="Open the lyrics sync studio" onclick="openSyncStudio('${t.id}')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2.5l2-6 3 12 3-9 2 3H21"/></svg></button>
       <button class="btn btn-primary btn-sm icon-btn" title="Edit" onclick="showEdit('${t.id}')">✎</button>
@@ -5340,6 +5373,7 @@ function applyTrackFilters() {
   filterSync = val('filterSync');
   filterKaraoke = val('filterKaraoke');
   filterRingtone = val('filterRingtone');
+  filterWallpapers = val('filterWallpapers');
   trackPage = 1;
   renderTracks();
 }
