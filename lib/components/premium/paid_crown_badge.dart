@@ -18,11 +18,20 @@ class PaidCrown extends material.StatelessWidget {
 
   @override
   material.Widget build(material.BuildContext context) {
+    // THE OWNER'S PREMIUM BADGE (2026-12-12): a gold rosette with an orange star and a
+    // pink ribbon, supplied as an image, replacing the drawn three-spike crown.
+    //
+    // The widget's contract is unchanged - same [size] box, same top-right corner, same
+    // `paid` gate - so every surface that already shows it (track cards, rows) picks the
+    // new art up with no call-site change, and WHEN it appears did not move. The painter
+    // stays exported as [paidCrownPainter] for the tests that rasterise it.
     return material.SizedBox(
       width: size,
       height: size,
-      child: material.CustomPaint(
-        painter: _CrownPainter(),
+      child: material.Image.asset(
+        'assets/images/premium_badge.png',
+        fit: material.BoxFit.contain,
+        filterQuality: material.FilterQuality.medium,
       ),
     );
   }

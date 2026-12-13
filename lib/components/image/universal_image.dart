@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:sangeet/collections/assets.gen.dart';
 import 'package:sangeet/services/images/cover_renditions.dart';
 
 class UniversalImage extends HookWidget {
@@ -107,7 +106,7 @@ class UniversalImage extends HookWidget {
         ),
         height: height,
         width: width,
-        placeholder: AssetImage(placeholder ?? Assets.images.placeholder.path),
+        placeholder: AssetImage(placeholder ?? kArtworkPlaceholder),
         imageErrorBuilder: (context, error, stackTrace) {
           // The rendition is missing or failed: fall back to the untouched
           // original before giving up, so a cover is never blank because of the
@@ -123,7 +122,7 @@ class UniversalImage extends HookWidget {
             );
           }
           return Image.asset(
-            placeholder ?? Assets.images.placeholder.path,
+            placeholder ?? kArtworkPlaceholder,
             width: width,
             height: height,
             cacheHeight: height?.toInt(),
@@ -144,7 +143,7 @@ class UniversalImage extends HookWidget {
         fit: fit,
         errorBuilder: (context, error, stackTrace) {
           return Image.asset(
-            placeholder ?? Assets.images.placeholder.path,
+            placeholder ?? kArtworkPlaceholder,
             width: width,
             height: height,
             cacheHeight: height?.toInt(),
@@ -164,7 +163,7 @@ class UniversalImage extends HookWidget {
         fit: fit,
         errorBuilder: (context, error, stackTrace) {
           return Image.asset(
-            placeholder ?? Assets.images.placeholder.path,
+            placeholder ?? kArtworkPlaceholder,
             width: width,
             height: height,
             cacheHeight: height?.toInt(),
@@ -185,7 +184,7 @@ class UniversalImage extends HookWidget {
       fit: fit,
       errorBuilder: (context, error, stackTrace) {
         return Image.asset(
-          placeholder ?? Assets.images.placeholder.path,
+          placeholder ?? kArtworkPlaceholder,
           width: width,
           height: height,
           cacheHeight: height?.toInt(),
@@ -196,3 +195,15 @@ class UniversalImage extends HookWidget {
     );
   }
 }
+
+/// The artwork shown while an image is still loading, or when it has none.
+///
+/// Owner instruction (2026-12-12): the grey headset placeholder is replaced by the brand
+/// mark ON ITS OWN - the SB monogram with the flame, with NO text - so a cover that has
+/// not loaded yet still reads as Soulful Bhakti instead of a generic music glyph.
+///
+/// A literal path rather than a generated `Assets.images.*` getter on purpose: the
+/// generated accessors only know the files that existed when codegen last ran, and this
+/// asset does not need a full codegen run to ship - `assets/images/` is declared as a
+/// folder in `pubspec.yaml`, so the file is bundled either way.
+const String kArtworkPlaceholder = 'assets/images/logo_mark.png';
