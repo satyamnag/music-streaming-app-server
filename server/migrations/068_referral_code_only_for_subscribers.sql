@@ -87,8 +87,15 @@ $$;
 
 -- Restate the grants migration 003 set, so this replacement keeps the same
 -- callers. The rule above is what protects the value now, not the grant.
+--
+-- `service_role` MUST be named explicitly. Migration 003 only granted anon and
+-- authenticated, and the server's own call (server/app.js, supabase.rpc ->
+-- service_role) worked solely because PostgreSQL lets PUBLIC execute new
+-- functions. The `revoke ... from public` below removes that implicit grant, so
+-- without the third entry that call would start failing with
+-- "permission denied for function get_referral_summary".
 revoke all on function public.get_referral_summary(text) from public;
-grant execute on function public.get_referral_summary(text) to anon, authenticated;
+grant execute on function public.get_referral_summary(text) to anon, authenticated, service_role;
 
 -- ------------------------------------------------------------------
 -- CONFIRM (read-only): a PAID user still sees their code.
