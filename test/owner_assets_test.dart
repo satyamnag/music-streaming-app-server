@@ -1,4 +1,4 @@
-﻿// Owner assets (2026-12-12): the text-free brand mark is the loading placeholder, and the
+// Owner assets (2026-12-12): the text-free brand mark is the loading placeholder, and the
 // supplied gold rosette is the premium badge.
 import 'dart:io';
 
@@ -9,8 +9,11 @@ import 'package:sangeet/components/premium/paid_crown_badge.dart';
 
 void main() {
   test('the loading placeholder is the text-free brand mark', () {
-    expect(kArtworkPlaceholder, 'assets/images/logo_mark.png');
-    expect(File('assets/images/logo_mark.png').existsSync(), isTrue);
+    // Superseded the same day: the placeholder is now the composed watermark
+    // (cream surface + brand-tinted mark held to the central 36%), because the raw
+    // watermark is white-on-transparent and invisible on a light placeholder.
+    expect(kArtworkPlaceholder, 'assets/images/cover_watermark.png');
+    expect(File(kArtworkPlaceholder).existsSync(), isTrue);
     final image = File('lib/components/image/universal_image.dart').readAsStringSync();
     // Every placeholder path in that file must use the new constant, so no cover can
     // fall back to the old headset.

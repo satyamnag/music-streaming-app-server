@@ -372,7 +372,7 @@ class PlayerView extends HookConsumerWidget {
                   // flush against the bottom edge (owner's round-5 item 28). The page
                   // is already inside a SafeArea, so the system inset is handled; this
                   // is the visual gap on top of it.
-                  const Gap(24),
+                  const Gap(44),
                 ],
               ),
             ),
@@ -563,8 +563,13 @@ double playerHeaderTopInset(MediaQueryData mediaQuery, double scale) {
   return safe + gap;
 }
 
-/// The thin rounded outline around one of the player's three bottom actions
-/// (owner reference, 2026-12-12).
+/// A no-op wrapper kept so the three bottom actions need no call-site churn.
+///
+/// HISTORY: the owner's 2026-12-12 reference put Queue / Ringtone / Lyrics inside
+/// thin rounded PILLS. A later instruction (same day) removed the outline again, so this
+/// wrapper now returns its child and paints nothing - the icons and labels are shown on
+/// their own, as the first design had them. It is kept as the single place the outline
+/// would be reintroduced, exactly like [PlayerCircleShell].
 ///
 /// It is a plain `Container` rather than a button so it never competes for the tap:
 /// the action inside keeps its own gesture, enabled state and semantics, and the pill
@@ -576,19 +581,5 @@ class _PlayerPill extends StatelessWidget {
   const _PlayerPill({required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0x00000000),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: theme.colorScheme.border,
-          width: kPlayerRingStroke,
-        ),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => child;
 }

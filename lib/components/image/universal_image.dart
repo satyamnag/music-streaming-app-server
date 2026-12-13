@@ -202,8 +202,15 @@ class UniversalImage extends HookWidget {
 /// mark ON ITS OWN - the SB monogram with the flame, with NO text - so a cover that has
 /// not loaded yet still reads as Soulful Bhakti instead of a generic music glyph.
 ///
+/// The asset is PRE-COMPOSED (cream surface, mark tinted brand maroon at ~42%, held to
+/// the central 36% of a square canvas) rather than the raw white watermark, for two
+/// reasons the raw file cannot satisfy: it is white on transparent, so it would be
+/// invisible on a light placeholder, and the placeholder is drawn with the COVER's fit,
+/// so a mark near the edge would be cropped away on a wide banner. Central 36% survives
+/// any crop up to about 3:1, which covers every cover and banner in the app.
+///
 /// A literal path rather than a generated `Assets.images.*` getter on purpose: the
 /// generated accessors only know the files that existed when codegen last ran, and this
 /// asset does not need a full codegen run to ship - `assets/images/` is declared as a
 /// folder in `pubspec.yaml`, so the file is bundled either way.
-const String kArtworkPlaceholder = 'assets/images/logo_mark.png';
+const String kArtworkPlaceholder = 'assets/images/cover_watermark.png';
