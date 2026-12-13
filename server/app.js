@@ -409,9 +409,27 @@ app.post('/api/superwall/webhook', express.raw({ type: 'application/json' }), as
 })
 
 // --- Referral code + summary (for the admin/referrer view) ---
+//
+// These three routes are the ORIGINAL migration-003 surface, kept for older
+// clients. They are unauthenticated, so they must not be a way around the rule
+// the rest of the app follows: a referral code belongs to a PAID subscriber
+// (owner instruction, 2026-12-12).
+//
+// The code route used to call get_or_create_referral_code() for ANY user id,
+// which both minted a code for a non-subscriber and handed it to an anonymous
+// caller - the exact thing migration 068 closes on the read side. It now returns
+// the code only when the user is entitled on either rail, and answers
+// `{code: null}` (HTTP 200) rather than an error, so an older client degrades to
+// "no referral card" instead of showing a failure.
 app.get('/api/referrals/:userId/code', async (req, res, next) => {
   try {
-    const { data, error } = await supabase.rpc('get_or_create_referral_code', { p_user_id: req.params.userId })
+    const userId = String(req.params.userId || '').trim()
+    if (!userId) return res.status(400).json({ error: 'userId required' })
+
+    const entitlement = await readEntitlement(userId)
+    if (!entitlement.active) return res.json({ code: null })
+
+    const { data, error } = await supabase.rpc('get_or_create_referral_code', { p_user_id: userId })
     if (error) return res.status(500).json({ error: error.message })
     res.json({ code: data })
   } catch (err) { next(err) }
