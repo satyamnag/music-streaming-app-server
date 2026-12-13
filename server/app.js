@@ -1,4 +1,4 @@
-﻿import { createClient } from '@supabase/supabase-js'
+import { createClient } from '@supabase/supabase-js'
 import express from 'express'
 import cors from 'cors'
 import path from 'path'
@@ -649,6 +649,14 @@ async function upsertPlayRow({
   console.log(
     `[webhook] play state ${eventName} -> ${status} for ${userId.slice(0, 12)}… (${productId})`,
   )
+
+  // The purchase moment itself: an Android buyer owns their referral code
+  // immediately, without having to open any other screen. readEntitlement() would
+  // also mint it on the next entitlement check, so this is the faster half of the
+  // same guarantee; `get_or_create_referral_code` is idempotent and this helper
+  // never throws, so a referral problem cannot fail the webhook.
+  if (status === 'active') await ensureReferralAffiliate(userId)
+
   return true
 }
 
@@ -1507,13 +1515,34 @@ async function readEntitlement(userId) {
   if (error) throw new Error(error.message)
   const row = Array.isArray(data) ? data[0] : data
   const source = row?.source === 'play' ? 'play' : 'razorpay'
-  return {
+  const entitlement = {
     active: Boolean(row?.active),
     plan: source === 'play' ? playPlanSlug(row?.plan) : row?.plan || null,
     current_end: row?.current_end || null,
     status: row?.status || 'none',
     source,
   }
+
+  // EVERY active subscriber is an affiliate - on the web rail AND the Play rail -
+  // and their code is minted HERE, in the one function every client goes through
+  // (`/api/razorpay/entitlement`, `/api/razorpay/subscription`,
+  // `/api/razorpay/referral`, and the app's web-rail check).
+  //
+  // WHY HERE: the code used to be created only when the website's /account page
+  // happened to request the referral card. A listener who paid in the ANDROID app
+  // and never opened that page therefore had no code at all - indistinguishable,
+  // in the database, from a listener who was not entitled (owner report,
+  // 2026-12-12: "if this user is a paid subscriber then why are we not providing
+  // her referral code"). Minting on the entitlement read makes the code a
+  // property of being subscribed, not of which screen was visited.
+  //
+  // Awaited so the caller can never report "active" before the code exists, but
+  // never fatal: `ensureReferralAffiliate` swallows and logs its own errors, and
+  // `get_or_create_referral_code` is idempotent, so a referral hiccup can turn
+  // neither the entitlement answer nor a page load into a failure.
+  if (entitlement.active) await ensureReferralAffiliate(userId)
+
+  return entitlement
 }
 
 // Creates (or reuses) a subscription for a user. Shared by the signed-in
