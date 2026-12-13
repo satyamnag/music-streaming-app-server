@@ -1905,10 +1905,22 @@ app.get('/api/razorpay/referral', requireClerkUser, async (req, res) => {
     if (error) throw new Error(error.message)
     const row = Array.isArray(data) ? data[0] : data
 
+    // THE RULE (owner instruction, 2026-12-12): the web app provides a referral
+    // code - and therefore its two invite links, which are BUILT from that code -
+    // only to someone who is a paid subscriber RIGHT NOW, on the web rail OR the
+    // Play rail. `entitlement.active` above is that exact answer
+    // (subscription_entitlement_any_rail), so this single flag decides both
+    // cross-rail requirements: a Play subscriber gets the card too, and anyone
+    // who is not paid on either rail gets nothing.
+    //
+    // A lapsed subscriber keeps their row in referral_codes, so links they already
+    // shared stay valid for the friends who use them; this endpoint simply stops
+    // handing the value back to them.
+    const entitled = entitlement.active === true
     res.set('Cache-Control', 'no-store')
     res.json({
-      code: row?.code || null,
-      is_affiliate: Boolean(row?.is_affiliate ?? entitlement.active),
+      code: entitled ? row?.code || null : null,
+      is_affiliate: entitled,
       referral_count: Number(row?.referral_count || 0),
       credited_referrals: Number(row?.credited_referrals || 0),
       pending_amount: Number(row?.pending_amount || 0),
