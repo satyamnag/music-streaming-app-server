@@ -22,8 +22,10 @@ void main() {
       expect(playerHeaderTopInset(_mq(top: 24), 2), 36);
     });
 
-    test('a device with no inset still gets the gap', () {
-      expect(playerHeaderTopInset(_mq(top: 0), 1), kPlayerHeaderGap);
+    test('a device that reports NO inset still clears the status bar', () {
+      // Edge-to-edge Samsung layouts report viewPadding 0 (owner report, 2026-12-13).
+      // The floor means the controls can never land on the time or the battery.
+      expect(playerHeaderTopInset(_mq(top: 0), 1), 30);
     });
 
     test('a nonsense scale cannot produce a nonsense inset', () {

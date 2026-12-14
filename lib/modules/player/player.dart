@@ -557,10 +557,25 @@ const double kPlayerHeaderGap = 6;
 ///
 /// Pure, so the relationship is testable without a device.
 double playerHeaderTopInset(MediaQueryData mediaQuery, double scale) {
-  final statusBar = mediaQuery.viewPadding.top;
-  final safe = statusBar.isFinite && statusBar > 0 ? statusBar : 0.0;
-  final gap = kPlayerHeaderGap * (scale > 0 ? scale : 1);
-  return safe + gap;
+  final view = mediaQuery.viewPadding.top;
+  final padding = mediaQuery.padding.top;
+  // Either can be the truthful one: `viewPadding` survives removePadding, while some
+  // edge-to-edge layouts (a Samsung with a transparent status bar, owner report
+  // 2026-12-13) report viewPadding 0 and only fill `padding`. Take the larger.
+  final reported = (view.isFinite ? view : 0.0) > (padding.isFinite ? padding : 0.0)
+      ? view
+      : padding;
+  final safe = reported.isFinite && reported > 0 ? reported : 0.0;
+  final safeScale = scale > 0 ? scale : 1.0;
+  // FLOOR. When the platform reports NO inset at all - which is exactly the case where
+  // the old code returned 6dp and the collapse arrow and (i) landed on the status bar -
+  // the header still has to clear it. 24dp is the smallest status bar height Android
+  // ships, so the controls can never sit under the time or the battery.
+  // The status bar is a PHYSICAL height: it must not grow with the text scale, which is
+  // why only the gap below is scaled.
+  const floor = 24.0;
+  final statusBar = safe > floor ? safe : floor;
+  return statusBar + (kPlayerHeaderGap * safeScale);
 }
 
 /// A no-op wrapper kept so the three bottom actions need no call-site churn.
