@@ -33,7 +33,10 @@ class PaidCrown extends material.StatelessWidget {
     // `isSignedIn`), so logged-out users see it too; only active subscribers do not.
     return material.SizedBox(
       width: size,
-      height: size * 1.5,
+      // The trimmed art is 133x247 (1 : 1.85). Matching the box to it means the ribbon
+      // fills its box instead of being letterboxed inside a ratio it does not have -
+      // which is what made it read as a small patch.
+      height: size * 1.85,
       child: material.Image.asset(
         'assets/images/premium_ribbon.png',
         fit: material.BoxFit.contain,
@@ -61,7 +64,10 @@ class PaidCrownBadge extends material.StatelessWidget {
     // album cover". With the old 4dp inset the badge floated just inside the artwork's
     // edge; at zero its top and right edges sit exactly on the cover's own top and right
     // edges, so the ribbon hangs off the corner the way the reference shows.
-    this.inset = material.EdgeInsets.zero,
+    // HANGS FROM THE TOP BORDER (owner reference, 2026-12-12): top 0 so the ribbon is
+    // attached to the cover's upper edge, with a small right gap so it reads as a ribbon
+    // hanging over the artwork rather than a patch glued into the corner.
+    this.inset = const material.EdgeInsets.only(top: 0, right: 8),
   });
 
   @override

@@ -1,4 +1,4 @@
-﻿// The ribbon badge must be portrait, and must be visible to EVERY non-subscriber -
+// The ribbon badge must be portrait, and must be visible to EVERY non-subscriber -
 // including signed-out users (owner instruction, 2026-12-12).
 import 'dart:io';
 
@@ -16,7 +16,7 @@ void main() {
   });
 
   test('the badge box is portrait, so the pennant is not shrunk', () {
-    expect(badge.contains('height: size * 1.5'), isTrue);
+    expect(badge.contains('height: size * 1.85'), isTrue);
   });
 
   test('a signed-out viewer is NOT premium, so the badge shows for them', () {

@@ -74,7 +74,7 @@ void main() {
 
     expect(
       crown.right,
-      closeTo(cover.right, 0.5),
+      closeTo(cover.right - 8, 0.5),
       reason: 'the badge is FLUSH with the cover right edge (inset is zero since the '
           'owner asked for it on the cover edge, 2026-12-12)',
     );
@@ -87,7 +87,7 @@ void main() {
     expect(crown.width, closeTo(30, 0.5));
     // The supplied art is PORTRAIT (2:3), so the box is 1.5x the width: a square box
     // would shrink the pennant to fit its width and leave it looking small.
-    expect(crown.height, closeTo(45, 0.5));
+    expect(crown.height, closeTo(55.5, 0.5));
   });
 
   testWidgets('the crown is in the top-right quadrant, not the centre',
