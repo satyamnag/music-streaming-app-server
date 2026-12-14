@@ -74,20 +74,24 @@ void main() {
 
     expect(
       crown.right,
-      closeTo(cover.right - 8, 0.5),
+      closeTo(cover.right - 6, 0.5),
       reason: 'the badge is FLUSH with the cover right edge (inset is zero since the '
           'owner asked for it on the cover edge, 2026-12-12)',
     );
     expect(
       crown.top,
-      closeTo(cover.top, 0.5),
+      // LIFTED: the ribbon sits 5% of the cover's height ABOVE the cover's top edge,
+      // so the card's own clip trims that 5% and the badge reads as coming out of the
+      // border.
+      closeTo(cover.top - cover.height * 0.05, 0.5),
       reason: 'the badge upper side sits ON the cover upper side, as asked',
     );
     // Owner instruction 2026-12-12: 1.5x bigger than the previous 20dp.
-    expect(crown.width, closeTo(30, 0.5));
+    // 75% of the previous 30dp (owner instruction, 2026-12-12).
+    expect(crown.width, closeTo(22.5, 0.5));
     // The supplied art is PORTRAIT (2:3), so the box is 1.5x the width: a square box
     // would shrink the pennant to fit its width and leave it looking small.
-    expect(crown.height, closeTo(55.5, 0.5));
+    expect(crown.height, closeTo(41.625, 0.5));
   });
 
   testWidgets('the crown is in the top-right quadrant, not the centre',

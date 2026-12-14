@@ -17,6 +17,7 @@ void main() {
 
   test('the badge box is portrait, so the pennant is not shrunk', () {
     expect(badge.contains('height: size * 1.85'), isTrue);
+    expect(badge.contains('liftFraction = 0.05'), isTrue);
   });
 
   test('a signed-out viewer is NOT premium, so the badge shows for them', () {

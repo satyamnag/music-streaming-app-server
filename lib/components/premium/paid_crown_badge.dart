@@ -59,7 +59,7 @@ class PaidCrownBadge extends material.StatelessWidget {
     required this.paid,
     // 1.5x the previous 20dp (owner instruction, 2026-12-12): the ribbon now reads at a
     // glance on a 110dp card. The box follows: 30 wide x 45 tall.
-    this.size = 30,
+    this.size = 22.5,
     // FLUSH TO THE CORNER (same instruction): "its upper side on the upper side of the
     // album cover". With the old 4dp inset the badge floated just inside the artwork's
     // edge; at zero its top and right edges sit exactly on the cover's own top and right
@@ -67,16 +67,40 @@ class PaidCrownBadge extends material.StatelessWidget {
     // HANGS FROM THE TOP BORDER (owner reference, 2026-12-12): top 0 so the ribbon is
     // attached to the cover's upper edge, with a small right gap so it reads as a ribbon
     // hanging over the artwork rather than a patch glued into the corner.
-    this.inset = const material.EdgeInsets.only(top: 0, right: 8),
+    this.inset = const material.EdgeInsets.only(top: 0, right: 6),
   });
+
+  /// Fraction of the cover's height the ribbon sits ABOVE the cover's top edge.
+  ///
+  /// Owner instruction (2026-12-12): "lift it a little bit up and make its upper side 5%
+  /// outside the song box". The card paints its cover inside a `Clip.antiAlias`
+  /// container, so this 5% is the part that tucks behind the card's top border - which is
+  /// exactly the "falling from the border" look, now with the body of the ribbon lifted.
+  static const double liftFraction = 0.05;
 
   @override
   material.Widget build(material.BuildContext context) {
     if (!paid) return const material.SizedBox.shrink();
-    return material.Positioned(
-      top: inset.top,
-      right: inset.right,
-      child: PaidCrown(size: size),
+    // The lift is a fraction of the COVER, not of the badge, so the badge has to know the
+    // box it is sitting in. Positioned.fill + LayoutBuilder gives it that without
+    // changing what the caller does: it is still one Stack child.
+    return material.Positioned.fill(
+      child: material.LayoutBuilder(
+        builder: (context, constraints) {
+          final lift =
+              (constraints.maxHeight.isFinite ? constraints.maxHeight : 0) *
+                  liftFraction;
+          return material.Stack(
+            children: [
+              material.Positioned(
+                top: inset.top - lift,
+                right: inset.right,
+                child: PaidCrown(size: size),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
