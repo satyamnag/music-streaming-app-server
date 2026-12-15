@@ -29,7 +29,8 @@ const DEFAULT_API_BASE = 'https://api.razorpay.com/v1'
 const DEFAULT_TIMEOUT_MS = 15000
 
 /** Plan slugs the app/server understand. Kept tiny on purpose: a typo must fail. */
-export const PLAN_SLUGS = Object.freeze(['monthly', 'yearly'])
+// 'yearly_usd' is the same yearly plan priced in US dollars for US customers.
+export const PLAN_SLUGS = Object.freeze(['monthly', 'yearly', 'yearly_usd'])
 
 /**
  * Constant-time string comparison that never throws on length mismatch.
@@ -106,7 +107,8 @@ export function normalisePlanSlug(value) {
  * 120 cycles and a yearly plan is 10 — the longest legal life for each.
  */
 export function totalCountForPlan(slug) {
-  return slug === 'yearly' ? 10 : 120
+  // yearly_usd is yearly billing, so it takes the same 10-cycle cap.
+  return slug === 'yearly' || slug === 'yearly_usd' ? 10 : 120
 }
 
 class RazorpayError extends Error {  constructor(message, { status = 0, description = '', code = '' } = {}) {
@@ -222,6 +224,18 @@ export function createRazorpayClient({
             ...(referralCode ? { referral_code: referralCode } : {}),
           },
         },
+      })
+    },
+
+    /**
+     * Creates a plan. Used only to provision the USD yearly plan when no plan id
+     * is configured, so a price can be added without a dashboard round trip.
+     * Docs: POST /v1/plans { period, interval, item: { name, amount, currency } }.
+     */
+    createPlan({ name, description, amount, currency, period = 'yearly', interval = 1 }) {
+      return call('/plans', {
+        method: 'POST',
+        body: { period, interval, item: { name, description, amount, currency } },
       })
     },
 

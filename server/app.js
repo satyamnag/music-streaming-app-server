@@ -249,12 +249,17 @@ const secrets = {
   razorpay_webhook_secret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   razorpay_plan_monthly: process.env.RAZORPAY_PLAN_MONTHLY || '',
   razorpay_plan_yearly: process.env.RAZORPAY_PLAN_YEARLY || '',
+  // Yearly plan priced in US dollars, used for US customers. Optional: when it
+  // is empty the server provisions it once through the API and caches the id in
+  // app_settings, so the US price works without a dashboard round trip.
+  razorpay_plan_yearly_usd: process.env.RAZORPAY_PLAN_YEARLY_USD || '',
   // TEST-mode counterparts, selected by RAZORPAY_MODE=test. Switching mode is an
   // env change, never a code change, so a test key can never meet a live plan id.
   razorpay_key_id_test: process.env.RAZORPAY_KEY_ID_TEST || '',
   razorpay_key_secret_test: process.env.RAZORPAY_KEY_SECRET_TEST || '',
   razorpay_webhook_secret_test: process.env.RAZORPAY_WEBHOOK_SECRET_TEST || '',
   razorpay_plan_yearly_test: process.env.RAZORPAY_PLAN_YEARLY_TEST || '',
+  razorpay_plan_yearly_usd_test: process.env.RAZORPAY_PLAN_YEARLY_USD_TEST || '',
 }
 
 const VAULT_SECRET_KEYS = [
@@ -1242,20 +1247,25 @@ async function handleSuperwallEvent(event) {
 // never granted from the app.
 
 let razorpay = null
-let razorpayPlans = { monthly: '', yearly: '' }
+let razorpayPlans = { monthly: '', yearly: '', yearly_usd: '' }
+let razorpayMode = 'live'
 
 function initRazorpay() {
   // RAZORPAY_MODE selects the credential pair: "test" uses the *_TEST variables
   // (and razorpay/key-secret-test), anything else uses the live pair.
   const mode = String(process.env.RAZORPAY_MODE || 'live').toLowerCase() === 'test' ? 'test' : 'live'
+  razorpayMode = mode
   const keyId = mode === 'test' ? secrets.razorpay_key_id_test : secrets.razorpay_key_id
   const keySecret = mode === 'test' ? secrets.razorpay_key_secret_test : secrets.razorpay_key_secret
   const webhookSecret =
     mode === 'test' ? secrets.razorpay_webhook_secret_test : secrets.razorpay_webhook_secret
   const planYearly = mode === 'test' ? secrets.razorpay_plan_yearly_test : secrets.razorpay_plan_yearly
+  const planYearlyUsd =
+    mode === 'test' ? secrets.razorpay_plan_yearly_usd_test : secrets.razorpay_plan_yearly_usd
   razorpayPlans = {
     monthly: mode === 'test' ? '' : secrets.razorpay_plan_monthly || '',
     yearly: planYearly || '',
+    yearly_usd: planYearlyUsd || '',
   }
   console.log('[razorpay] mode=' + mode)
   if (!keyId || !keySecret) {
@@ -1283,6 +1293,64 @@ function initRazorpay() {
   } catch (err) {
     razorpay = null
     console.warn(`[razorpay] init failed: ${err.message}`)
+  }
+}
+
+// The US price ($10/year) lives in its own Razorpay plan. The plan id normally
+// comes from RAZORPAY_PLAN_YEARLY_USD; when that is not set, the plan is created
+// once through the API and its id cached in app_settings, so enabling the US
+// price needs no dashboard step and no redeploy. A creation is attempted at most
+// once per instance at a time, and a stored id is reused across instances.
+const USD_YEARLY_PLAN_AMOUNT = 1000 // cents = $10.00
+const USD_PLAN_SETTING_KEY = 'razorpay_plan_yearly_usd'
+let usdPlanPromise = null
+
+async function ensureYearlyUsdPlan() {
+  if (razorpayPlans.yearly_usd) return razorpayPlans.yearly_usd
+  if (!razorpay) throw new Error('razorpay not configured')
+  if (usdPlanPromise) return usdPlanPromise
+
+  usdPlanPromise = (async () => {
+    const settingKey = razorpayMode === 'test' ? `${USD_PLAN_SETTING_KEY}_test` : USD_PLAN_SETTING_KEY
+    try {
+      const { data } = await supabase.from('app_settings').select('value').eq('key', settingKey).maybeSingle()
+      const cached = String(data?.value || '').trim()
+      if (cached.startsWith('plan_')) {
+        razorpayPlans.yearly_usd = cached
+        return cached
+      }
+    } catch {
+      /* unreadable setting: fall through to creating the plan */
+    }
+
+    const plan = await razorpay.createPlan({
+      name: 'Soulful Bhakti Yearly (USD)',
+      description: 'Yearly premium membership - $10',
+      amount: USD_YEARLY_PLAN_AMOUNT,
+      currency: 'USD',
+      period: 'yearly',
+      interval: 1,
+    })
+    const id = String(plan?.id || '')
+    if (!id.startsWith('plan_')) throw new Error('razorpay did not return a plan id')
+
+    razorpayPlans.yearly_usd = id
+    try {
+      await supabase
+        .from('app_settings')
+        .upsert({ key: settingKey, value: id, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+    } catch {
+      /* the id is still usable for this instance */
+    }
+    console.log('[razorpay] provisioned USD yearly plan')
+    return id
+  })()
+
+  try {
+    return await usdPlanPromise
+  } catch (err) {
+    usdPlanPromise = null
+    throw err
   }
 }
 
@@ -1337,11 +1405,31 @@ async function persistRazorpaySubscription(entity, planSlugHint = null, eventId 
     return false
   }
 
+  // Reverse-lookup the plan id. The USD yearly plan may have been provisioned by
+  // another instance (its id lives in app_settings), so a miss here is resolved
+  // against that setting before falling back to the hint or 'unknown'.
+  let planSlug = planSlugForPlanId(razorpayPlans, entity.plan_id) || planSlugHint
+  if (!planSlug) {
+    try {
+      const usdKey = razorpayMode === 'test' ? `${USD_PLAN_SETTING_KEY}_test` : USD_PLAN_SETTING_KEY
+      const { data: usdSetting } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', usdKey)
+        .maybeSingle()
+      if (usdSetting?.value && String(usdSetting.value).trim() === String(entity.plan_id || '')) {
+        planSlug = 'yearly_usd'
+      }
+    } catch {
+      /* fall through to 'unknown' */
+    }
+  }
+
   const row = {
     subscription_id: entity.id,
     user_id: userId,
     plan_id: entity.plan_id || '',
-    plan_slug: planSlugForPlanId(razorpayPlans, entity.plan_id) || planSlugHint || 'unknown',
+    plan_slug: planSlug || 'unknown',
     status: razorpayStatusOf(entity),
     quantity: Number.isFinite(Number(entity.quantity)) ? Number(entity.quantity) : 1,
     total_count: Number.isFinite(Number(entity.total_count)) ? Number(entity.total_count) : null,
@@ -1771,8 +1859,29 @@ app.post(
   requireClerkUser,
   async (req, res) => {
     if (!razorpay) return res.status(503).json({ error: 'razorpay not configured' })
-    const planSlug = normalisePlanSlug(req.body?.plan)
-    if (!planSlug) return res.status(400).json({ error: 'unknown plan' })
+    const requestedPlan = normalisePlanSlug(req.body?.plan)
+    if (!requestedPlan) return res.status(400).json({ error: 'unknown plan' })
+
+    // Currency: a US customer is billed in USD on the $10 yearly plan, everyone
+    // else on the existing INR plan. USD is only defined for the yearly plan; a
+    // monthly request in USD stays INR. If the USD plan cannot be provisioned the
+    // request falls back to the INR yearly plan and says so in the response, so
+    // checkout still works and the amount is never a surprise (Checkout shows the
+    // plan's real amount).
+    const wantsUsd = String(req.body?.currency || '').trim().toUpperCase() === 'USD'
+    let planSlug = requestedPlan
+    let currency = 'INR'
+    if (wantsUsd && requestedPlan !== 'monthly') {
+      try {
+        await ensureYearlyUsdPlan()
+        planSlug = 'yearly_usd'
+        currency = 'USD'
+      } catch (err) {
+        console.warn('[razorpay] USD plan unavailable, falling back to INR:', err.message)
+        planSlug = 'yearly'
+      }
+    }
+
     try {
       const result = await createSubscriptionForUser({
         userId: req.clerkUserId,
@@ -1782,7 +1891,7 @@ app.post(
         referralCode: req.body?.referralCode ?? req.body?.referral_code ?? null,
       })
       res.set('Cache-Control', 'no-store')
-      res.json({ ...result, key_id: razorpay.keyId, plan: planSlug })
+      res.json({ ...result, key_id: razorpay.keyId, plan: planSlug, currency })
     } catch (err) {
       const status = err?.status === 409 ? 409 : err?.status === 400 ? 400 : 502
       console.error('[razorpay] create failed:', err.message)

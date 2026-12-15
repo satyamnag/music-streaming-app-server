@@ -1,4 +1,4 @@
-// Tests for the Razorpay rail (server/razorpay.mjs).
+﻿// Tests for the Razorpay rail (server/razorpay.mjs).
 //
 // Run: node test/razorpay.test.mjs
 // No framework and no network: the client's fetch is injected, so every
@@ -169,7 +169,7 @@ check(
 // ------------------------------------------------------------------
 console.log('plans')
 const plans = { monthly: 'plan_Monthly123', yearly: 'plan_Yearly456' }
-check('slug list is stable', PLAN_SLUGS.length === 2 && PLAN_SLUGS.includes('monthly'))
+check('slug list is stable', PLAN_SLUGS.length === 3 && PLAN_SLUGS.includes('monthly') && PLAN_SLUGS.includes('yearly_usd'))
 check('monthly plan resolves', planSlugForPlanId(plans, 'plan_Monthly123') === 'monthly')
 check('yearly plan resolves', planSlugForPlanId(plans, 'plan_Yearly456') === 'yearly')
 check('unknown plan resolves to null', planSlugForPlanId(plans, 'plan_Other') === null)
@@ -178,6 +178,8 @@ check('slug normalisation accepts mixed case', normalisePlanSlug(' Yearly ') ===
 check('unknown slug rejected', normalisePlanSlug('weekly') === null && normalisePlanSlug(undefined) === null)
 check('monthly uses 120 cycles (10y cap)', totalCountForPlan('monthly') === 120)
 check('yearly uses 10 cycles (10y cap)', totalCountForPlan('yearly') === 10)
+check('yearly_usd uses 10 cycles (yearly billing)', totalCountForPlan('yearly_usd') === 10)
+check('yearly_usd slug normalises', normalisePlanSlug(' YEARLY_USD ') === 'yearly_usd')
 
 // ------------------------------------------------------------------
 // Client behaviour (injected fetch, no network)
