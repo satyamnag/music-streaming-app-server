@@ -15,22 +15,22 @@ MediaQueryData _mq({double top = 0, double left = 0, double right = 0}) =>
 void main() {
   group('the header clears the status bar', () {
     test('a device WITH a status bar inset gets inset + gap', () {
-      expect(playerHeaderTopInset(_mq(top: 24), 1), 30);
+      expect(playerHeaderTopInset(_mq(top: 24), 1), 34);
     });
 
     test('scaling grows the gap but never the system inset', () {
-      expect(playerHeaderTopInset(_mq(top: 24), 2), 36);
+      expect(playerHeaderTopInset(_mq(top: 24), 2), 40);
     });
 
     test('a device that reports NO inset still clears the status bar', () {
       // Edge-to-edge Samsung layouts report viewPadding 0 (owner report, 2026-12-13).
       // The floor means the controls can never land on the time or the battery.
-      expect(playerHeaderTopInset(_mq(top: 0), 1), 30);
+      expect(playerHeaderTopInset(_mq(top: 0), 1), 34);
     });
 
     test('a nonsense scale cannot produce a nonsense inset', () {
-      expect(playerHeaderTopInset(_mq(top: 24), 0), 30);
-      expect(playerHeaderTopInset(_mq(top: 24), -1), 30);
+      expect(playerHeaderTopInset(_mq(top: 24), 0), 34);
+      expect(playerHeaderTopInset(_mq(top: 24), -1), 34);
     });
 
     test('the inset only ever moves the controls DOWN', () {

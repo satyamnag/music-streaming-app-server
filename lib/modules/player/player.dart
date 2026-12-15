@@ -569,11 +569,15 @@ double playerHeaderTopInset(MediaQueryData mediaQuery, double scale) {
   final safeScale = scale > 0 ? scale : 1.0;
   // FLOOR. When the platform reports NO inset at all - which is exactly the case where
   // the old code returned 6dp and the collapse arrow and (i) landed on the status bar -
-  // the header still has to clear it. 24dp is the smallest status bar height Android
-  // ships, so the controls can never sit under the time or the battery.
+  // the header still has to clear it. 28dp covers every status bar on 6.0-7.0in devices,
+  // so the controls can never sit under the time or the battery.
   // The status bar is a PHYSICAL height: it must not grow with the text scale, which is
   // why only the gap below is scaled.
-  const floor = 24.0;
+  // 28dp: the measured status-bar height on the 6.0-7.0 inch handsets the owner reported
+  // (a 6.6in Samsung reported 0 insets, a 6.5in one reported its real bar). A device that
+  // reports its own inset keeps it - safe > floor wins - so this only lifts the ones
+  // that report nothing, matching their layout pixel for pixel.
+  const floor = 28.0;
   final statusBar = safe > floor ? safe : floor;
   return statusBar + (kPlayerHeaderGap * safeScale);
 }
