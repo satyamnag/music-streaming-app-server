@@ -34,6 +34,14 @@ import {
   totalCountForPlan,
 } from './razorpay.mjs'
 import {
+  COUNTRY_PRICING,
+  DEFAULT_VISITOR_COUNTRY,
+  BASE_COUNTRY,
+  normaliseCountryCode,
+  planSlugForPrice,
+  priceForCountry,
+} from './country_pricing.mjs'
+import {
   alignLyrics,
   buildSrtForVariant,
   buildSyncCues,
@@ -1296,45 +1304,47 @@ function initRazorpay() {
   }
 }
 
-// The US price ($10/year) lives in its own Razorpay plan. The plan id normally
-// comes from RAZORPAY_PLAN_YEARLY_USD; when that is not set, the plan is created
-// once through the API and its id cached in app_settings, so enabling the US
-// price needs no dashboard step and no redeploy. A creation is attempted at most
-// once per instance at a time, and a stored id is reused across instances.
-const USD_YEARLY_PLAN_AMOUNT = 1000 // cents = $10.00
-const USD_PLAN_SETTING_KEY = 'razorpay_plan_yearly_usd'
-let usdPlanPromise = null
+// Country pricing: each (currency, amount) pair sold yearly is its own Razorpay
+// plan. Plan ids are created once through the API, then cached in `app_settings`
+// under `razorpay_plan_<slug>` (and in memory), so a price becomes active the
+// first time a customer in that country reaches checkout and no dashboard step or
+// redeploy is needed. The US $10.00 plan keeps the established 'yearly_usd' slug.
+const yearlyPlanPromises = new Map()
 
-async function ensureYearlyUsdPlan() {
-  if (razorpayPlans.yearly_usd) return razorpayPlans.yearly_usd
+async function ensureYearlyPlan(entry) {
+  const slug = planSlugForPrice(entry)
+  if (razorpayPlans[slug]) return slug
   if (!razorpay) throw new Error('razorpay not configured')
-  if (usdPlanPromise) return usdPlanPromise
+  if (yearlyPlanPromises.has(slug)) {
+    await yearlyPlanPromises.get(slug)
+    return slug
+  }
 
-  usdPlanPromise = (async () => {
-    const settingKey = razorpayMode === 'test' ? `${USD_PLAN_SETTING_KEY}_test` : USD_PLAN_SETTING_KEY
+  const attempt = (async () => {
+    const settingKey = `razorpay_plan_${slug}` + (razorpayMode === 'test' ? '_test' : '')
     try {
       const { data } = await supabase.from('app_settings').select('value').eq('key', settingKey).maybeSingle()
       const cached = String(data?.value || '').trim()
       if (cached.startsWith('plan_')) {
-        razorpayPlans.yearly_usd = cached
-        return cached
+        razorpayPlans[slug] = cached
+        return
       }
     } catch {
       /* unreadable setting: fall through to creating the plan */
     }
 
     const plan = await razorpay.createPlan({
-      name: 'Soulful Bhakti Yearly (USD)',
-      description: 'Yearly premium membership - $10',
-      amount: USD_YEARLY_PLAN_AMOUNT,
-      currency: 'USD',
+      name: `Soulful Bhakti Yearly (${entry.currency})`,
+      description: `Yearly premium membership - ${entry.currency.toUpperCase()} ${entry.units}`,
+      amount: Number(entry.subunits),
+      currency: entry.currency.toUpperCase(),
       period: 'yearly',
       interval: 1,
     })
     const id = String(plan?.id || '')
     if (!id.startsWith('plan_')) throw new Error('razorpay did not return a plan id')
 
-    razorpayPlans.yearly_usd = id
+    razorpayPlans[slug] = id
     try {
       await supabase
         .from('app_settings')
@@ -1342,16 +1352,22 @@ async function ensureYearlyUsdPlan() {
     } catch {
       /* the id is still usable for this instance */
     }
-    console.log('[razorpay] provisioned USD yearly plan')
-    return id
+    console.log(`[razorpay] provisioned yearly plan ${slug}`)
   })()
 
+  yearlyPlanPromises.set(slug, attempt)
   try {
-    return await usdPlanPromise
+    await attempt
   } catch (err) {
-    usdPlanPromise = null
+    yearlyPlanPromises.delete(slug)
     throw err
   }
+  return slug
+}
+
+/** The US $10.00 plan, used by the admin link channel's legacy 'yearly_usd' slug. */
+async function ensureYearlyUsdPlan() {
+  return ensureYearlyPlan(priceForCountry('US'))
 }
 
 // Every Razorpay subscription event we act on. Anything else (payments,
@@ -1405,20 +1421,22 @@ async function persistRazorpaySubscription(entity, planSlugHint = null, eventId 
     return false
   }
 
-  // Reverse-lookup the plan id. The USD yearly plan may have been provisioned by
-  // another instance (its id lives in app_settings), so a miss here is resolved
-  // against that setting before falling back to the hint or 'unknown'.
+  // Reverse-lookup the plan id. Country plans may have been provisioned by another
+  // instance (their ids live in app_settings under razorpay_plan_<slug>), so a
+  // miss here is resolved by matching the plan id against those settings before
+  // falling back to the hint or 'unknown'.
   let planSlug = planSlugForPlanId(razorpayPlans, entity.plan_id) || planSlugHint
   if (!planSlug) {
     try {
-      const usdKey = razorpayMode === 'test' ? `${USD_PLAN_SETTING_KEY}_test` : USD_PLAN_SETTING_KEY
-      const { data: usdSetting } = await supabase
+      const { data: planSettings } = await supabase
         .from('app_settings')
-        .select('value')
-        .eq('key', usdKey)
-        .maybeSingle()
-      if (usdSetting?.value && String(usdSetting.value).trim() === String(entity.plan_id || '')) {
-        planSlug = 'yearly_usd'
+        .select('key, value')
+        .like('key', 'razorpay_plan_%')
+      for (const row of Array.isArray(planSettings) ? planSettings : []) {
+        if (String(row?.value || '').trim() !== String(entity.plan_id || '')) continue
+        // razorpay_plan_<slug>[_test] -> <slug>
+        planSlug = String(row.key || '').slice('razorpay_plan_'.length).replace(/_test$/, '') || null
+        if (planSlug) break
       }
     } catch {
       /* fall through to 'unknown' */
@@ -1862,24 +1880,47 @@ app.post(
     const requestedPlan = normalisePlanSlug(req.body?.plan)
     if (!requestedPlan) return res.status(400).json({ error: 'unknown plan' })
 
-    // Currency: a US customer is billed in USD on the $10 yearly plan, everyone
-    // else on the existing INR plan. USD is only defined for the yearly plan; a
-    // monthly request in USD stays INR. If the USD plan cannot be provisioned the
-    // request falls back to the INR yearly plan and says so in the response, so
-    // checkout still works and the amount is never a surprise (Checkout shows the
-    // plan's real amount).
-    const wantsUsd = String(req.body?.currency || '').trim().toUpperCase() === 'USD'
+    // Country-wise pricing (the 15 Dec 2026 workbook): the yearly price is the
+    // visitor's country's local price, billed in that local currency on a plan for
+    // the (currency, amount) pair. `country` comes from the web app, which reads
+    // the same country from the request's geo country. Olders clients send
+    // `currency` only, and no country at all means India (the home market).
+    // Monthly is unchanged: one INR plan.
     let planSlug = requestedPlan
     let currency = 'INR'
-    if (wantsUsd && requestedPlan !== 'monthly') {
+    let countryUsed = DEFAULT_VISITOR_COUNTRY
+    if (requestedPlan === 'yearly' || requestedPlan === 'yearly_usd') {
+      // `yearly_usd` is the legacy explicit "US $10" slug; keep honouring it.
+      const explicitCountry = requestedPlan === 'yearly_usd' ? 'US' : normaliseCountryCode(req.body?.country)
+      const legacyCurrency = String(req.body?.currency || '').trim().toUpperCase()
+      const country =
+        explicitCountry ||
+        (legacyCurrency === 'USD' ? 'US' : legacyCurrency === 'INR' ? 'IN' : DEFAULT_VISITOR_COUNTRY)
+      countryUsed = country
+      const entry = priceForCountry(country)
+      currency = String(entry.currency || 'INR').toUpperCase()
       try {
-        await ensureYearlyUsdPlan()
-        planSlug = 'yearly_usd'
-        currency = 'USD'
+        planSlug = await ensureYearlyPlan(entry)
       } catch (err) {
-        console.warn('[razorpay] USD plan unavailable, falling back to INR:', err.message)
-        planSlug = 'yearly'
+        // The local plan could not be provisioned: fall back to the base USD
+        // price, then to the long-standing INR plan, so checkout still works and
+        // the response states the currency that was actually used (Checkout shows
+        // the plan's real amount).
+        console.warn(`[razorpay] plan for ${country} (${entry.currency}) unavailable:`, err.message)
+        try {
+          const base = priceForCountry(BASE_COUNTRY)
+          planSlug = await ensureYearlyPlan(base)
+          currency = 'USD'
+        } catch (baseErr) {
+          console.warn('[razorpay] base USD plan unavailable too, falling back to INR:', baseErr.message)
+          planSlug = 'yearly'
+          currency = 'INR'
+        }
       }
+    } else {
+      // monthly
+      const explicitCountry = normaliseCountryCode(req.body?.country)
+      if (explicitCountry) countryUsed = explicitCountry
     }
 
     try {
@@ -1891,7 +1932,7 @@ app.post(
         referralCode: req.body?.referralCode ?? req.body?.referral_code ?? null,
       })
       res.set('Cache-Control', 'no-store')
-      res.json({ ...result, key_id: razorpay.keyId, plan: planSlug, currency })
+      res.json({ ...result, key_id: razorpay.keyId, plan: planSlug, currency, country: countryUsed })
     } catch (err) {
       const status = err?.status === 409 ? 409 : err?.status === 400 ? 400 : 502
       console.error('[razorpay] create failed:', err.message)
@@ -2166,15 +2207,29 @@ app.post('/api/razorpay/sync', requireClerkUser, async (req, res) => {
 app.post('/api/admin/razorpay/link', requireAdmin, async (req, res) => {
   if (!razorpay) return res.status(503).json({ error: 'razorpay not configured' })
   const userId = String(req.body?.user_id || '').trim()
-  const planSlug = normalisePlanSlug(req.body?.plan || 'monthly')
+  let planSlug = normalisePlanSlug(req.body?.plan || 'monthly')
   if (!userId) return res.status(400).json({ error: 'user_id required' })
   if (!planSlug) return res.status(400).json({ error: 'unknown plan' })
+  let currency = planSlug === 'yearly_usd' ? 'USD' : 'INR'
+  let countryUsed = planSlug === 'yearly_usd' ? 'US' : DEFAULT_VISITOR_COUNTRY
   try {
     // The USD plan may not be configured yet; provision it once, like the signed-in
     // route does, so this channel can also send the $10 US link.
-    if (planSlug === 'yearly_usd') await ensureYearlyUsdPlan()
+    if (planSlug === 'yearly_usd') {
+      await ensureYearlyUsdPlan()
+    } else if (planSlug === 'yearly') {
+      // Country xlsx pricing: a country on the link request picks that country's
+      // local plan and currency. Without one, yearly keeps its historic INR plan.
+      const country = normaliseCountryCode(req.body?.country || req.body?.country_code)
+      if (country) {
+        const entry = priceForCountry(country)
+        planSlug = await ensureYearlyPlan(entry)
+        currency = String(entry.currency || 'INR').toUpperCase()
+        countryUsed = country
+      }
+    }
     const result = await createSubscriptionForUser({ userId, planSlug })
-    res.json({ ...result, plan: planSlug, currency: planSlug === 'yearly_usd' ? 'USD' : 'INR' })
+    res.json({ ...result, plan: planSlug, currency, country: countryUsed })
   } catch (err) {
     const status = err?.status === 409 ? 409 : err?.status === 400 ? 400 : 502
     console.error('[razorpay] admin link failed:', err.message)

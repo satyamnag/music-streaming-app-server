@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------
+﻿// ------------------------------------------------------------------
 // Razorpay client for the web-subscription rail.
 //
 // Scope: this module is the ONLY place that talks to Razorpay, and it runs
@@ -86,10 +86,14 @@ export function verifyWebhookSignature({ webhookSecret, rawBody, signature }) {
   return safeEqual(expected, signature)
 }
 
-/** Reverse lookup: plan_id (plan_...) -> 'monthly' | 'yearly'. */
+/**
+ * Reverse lookup: plan_id (plan_...) -> its slug. Iterates the keys actually in
+ * `plans` rather than the fixed PLAN_SLUGS list, because country pricing adds
+ * one slug per (currency, amount) at runtime (e.g. 'yearly_gbp_933').
+ */
 export function planSlugForPlanId(plans, planId) {
   if (!plans || !planId) return null
-  for (const slug of PLAN_SLUGS) {
+  for (const slug of Object.keys(plans)) {
     if (plans[slug] === planId) return slug
   }
   return null
@@ -107,8 +111,9 @@ export function normalisePlanSlug(value) {
  * 120 cycles and a yearly plan is 10 — the longest legal life for each.
  */
 export function totalCountForPlan(slug) {
-  // yearly_usd is yearly billing, so it takes the same 10-cycle cap.
-  return slug === 'yearly' || slug === 'yearly_usd' ? 10 : 120
+  // Every yearly slug (yearly, yearly_usd, yearly_<ccy>_<subunits>) bills once a
+  // year, so it takes the same 10-cycle cap; monthly is 120 cycles.
+  return String(slug ?? '').startsWith('yearly') ? 10 : 120
 }
 
 class RazorpayError extends Error {  constructor(message, { status = 0, description = '', code = '' } = {}) {
