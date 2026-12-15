@@ -1,4 +1,4 @@
-// Tests for the country pricing table (server/country_pricing.mjs), the server's
+﻿// Tests for the country pricing table (server/country_pricing.mjs), the server's
 // twin of the web app's libs/pricing.ts. Both are generated from the same
 // workbook, so this pins the anchors the API relies on.
 import assert from 'node:assert/strict'
@@ -20,13 +20,14 @@ test('the table has every workbook country and the anchors', () => {
   assert.equal(DEFAULT_VISITOR_COUNTRY, 'IN')
 })
 
-test('India is INR 118 = 11800 paise', () => {
+test('India is INR 120 = 12000 paise, on the long-standing yearly plan', () => {
   const entry = priceForCountry('IN')
   assert.equal(entry.currency, 'INR')
-  assert.equal(entry.units, 118)
-  assert.equal(entry.subunits, 11800)
+  assert.equal(entry.units, 120)
+  assert.equal(entry.subunits, 12000)
   assert.equal(entry.decimals, 0)
-  assert.equal(planSlugForPrice(entry), 'yearly_inr_11800')
+  // 'yearly' maps to RAZORPAY_PLAN_YEARLY, the existing Rs 120 plan: no new plan.
+  assert.equal(planSlugForPrice(entry), 'yearly')
 })
 
 test('the US keeps the established yearly_usd slug at USD 10.00 = 1000 cents', () => {

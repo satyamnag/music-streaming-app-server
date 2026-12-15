@@ -6,7 +6,7 @@
 // that is charged come from identical numbers. Regenerate them together.
 //
 // local price = round(USD 10 x USD->local FX x (1 + VAT%), currency precision)
-// India is fixed at INR 118 regardless of FX or tax.
+// India is fixed at INR 120 regardless of FX or tax.
 // Argentina (ARS) and Georgia (GEL) are billed in USD 10.00: Razorpay does not
 // support those two currencies.
 
@@ -57,7 +57,7 @@ export const COUNTRY_PRICING = Object.freeze({
   ID: {"name": "Indonesia", "currency": "IDR", "units": 184341, "decimals": 0, "subunits": 18434100},
   IE: {"name": "Ireland", "currency": "EUR", "units": 11.44, "decimals": 2, "subunits": 1144},
   IL: {"name": "Israel", "currency": "ILS", "units": 33.39, "decimals": 2, "subunits": 3339},
-  IN: {"name": "India", "currency": "INR", "units": 118, "decimals": 0, "subunits": 11800},
+  IN: {"name": "India", "currency": "INR", "units": 120, "decimals": 0, "subunits": 12000},
   IQ: {"name": "Iraq", "currency": "IQD", "units": 15193, "decimals": 0, "subunits": 15193000},
   IT: {"name": "Italy", "currency": "EUR", "units": 11.34, "decimals": 2, "subunits": 1134},
   JO: {"name": "Jordan", "currency": "JOD", "units": 7.09, "decimals": 3, "subunits": 7090},
@@ -145,5 +145,8 @@ export function planSlugForPrice(entry) {
   const currency = String(entry.currency || '').toUpperCase()
   const subunits = Number(entry.subunits) || 0
   if (currency === 'USD' && subunits === 1000) return 'yearly_usd'
+  // India at INR 120 keeps the long-standing 'yearly' slug, which maps to the
+  // RAZORPAY_PLAN_YEARLY plan that already exists (no duplicate INR plan).
+  if (currency === 'INR' && subunits === 12000) return 'yearly'
   return `yearly_${currency.toLowerCase()}_${subunits}`
 }

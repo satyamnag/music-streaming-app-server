@@ -1239,7 +1239,7 @@ Local (code-verified): `android/app/build.gradle`, `lib/modules/monetization/pre
 ## 14. Country-wise pricing (15 Dec 2026 workbook)
 
 Every country in the pricing workbook is billed in its own currency at the
-workbook's local price; India is fixed at **INR 118** and the base price outside
+workbook's local price; India is fixed at **INR 120** and the base price outside
 India is **USD 10** before VAT. Razorpay takes the currency from the **plan**
 (Create Plan: `item.amount` + `item.currency`), so each distinct
 (currency, amount) pair is its own yearly plan.
@@ -1253,16 +1253,17 @@ India is **USD 10** before VAT. Razorpay takes the currency from the **plan**
 | `libs/pricing.ts` (web repo) | the website's displayed price |
 
 The workbook's rules: `local price = round(USD 10 × USD→local FX × (1 + VAT%), precision)`,
-India = INR 118 regardless. 102 countries / 63 currencies. Argentina (ARS) and
+India = INR 120 regardless. 102 countries / 63 currencies. Argentina (ARS) and
 Georgia (GEL) are billed in **USD 10.00** because Razorpay does not support those
 currencies. `decimals` in the table is the workbook's rounding precision (0 for
 whole-unit currencies, 2 for most, 3 for JOD/BHD/KWD/OMR/IQD); `subunits` is the
 amount Razorpay expects (`units × 10^ISO-exponent`).
 
 **Plan slugs.** `yearly_usd` stays the US USD 10.00 plan (already provisioned);
-every other price is `yearly_<currency>_<subunits>` — e.g. `yearly_inr_11800`,
-`yearly_gbp_933`, `yearly_jpy_1779`, `yearly_usd_1100` (Bahrain, USD + 10% tax).
-The slug is stored on `razorpay_subscriptions.plan_slug`.
+India at INR 120 keeps the long-standing `yearly` slug, which maps to the existing
+`RAZORPAY_PLAN_YEARLY` plan; every other price is `yearly_<currency>_<subunits>` —
+e.g. `yearly_gbp_933`, `yearly_jpy_1779`, `yearly_usd_1100` (Bahrain, USD + 10%
+tax). The slug is stored on `razorpay_subscriptions.plan_slug`.
 
 **Auto-provisioning.** `ensureYearlyPlan(entry)` (in `server/app.js`) looks the
 slug up in memory, then in `app_settings` under `razorpay_plan_<slug>` (with a
@@ -1284,15 +1285,22 @@ JPY 1779 — EUR/AED and the rest are created on first use.
   old INR `yearly` plan; the response states the currency that was actually used
   (Checkout shows the plan's real amount).
 
-**Web (web repo).** Middleware decides the country from Vercel's
-`x-vercel-ip-country` header (or `?country=XX` for testing — a 307 that drops the
-parameter and sets the `sb_country` cookie), passes it to the layout, the home
-hero, the header pill and `/subscribe`. The subscribe page sends `country` with
-the subscription request. An unknown country shows the USD base price ($10.00).
+**Web (web repo).** Middleware decides the country in this order: `?country=XX`
+(307 that drops the parameter and sets `sb_country`, remembered in
+`sb_country_manual`), a manual choice, an Indian browser locale
+(`Accept-Language` ...-IN — India is the home market and Vercel's IP database
+mislocates some Indian ISP addresses, so the locale outranks a wrong geo country),
+the stored cookie, then Vercel's `x-vercel-ip-country` header, then India. A
+small `beforeInteractive` script in the root layout repeats the locale check with
+the browser timezone (`Asia/Kolkata`): if it is an Indian browser and no manual
+choice was made it pins `sb_country=IN` and reloads once (loop-guarded). The
+country is passed to the layout, the home hero, the header pill and `/subscribe`;
+the subscribe page sends `country` with the subscription request. An unknown
+country shows the USD base price ($10.00).
 
 **Note for existing subscribers.** The old `RAZORPAY_PLAN_YEARLY` (₹120) plan is
 unchanged; existing subscriptions keep renewing on it. New Indian customers are
-moved to the new ₹118 plan (`yearly_inr_11800`), per the workbook.
+moved to the new ₹118 plan (`yearly` (the existing INR 120 plan, see below)), per the workbook.
 
 **Testing.** In test mode use Razorpay's international subscription test cards
 (Mastercard credit `5104 0155 5555 5558`, debit `5104 0600 0000 0008`).
