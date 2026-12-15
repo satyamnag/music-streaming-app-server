@@ -144,7 +144,30 @@ class UserDataApi {
   }
 
   /// Uploads settings/queue state as opaque JSON.
-  Future<bool> savePreferences(Map<String, dynamic> data) async {
+    /// Reads the listener's optional contact phone, or null when unavailable.
+  Future<({String countryCode, String phone})?> getPhone() async {
+    final res = await _send('GET', '/api/me/phone', null);
+    if (!res.ok) return null;
+    final body = res.body;
+    if (body is! Map) return null;
+    return (
+      countryCode: (body['countryCode'] ?? '+91').toString(),
+      phone: (body['phone'] ?? '').toString(),
+    );
+  }
+
+  /// Stores the optional contact phone. An empty [phone] clears it.
+  Future<bool> setPhone({
+    required String countryCode,
+    required String phone,
+  }) async {
+    final res = await _send('PUT', '/api/me/phone', {
+      'countryCode': countryCode,
+      'phone': phone,
+    });
+    return res.ok;
+  }
+Future<bool> savePreferences(Map<String, dynamic> data) async {
     final res = await _send('PUT', '/api/me/preferences', {'data': data});
     return res.ok;
   }

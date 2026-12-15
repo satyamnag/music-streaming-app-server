@@ -7,6 +7,7 @@ import 'package:sangeet/collections/spotube_icons.dart';
 import 'package:sangeet/components/image/universal_image.dart';
 import 'package:sangeet/components/titlebar/titlebar.dart';
 import 'package:sangeet/extensions/context.dart';
+import 'package:sangeet/pages/profile/profile_phone_field.dart';
 import 'package:sangeet/modules/auth/clerk_auth_view.dart';
 import 'package:sangeet/modules/auth/profile_plan_status.dart';
 import 'package:sangeet/provider/auth/clerk_auth_provider.dart';
@@ -85,14 +86,21 @@ class ProfilePage extends HookConsumerWidget {
                     16 * scale,
                     0,
                   ),
-                  child: _IdentityHeader(
-                    state: state,
-                    isSignedIn: isSignedIn,
-                    onSignIn: () => showDialog<void>(
-                      context: context,
-                      barrierDismissible: true,
-                      builder: (_) => const ClerkAuthView(),
-                    ),
+                  child: Column(
+                    children: [
+                      _IdentityHeader(
+                        state: state,
+                        isSignedIn: isSignedIn,
+                        onSignIn: () => showDialog<void>(
+                          context: context,
+                          barrierDismissible: true,
+                          builder: (_) => const ClerkAuthView(),
+                        ),
+                      ),
+                      // Optional phone box, directly under the e-mail address - the
+                      // position the owner marked on the screenshot (2026-12-14).
+                      if (isSignedIn) const ProfilePhoneField(),
+                    ],
                   ),
                 ),
               ),

@@ -510,7 +510,54 @@ export function registerUserDataRoutes(app, { supabase, requireClerkUser }) {
     } catch (err) { next(err) }
   })
 
-  app.get('/api/me/stats', requireClerkUser, async (req, res, next) => {
+  // ----- optional contact phone (READ + WRITE) -----
+//
+// NOT analytics-consent gated on purpose: the number is typed by the listener into
+// their own Profile and is contact data, not listening data. Every other route in
+// this file protects analytics; this one protects a phone number, which the listener
+// chose to give us for their account.
+app.get('/api/me/phone', requireClerkUser, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase
+      .from('user_phone')
+      .select('country_code, phone')
+      .eq('user_id', req.clerkUserId)
+      .maybeSingle()
+    if (error) return res.status(500).json({ error: error.message })
+    res.set('Cache-Control', 'no-store')
+    res.json({
+      countryCode: data?.country_code || '+91',
+      phone: data?.phone || '',
+    })
+  } catch (err) { next(err) }
+})
+
+app.put('/api/me/phone', requireClerkUser, async (req, res, next) => {
+  try {
+    const rawCode = typeof req.body?.countryCode === 'string' ? req.body.countryCode.trim() : '+91'
+    const countryCode = /^\+\d{1,4}$/.test(rawCode) ? rawCode : '+91'
+    // digits only, International Telecommunication Union maximum of 15
+    const digits = String(req.body?.phone ?? '').replace(/\D/g, '').slice(0, 15)
+    if (digits.length === 0) {
+      // the field is OPTIONAL: clearing it removes the row
+      const { error } = await supabase.from('user_phone').delete().eq('user_id', req.clerkUserId)
+      if (error) return res.status(500).json({ error: error.message })
+      return res.json({ countryCode: '+91', phone: '' })
+    }
+    const { error } = await supabase.from('user_phone').upsert(
+      {
+        user_id: req.clerkUserId,
+        country_code: countryCode,
+        phone: digits,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' },
+    )
+    if (error) return res.status(500).json({ error: error.message })
+    res.json({ countryCode, phone: digits })
+  } catch (err) { next(err) }
+})
+app.get('/api/me/stats', requireClerkUser, async (req, res, next) => {
     try {
       if (!(await requireConsent(supabase, req.clerkUserId, res))) return
       const { data, error } = await supabase.rpc('user_listening_stats', {

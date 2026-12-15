@@ -163,6 +163,32 @@ class UserDataSync {
     }
   }
 
+  /// Reads the optional contact phone for the signed-in account.
+  Future<({String countryCode, String phone})?> fetchPhone() async {
+    try {
+      final client = await api();
+      if (client == null) return null;
+      return await client.getPhone();
+    } catch (error) {
+      debugPrint('[sync] phone not read: $error');
+      return null;
+    }
+  }
+
+  /// Stores (or clears) the optional contact phone. Never throws.
+  Future<bool> savePhone({
+    required String countryCode,
+    required String phone,
+  }) async {
+    try {
+      final client = await api();
+      if (client == null) return false;
+      return await client.setPhone(countryCode: countryCode, phone: phone);
+    } catch (error) {
+      debugPrint('[sync] phone not saved: $error');
+      return false;
+    }
+  }
   /// Mirrors one like/unlike to the account.
   ///
   /// Consent-gated and best-effort: the local liked-songs table is what the UI
