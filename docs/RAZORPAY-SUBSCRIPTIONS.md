@@ -1236,40 +1236,68 @@ Local (code-verified): `android/app/build.gradle`, `lib/modules/monetization/pre
 
 ---
 
-## 14. US pricing — $10/year on a USD plan
+## 14. Country-wise pricing (15 Dec 2026 workbook)
 
-US visitors are billed in USD on their own Razorpay plan; everyone else stays on
-the INR plan. Razorpay takes the currency from the **plan** (Create Plan:
-`item.amount` + `item.currency`), so the USD price is a second plan, not a
-parameter on the subscription.
+Every country in the pricing workbook is billed in its own currency at the
+workbook's local price; India is fixed at **INR 118** and the base price outside
+India is **USD 10** before VAT. Razorpay takes the currency from the **plan**
+(Create Plan: `item.amount` + `item.currency`), so each distinct
+(currency, amount) pair is its own yearly plan.
 
-```
-RAZORPAY_PLAN_YEARLY_USD=plan_…       # optional — see below
-RAZORPAY_PLAN_YEARLY_USD_TEST=plan_…
-```
+**Data — generated, one source.** Both repos carry a generated table built from
+`Soulful_Bhakti_Country_Pricing_Cleaned_15_Dec_2026.xlsx`:
 
-- **Plan slug**: `yearly_usd` in `PLAN_SLUGS` (`server/razorpay.mjs`), yearly
-  billing cap (10 cycles), resolved by `planSlugForPlanId` like the other plans.
-- **Endpoint**: `POST /api/razorpay/subscription` accepts `currency` (`USD` or
-  `INR`); USD is only defined for the yearly plan. The response states the
-  currency that was actually used.
-- **Auto-provisioning**: when `RAZORPAY_PLAN_YEARLY_USD` is empty,
-  `ensureYearlyUsdPlan()` creates the plan once (`amount: 1000` cents, currency
-  `USD`, period `yearly`) and caches its id in `app_settings`
-  (`razorpay_plan_yearly_usd` / `_test`). Every instance reuses that id, and the
-  webhook path also resolves the USD plan from `app_settings` so `plan_slug` is
-  recorded correctly on an instance that never created a subscription.
-- **Fallback**: if the USD plan cannot be provisioned the request falls back to
-  the INR yearly plan and says so in the response (Checkout always displays the
-  real amount).
-- **Web**: middleware decides the currency from `x-vercel-ip-country` (US -> USD,
-  else INR) or a `?currency=USD|INR` override, stores it in the `sb_currency`
-  cookie and passes it to the pages via `getVisitorCurrency()`; the hero, the
-  header pill and `/subscribe` all render the matching price from
-  `libs/pricing.ts` (`YEARLY_PRICE_USD = 10`).
-- **Testing**: in test mode use Razorpay's international subscription test cards
-  (Mastercard credit `5104 0155 5555 5558`, debit `5104 0600 0000 0008`).
+| File | Used by |
+|---|---|
+| `server/country_pricing.mjs` | this server (`COUNTRY_PRICING`, `priceForCountry`, `planSlugForPrice`) |
+| `libs/pricing.ts` (web repo) | the website's displayed price |
+
+The workbook's rules: `local price = round(USD 10 × USD→local FX × (1 + VAT%), precision)`,
+India = INR 118 regardless. 102 countries / 63 currencies. Argentina (ARS) and
+Georgia (GEL) are billed in **USD 10.00** because Razorpay does not support those
+currencies. `decimals` in the table is the workbook's rounding precision (0 for
+whole-unit currencies, 2 for most, 3 for JOD/BHD/KWD/OMR/IQD); `subunits` is the
+amount Razorpay expects (`units × 10^ISO-exponent`).
+
+**Plan slugs.** `yearly_usd` stays the US USD 10.00 plan (already provisioned);
+every other price is `yearly_<currency>_<subunits>` — e.g. `yearly_inr_11800`,
+`yearly_gbp_933`, `yearly_jpy_1779`, `yearly_usd_1100` (Bahrain, USD + 10% tax).
+The slug is stored on `razorpay_subscriptions.plan_slug`.
+
+**Auto-provisioning.** `ensureYearlyPlan(entry)` (in `server/app.js`) looks the
+slug up in memory, then in `app_settings` under `razorpay_plan_<slug>` (with a
+`_test` suffix in test mode), and only if missing creates the plan through the
+API (`amount: subunits`, `currency`, `period: yearly`, `interval: 1`) and caches
+the id. One creation in flight per slug. No dashboard step, no env change, and a
+plan is created the first time a customer in that country reaches checkout.
+Already provisioned in live (15 Dec 2026 run): USD 1000, INR 11800, GBP 933,
+JPY 1779 — EUR/AED and the rest are created on first use.
+
+**Endpoints.**
+- `POST /api/razorpay/subscription` accepts `country` (ISO-2, from the web app).
+  Absent → India; older clients that send `currency` only still work
+  (`USD` → US, `INR` → IN). `plan: 'yearly_usd'` remains a legacy "US $10" slug.
+  Response: `{ subscription_id, key_id, plan: <slug>, currency, country }`.
+- `POST /api/admin/razorpay/link` accepts `country` with `plan: 'yearly'` to
+  produce a local-currency link for the manual sales channel.
+- Fallback: if the country's plan cannot be provisioned → base USD plan → the
+  old INR `yearly` plan; the response states the currency that was actually used
+  (Checkout shows the plan's real amount).
+
+**Web (web repo).** Middleware decides the country from Vercel's
+`x-vercel-ip-country` header (or `?country=XX` for testing — a 307 that drops the
+parameter and sets the `sb_country` cookie), passes it to the layout, the home
+hero, the header pill and `/subscribe`. The subscribe page sends `country` with
+the subscription request. An unknown country shows the USD base price ($10.00).
+
+**Note for existing subscribers.** The old `RAZORPAY_PLAN_YEARLY` (₹120) plan is
+unchanged; existing subscriptions keep renewing on it. New Indian customers are
+moved to the new ₹118 plan (`yearly_inr_11800`), per the workbook.
+
+**Testing.** In test mode use Razorpay's international subscription test cards
+(Mastercard credit `5104 0155 5555 5558`, debit `5104 0600 0000 0008`).
 
 Docs: https://razorpay.com/docs/api/payments/subscriptions/create-plan/ ·
 https://razorpay.com/docs/payments/subscriptions/test ·
-https://razorpay.com/docs/payments/international-payments/
+https://razorpay.com/docs/payments/international-payments/ ·
+https://razorpay.com/docs/payments/subscriptions/supported-payment-methods/
