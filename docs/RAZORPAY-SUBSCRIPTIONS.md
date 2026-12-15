@@ -1,4 +1,4 @@
-# Razorpay subscriptions for Soulful Bhakti (Android)
+﻿# Razorpay subscriptions for Soulful Bhakti (Android)
 
 Status: **Pathway A implemented** (backend + app entitlement). Pathways B/C are
 design-only. See §0.1 for the shipped files.
@@ -1233,3 +1233,43 @@ Razorpay
 Local (code-verified): `android/app/build.gradle`, `lib/modules/monetization/premium_access.dart`,
 `lib/modules/monetization/superwall_gate.dart`, `lib/services/superwall_service.dart`,
 `server/server.js`, `server/supabase-schema.sql`, `pubspec.yaml`.
+
+---
+
+## 14. US pricing — $10/year on a USD plan
+
+US visitors are billed in USD on their own Razorpay plan; everyone else stays on
+the INR plan. Razorpay takes the currency from the **plan** (Create Plan:
+`item.amount` + `item.currency`), so the USD price is a second plan, not a
+parameter on the subscription.
+
+```
+RAZORPAY_PLAN_YEARLY_USD=plan_…       # optional — see below
+RAZORPAY_PLAN_YEARLY_USD_TEST=plan_…
+```
+
+- **Plan slug**: `yearly_usd` in `PLAN_SLUGS` (`server/razorpay.mjs`), yearly
+  billing cap (10 cycles), resolved by `planSlugForPlanId` like the other plans.
+- **Endpoint**: `POST /api/razorpay/subscription` accepts `currency` (`USD` or
+  `INR`); USD is only defined for the yearly plan. The response states the
+  currency that was actually used.
+- **Auto-provisioning**: when `RAZORPAY_PLAN_YEARLY_USD` is empty,
+  `ensureYearlyUsdPlan()` creates the plan once (`amount: 1000` cents, currency
+  `USD`, period `yearly`) and caches its id in `app_settings`
+  (`razorpay_plan_yearly_usd` / `_test`). Every instance reuses that id, and the
+  webhook path also resolves the USD plan from `app_settings` so `plan_slug` is
+  recorded correctly on an instance that never created a subscription.
+- **Fallback**: if the USD plan cannot be provisioned the request falls back to
+  the INR yearly plan and says so in the response (Checkout always displays the
+  real amount).
+- **Web**: middleware decides the currency from `x-vercel-ip-country` (US -> USD,
+  else INR) or a `?currency=USD|INR` override, stores it in the `sb_currency`
+  cookie and passes it to the pages via `getVisitorCurrency()`; the hero, the
+  header pill and `/subscribe` all render the matching price from
+  `libs/pricing.ts` (`YEARLY_PRICE_USD = 10`).
+- **Testing**: in test mode use Razorpay's international subscription test cards
+  (Mastercard credit `5104 0155 5555 5558`, debit `5104 0600 0000 0008`).
+
+Docs: https://razorpay.com/docs/api/payments/subscriptions/create-plan/ ·
+https://razorpay.com/docs/payments/subscriptions/test ·
+https://razorpay.com/docs/payments/international-payments/
