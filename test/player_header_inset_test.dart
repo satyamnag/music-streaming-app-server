@@ -25,7 +25,7 @@ void main() {
     test('a device that reports NO inset still clears the status bar', () {
       // Edge-to-edge Samsung layouts report viewPadding 0 (owner report, 2026-12-13).
       // The floor means the controls can never land on the time or the battery.
-      expect(playerHeaderTopInset(_mq(top: 0), 1), 34);
+      expect(playerHeaderTopInset(_mq(top: 0), 1), 46);
     });
 
     test('a nonsense scale cannot produce a nonsense inset', () {

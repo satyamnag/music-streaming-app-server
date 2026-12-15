@@ -113,10 +113,13 @@ class PlayerView extends HookConsumerWidget {
             // status bar.
             Padding(
               padding: EdgeInsets.only(
-                top: playerHeaderTopInset(
-                  MediaQuery.of(context),
-                  Theme.of(context).scaling,
-                ),
+                // The RAW FlutterView inset (not MediaQuery) is read first: an ancestor
+                // can hand a stripped MediaQuery down to this subtree, and the player
+                // lives inside the sliding panel, which is exactly the kind of ancestor
+                // that does. playerHeaderInsetFor merges the two and applies the 40dp
+                // fallback when a device reports nothing at all (owner report 2026-12-14
+                // - a 6.6in Samsung still overlapped at 28dp).
+                top: playerHeaderInsetFor(context),
                 // Horizontal insets are kept so a landscape display cutout still
                 // pushes the controls inward, exactly as the replaced SafeArea did.
                 left: MediaQuery.of(context).viewPadding.left,
@@ -581,8 +584,36 @@ double playerHeaderTopInset(MediaQueryData mediaQuery, double scale) {
   // the 6.5in handset the owner called pixel-perfect - keeps exactly that value and does
   // not move a single pixel; the 6.6in one, which reports 0, lands on 28dp and therefore
   // at the same 34dp total as its sibling.
-  final statusBar = safe > 0 ? safe : 28.0;
+  final statusBar = safe > 0 ? safe : kPlayerHeaderFallback;
   return statusBar + (kPlayerHeaderGap * safeScale);
+}
+
+/// Fallback status-bar height used ONLY when the platform reports no inset at all.
+///
+/// 28dp was not enough on a 6.6in Samsung (owner report 2026-12-14): its One UI status bar
+/// is taller than that at default size, so the header still touched it. 40dp covers the
+/// tallest common bars on 6.0-7.0in handsets. A device that reports its own inset - the
+/// 6.5in handset that was already pixel-perfect - is unaffected by this constant.
+const double kPlayerHeaderFallback = 40;
+
+/// The inset the full player's header needs, reading the RAW view padding as well.
+double playerHeaderInsetFor(BuildContext context) {
+  final media = MediaQuery.of(context);
+  var raw = 0.0;
+  try {
+    final view = View.of(context);
+    final dpr = view.devicePixelRatio;
+    if (dpr > 0) raw = view.viewPadding.top / dpr;
+  } catch (_) {
+    raw = 0;
+  }
+  final top = raw > media.viewPadding.top ? raw : media.viewPadding.top;
+  return playerHeaderTopInset(
+    media.copyWith(
+      viewPadding: media.viewPadding.copyWith(top: top),
+    ),
+    Theme.of(context).scaling,
+  );
 }
 
 /// A no-op wrapper kept so the three bottom actions need no call-site churn.

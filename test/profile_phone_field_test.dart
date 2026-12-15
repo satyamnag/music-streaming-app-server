@@ -30,6 +30,15 @@ void main() {
       expect(field.contains("(code: '+91', label: 'India')"), isTrue);
     });
 
+    test('a saved number locks the box and shows the edit icon', () {
+      expect(field.contains('final locked = useState(false);'), isTrue);
+      expect(field.contains('Ignoring:'), isFalse);
+      expect(field.contains('ignoring: locked.value'), isTrue);
+      expect(field.contains('Icons.edit'), isTrue);
+      expect(field.contains('onPressed: () => locked.value = false'), isTrue);
+      expect(field.contains('locked.value = digits.isNotEmpty;'), isTrue);
+    });
+
     test('it is optional: empty clears the number', () {
       expect(field.contains("'Phone number removed'"), isTrue);
       expect(field.contains("'Phone number saved'"), isTrue);

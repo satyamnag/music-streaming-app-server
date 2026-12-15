@@ -102,7 +102,7 @@ publish_to: "none"
 #
 # (Historical note kept for the record: an earlier build carried 1.0.0 (120), which
 # was never uploaded to Play, so it does not constrain this sequence.)
-version: 1.0.0+100
+version: 1.0.0+101
 
 homepage: https://sangeet.app
 repository: https://github.com/user/sangeet

@@ -6,16 +6,20 @@ import 'package:sangeet/services/sync/user_data_sync.dart';
 
 /// The optional phone-number box on the Profile screen (owner request, 2026-12-14).
 ///
-/// Sits directly under the e-mail address with a country code, defaulting to India
-/// (+91), and a free-text number field. The value is OPTIONAL: it starts empty, a
-/// listener can save a number at any time and can clear it again by saving an empty
-/// field. It is stored server-side in `public.user_phone` through
-/// `/api/me/phone` - not in shared_preferences - so it follows the account across
-/// devices, and it is NOT analytics-consent gated: a phone number the listener typed
-/// into their own profile is contact data, not listening data.
+/// Behaviour, after the owner's 2026-12-14 follow-up:
 ///
-/// Only digits are kept from the number field; the server also enforces the ITU
-/// maximum of 15 digits.
+///  * before saving it is a normal field with a Save button;
+///  * once a number is SAVED successfully the Save button becomes an EDIT (pencil) icon
+///    and the field - and the country-code chip - stop responding: the phone box is not
+///    clickable until the edit icon is tapped;
+///  * tapping the pencil turns the icon back into a Save button and unlocks the field for
+///    editing;
+///  * saving an empty field clears the number again, which also unlocks the field.
+///
+/// The value is stored server-side in `public.user_phone` through `/api/me/phone` - not
+/// in shared_preferences - so it follows the account across devices, and it is NOT
+/// analytics-consent gated: a phone number typed into the listener's own profile is
+/// contact data, not listening data.
 class ProfilePhoneField extends HookConsumerWidget {
   const ProfilePhoneField({super.key});
 
@@ -32,12 +36,11 @@ class ProfilePhoneField extends HookConsumerWidget {
     (code: '+33', label: 'France'),
   ];
 
-  /// Digits only, capped at the ITU maximum. Pure, so it is unit-tested.
-  static String cleanPhone(String raw) =>
-      raw.replaceAll(RegExp(r'[^0-9]'), '').substring(
-            0,
-            raw.replaceAll(RegExp(r'[^0-9]'), '').length.clamp(0, 15),
-          );
+  /// Digits only, capped at the ITU maximum of 15. Pure, so it is unit-tested.
+  static String cleanPhone(String raw) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length <= 15 ? digits : digits.substring(0, 15);
+  }
 
   @override
   Widget build(BuildContext context, ref) {
@@ -46,8 +49,10 @@ class ProfilePhoneField extends HookConsumerWidget {
     final controller = useTextEditingController();
     final busy = useState(false);
 
-    // Load the stored number once the screen opens; a failure leaves the field
-    // empty rather than blocking the profile.
+    // True when a saved number is on screen and the box is LOCKED (edit icon showing).
+    final locked = useState(false);
+
+    // Load the stored number once; a failure leaves the field empty and editable.
     useEffect(() {
       var cancelled = false;
       Future<void>(() async {
@@ -55,6 +60,7 @@ class ProfilePhoneField extends HookConsumerWidget {
         if (cancelled || stored == null) return;
         country.value = stored.countryCode.isEmpty ? '+91' : stored.countryCode;
         controller.text = stored.phone;
+        if (stored.phone.trim().isNotEmpty) locked.value = true;
       });
       return () => cancelled = true;
     }, const []);
@@ -68,6 +74,12 @@ class ProfilePhoneField extends HookConsumerWidget {
       );
       busy.value = false;
       if (!context.mounted) return;
+      if (ok) {
+        controller.text = digits;
+        // A saved number locks the box; clearing it leaves the field open so the
+        // listener can type a new number straight away.
+        locked.value = digits.isNotEmpty;
+      }
       showToast(
         context: context,
         builder: (context, _) => Text(
@@ -91,57 +103,79 @@ class ProfilePhoneField extends HookConsumerWidget {
         Gap(10 * theme.scaling),
         Row(
           children: [
-            // Country code, +91 by default.
-            PopupMenuButton<String>(
-              tooltip: 'Country code',
-              initialValue: country.value,
-              onSelected: (value) => country.value = value,
-              itemBuilder: (context) => [
-                for (final c in codes)
-                  PopupMenuItem<String>(
-                    value: c.code,
-                    child: Text('${c.code}  ${c.label}'),
+            // Country code, +91 by default. Not clickable while locked.
+            IgnorePointer(
+              ignoring: locked.value,
+              child: PopupMenuButton<String>(
+                tooltip: 'Country code',
+                initialValue: country.value,
+                onSelected:
+                    locked.value ? null : (value) => country.value = value,
+                itemBuilder: (context) => [
+                  for (final c in codes)
+                    PopupMenuItem<String>(
+                      value: c.code,
+                      child: Text('${c.code}  ${c.label}'),
+                    ),
+                ],
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: theme.colorScheme.border,
+                    ),
+                    color: locked.value
+                        ? theme.colorScheme.muted.withValues(alpha: 0.35)
+                        : null,
                   ),
-              ],
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: theme.colorScheme.border),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      entry.code,
-                      style: theme.typography.small.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.foreground,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        entry.code,
+                        style: theme.typography.small.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.foreground,
+                        ),
                       ),
-                    ),
-                    const Gap(4),
-                    Icon(
-                      Icons.arrow_drop_down,
-                      size: 18,
-                      color: theme.colorScheme.mutedForeground,
-                    ),
-                  ],
+                      const Gap(4),
+                      Icon(
+                        Icons.arrow_drop_down,
+                        size: 18,
+                        color: theme.colorScheme.mutedForeground,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
             const Gap(8),
             Expanded(
-              child: TextField(
-                controller: controller,
-                keyboardType: TextInputType.phone,
-                placeholder: const Text('Phone number (optional)'),
+              // Not clickable while locked: the listener taps the pencil first.
+              child: IgnorePointer(
+                ignoring: locked.value,
+                child: TextField(
+                  controller: controller,
+                  readOnly: locked.value,
+                  keyboardType: TextInputType.phone,
+                  placeholder: const Text('Phone number (optional)'),
+                ),
               ),
             ),
             const Gap(8),
-            Button.primary(
-              onPressed: busy.value ? null : save,
-              child: const Text('Save'),
-            ),
+            // Save while editing; the pencil once a number is saved.
+            if (locked.value)
+              Button.secondary(
+                onPressed: () => locked.value = false,
+                child: const Icon(Icons.edit, size: 18),
+              )
+            else
+              Button.primary(
+                onPressed: busy.value ? null : save,
+                child: const Text('Save'),
+              ),
           ],
         ),
         const Gap(4),
