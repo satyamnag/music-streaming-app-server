@@ -2170,8 +2170,11 @@ app.post('/api/admin/razorpay/link', requireAdmin, async (req, res) => {
   if (!userId) return res.status(400).json({ error: 'user_id required' })
   if (!planSlug) return res.status(400).json({ error: 'unknown plan' })
   try {
+    // The USD plan may not be configured yet; provision it once, like the signed-in
+    // route does, so this channel can also send the $10 US link.
+    if (planSlug === 'yearly_usd') await ensureYearlyUsdPlan()
     const result = await createSubscriptionForUser({ userId, planSlug })
-    res.json({ ...result, plan: planSlug })
+    res.json({ ...result, plan: planSlug, currency: planSlug === 'yearly_usd' ? 'USD' : 'INR' })
   } catch (err) {
     const status = err?.status === 409 ? 409 : err?.status === 400 ? 400 : 502
     console.error('[razorpay] admin link failed:', err.message)
