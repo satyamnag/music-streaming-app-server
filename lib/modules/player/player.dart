@@ -577,8 +577,11 @@ double playerHeaderTopInset(MediaQueryData mediaQuery, double scale) {
   // (a 6.6in Samsung reported 0 insets, a 6.5in one reported its real bar). A device that
   // reports its own inset keeps it - safe > floor wins - so this only lifts the ones
   // that report nothing, matching their layout pixel for pixel.
-  const floor = 28.0;
-  final statusBar = safe > floor ? safe : floor;
+  // Only a device that reports NOTHING falls back. A device that reports its own bar -
+  // the 6.5in handset the owner called pixel-perfect - keeps exactly that value and does
+  // not move a single pixel; the 6.6in one, which reports 0, lands on 28dp and therefore
+  // at the same 34dp total as its sibling.
+  final statusBar = safe > 0 ? safe : 28.0;
   return statusBar + (kPlayerHeaderGap * safeScale);
 }
 

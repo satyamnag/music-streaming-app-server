@@ -15,11 +15,11 @@ MediaQueryData _mq({double top = 0, double left = 0, double right = 0}) =>
 void main() {
   group('the header clears the status bar', () {
     test('a device WITH a status bar inset gets inset + gap', () {
-      expect(playerHeaderTopInset(_mq(top: 24), 1), 34);
+      expect(playerHeaderTopInset(_mq(top: 24), 1), 30);
     });
 
     test('scaling grows the gap but never the system inset', () {
-      expect(playerHeaderTopInset(_mq(top: 24), 2), 40);
+      expect(playerHeaderTopInset(_mq(top: 24), 2), 36);
     });
 
     test('a device that reports NO inset still clears the status bar', () {
@@ -29,8 +29,8 @@ void main() {
     });
 
     test('a nonsense scale cannot produce a nonsense inset', () {
-      expect(playerHeaderTopInset(_mq(top: 24), 0), 34);
-      expect(playerHeaderTopInset(_mq(top: 24), -1), 34);
+      expect(playerHeaderTopInset(_mq(top: 24), 0), 30);
+      expect(playerHeaderTopInset(_mq(top: 24), -1), 30);
     });
 
     test('the inset only ever moves the controls DOWN', () {
