@@ -882,7 +882,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   <th class="sortable" onclick="sortTracks('language')">Language<span id="arrow-language" class="sort-arrow"></span></th>
   <th class="sortable" onclick="sortTracks('status')">Subscription<span id="arrow-status" class="sort-arrow"></span></th>
   <th title="P = Plain lyrics, S = Sync lyrics · TE = Telugu, EN-T = English (Translation), EN-TR = English (Transliteration)">Lyrics</th>
-  <th title="Audio file status — O = Original Audio File, K = Karaoke Audio File, R = Ringtone File. Green = updated, red = not updated. Click the refresh icon to re-verify against the CDN (R2).">Audio Files (O/K/R)</th>
+  <th title="Audio file status — O = Original Audio File, K = Karaoke Audio File, R = Ringtone (full-song source preferred, short clip counts too). Green = updated, red = not updated. Click the refresh icon to re-verify against the CDN (R2).">Audio Files (O/K/R)</th>
   <th title="Phone wallpapers for this track: &quot;Available (n)&quot; = n phone wallpapers are uploaded and the app offers them in the player; &quot;Not available&quot; = none uploaded; &quot;Unknown&quot; = the track_wallpapers table is not set up yet.">Wallpapers</th>
   <th>Actions</th>
 </tr><tr class="filter-row">
@@ -3054,8 +3054,10 @@ function filteredTracks() {
     });
   }
   if (filterRingtone) {
+    // Same rule the R badge and the app use: a full-length source OR the short
+    // clip counts as having a ringtone.
     list = list.filter(t => {
-      const has = !!((t.ringtone_storage_path || '').trim());
+      const has = !!((t.ringtone_source_storage_path || '').trim() + (t.ringtone_storage_path || '').trim());
       return filterRingtone === 'yes' ? has : !has;
     });
   }
@@ -5190,14 +5192,35 @@ function audioChip(label, ok, path, note) {
   const tip = (note ? note + ' \u00b7 ' : '') + (path || label);
   return '<span class="af-badge ' + cls + '" title="' + esc(tip) + '">' + esc(label) + (ok ? ' \u2713' : ' \u2717') + '</span>';
 }
+// Whether the track can offer a ringtone to the app, and which file is used.
+//
+// Mirrors ringtone_action_button.dart exactly (2026-12-11): the action is
+// available when EITHER key exists, and the full-length source is preferred
+// because the custom builder cuts a 25-30 s window out of it.
+//
+// The admin badge used to look ONLY at `ringtone_storage_path` (the short
+// ready-made clip). Tracks given a full-length source therefore showed "R" as
+// missing - which is the stale status the owner reported.
+function ringtoneAvailability(t) {
+  const source = (t.ringtone_source_storage_path || '').trim();
+  const clip = (t.ringtone_storage_path || '').trim();
+  const path = source || clip;
+  return {
+    available: path.length > 0,
+    path,
+    label: source
+      ? 'Ringtone Source (full song)'
+      : (clip ? 'Ringtone File (short clip)' : 'Ringtone File'),
+  };
+}
 function audioFilesCell(t) {
   const o = (t.storage_path || '').trim();
   const k = (t.karaoke_storage_path || '').trim();
-  const r = (t.ringtone_storage_path || '').trim();
+  const rn = ringtoneAvailability(t);
   return '<span class="af-wrap">'
     + audioChip('O', o.length > 0, o, 'Original Audio File')
     + audioChip('K', k.length > 0, k, 'Karaoke Audio File')
-    + audioChip('R', r.length > 0, r, 'Ringtone File')
+    + audioChip('R', rn.available, rn.path, rn.label)
     + '<button class="af-verify" type="button" title="Verify against CDN (R2)" onclick="verifyTrackAudio(\'' + esc(t.id) + '\')">&#10227;</button>'
     + '</span>';
 }
@@ -5231,10 +5254,25 @@ function audioChipsFromStatus(statuses, t) {
   const by = {};
   (statuses || []).forEach(s => { by[s.key] = s; });
   const item = (key, fallback) => by[key] || { updated: !!((t[key === 'original' ? 'storage_path' : (key + '_storage_path')] || '').trim()), path: '', note: '' };
+  // R mirrors the app (ringtoneAvailability): the full-length source is what the
+  // custom builder uses, and the retired short clip still counts when it is all
+  // there is. The API reports both keys separately (ringtone / ringtone_source);
+  // either one being verified-available makes R green, and the tooltip names
+  // which file was verified.
+  const rSource = item('ringtone_source');
+  const rClip = item('ringtone');
+  const rUpdated = !!(rSource.updated || rClip.updated);
+  const rPath = (rSource.path || '').trim()
+    || (t.ringtone_source_storage_path || '').trim()
+    || (rClip.path || '').trim()
+    || (t.ringtone_storage_path || '').trim();
+  const rNote = rSource.updated
+    ? (rSource.note || 'Ringtone Source (full song)')
+    : (rClip.updated ? (rClip.note || 'Ringtone File (short clip)') : (rSource.note || rClip.note || 'Ringtone File'));
   return '<span class="af-wrap">'
     + audioChip('O', item('original').updated, item('original').path || (t.storage_path || ''), item('original').note || 'Original Audio File')
     + audioChip('K', item('karaoke').updated, item('karaoke').path || (t.karaoke_storage_path || ''), item('karaoke').note || 'Karaoke Audio File')
-    + audioChip('R', item('ringtone').updated, item('ringtone').path || (t.ringtone_storage_path || ''), item('ringtone').note || 'Ringtone File')
+    + audioChip('R', rUpdated, rPath, rNote)
     + '<button class="af-verify" type="button" title="Re-verify against CDN (R2)" onclick="verifyTrackAudio(\'' + esc(t.id) + '\')">&#10227;</button>'
     + '</span>';
 }
