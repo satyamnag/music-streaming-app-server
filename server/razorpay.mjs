@@ -1,4 +1,4 @@
-﻿// ------------------------------------------------------------------
+// ------------------------------------------------------------------
 // Razorpay client for the web-subscription rail.
 //
 // Scope: this module is the ONLY place that talks to Razorpay, and it runs
@@ -206,29 +206,59 @@ export function createRazorpayClient({
       return plans[slug] || null
     },
 
-    async createSubscription({ planId, userId, totalCount, referralCode = null }) {
+    async createSubscription({ planId, userId, totalCount, referralCode = null, extraNotes = null, startAt = null }) {
       if (!planId) throw new RazorpayError('razorpay: unknown plan')
       if (!userId) throw new RazorpayError('razorpay: missing user id')
-      return call('/subscriptions', {
-        method: 'POST',
-        body: {
-          plan_id: planId,
-          total_count: totalCount,
-          quantity: 1,
-          // Razorpay emails/SMSes the customer about charges. On (1) by
-          // default; a missing value would be treated as 0.
-          customer_notify: 1,
-          // `notes.user_id` is how every webhook is attributed back to a
-          // Clerk user without trusting anything the client sends later.
-          //
-          // `notes.referral_code` is a convenience copy only: the server
-          // stores the code on its own row, because the create response does
-          // not guarantee notes are echoed back.
-          notes: {
-            user_id: userId,
-            ...(referralCode ? { referral_code: referralCode } : {}),
-          },
-        },
+      const notes = {
+        user_id: userId,
+        ...(referralCode ? { referral_code: referralCode } : {}),
+      }
+      if (extraNotes && typeof extraNotes === 'object') {
+        for (const [k, v] of Object.entries(extraNotes)) {
+          if (v === null || v === undefined || v === '') continue
+          notes[k] = String(v)
+        }
+      }
+      const body = {
+        plan_id: planId,
+        total_count: totalCount,
+        quantity: 1,
+        // Razorpay emails/SMSes the customer about charges. On (1) by
+        // default; a missing value would be treated as 0.
+        customer_notify: 1,
+        // `notes.user_id` is how every webhook is attributed back to a
+        // Clerk user without trusting anything the client sends later.
+        //
+        // `notes.referral_code` is a convenience copy only: the server
+        // stores the code on its own row, because the create response does
+        // not guarantee notes are echoed back.
+        notes,
+      }
+      // A FUTURE start_at is Razorpay's documented "free trial period": the
+      // customer completes the authentication (mandate) now and the first
+      // charge happens on that date. Used for a 100% coupon so year one is free
+      // and the autopay charges the full price from year two.
+      if (Number.isFinite(Number(startAt)) && Number(startAt) > 0) {
+        body.start_at = Math.floor(Number(startAt))
+      }
+      return call('/subscriptions', { method: 'POST', body })
+    },
+
+    /**
+     * Updates a subscription's plan, immediately or at the end of the current
+     * billing cycle. Docs: PATCH /v1/subscriptions/{id}
+     * { plan_id, schedule_change_at: 'now' | 'cycle_end' }.
+     *
+     * Only `authenticated` / `active` subscriptions can be updated, and a
+     * `cycle_end` change needs no proration. Used to move a coupon-discounted
+     * subscription back to the full-price plan for its SECOND year.
+     */
+    async updateSubscription(subscriptionId, { planId, scheduleChangeAt = 'cycle_end' }) {
+      if (!subscriptionId) throw new RazorpayError('razorpay: missing subscription id')
+      if (!planId) throw new RazorpayError('razorpay: missing plan id')
+      return call(`/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+        method: 'PATCH',
+        body: { plan_id: planId, schedule_change_at: scheduleChangeAt },
       })
     },
 

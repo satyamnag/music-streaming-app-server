@@ -1584,6 +1584,12 @@ async function applyRazorpayEvent(event, eventId) {
   if (!entity?.id) return
   await persistRazorpaySubscription(entity, null, eventId)
 
+  // The first successful charge / authorisation of a coupon-discounted
+  // subscription schedules the move back to the full price for the second year.
+  if (name === 'subscription.authenticated' || name === 'subscription.activated' || name === 'subscription.charged') {
+    await scheduleCouponFullPrice(entity.id)
+  }
+
   // The webhook is the only path that carries the payment amount, so the
   // referral credit is written here as well as in /verify. Postgres keeps
   // the two idempotent.
@@ -1672,7 +1678,7 @@ async function readEntitlement(userId) {
 // Creates (or reuses) a subscription for a user. Shared by the signed-in
 // route and the admin link route so both obey the same "one live
 // subscription per user" rule.
-async function createSubscriptionForUser({ userId, planSlug, referralCode = null }) {
+async function createSubscriptionForUser({ userId, planSlug, referralCode = null, extraNotes = null, startAt = null }) {
   const planId = razorpay.planIdFor(planSlug)
   if (!planId) {
     const err = new Error(`no Razorpay plan id configured for "${planSlug}"`)
@@ -1740,6 +1746,8 @@ async function createSubscriptionForUser({ userId, planSlug, referralCode = null
     userId,
     totalCount: totalCountForPlan(planSlug),
     referralCode: code,
+    extraNotes,
+    startAt,
   })
   // `notes` on the create response is not guaranteed; write the owner
   // explicitly so the very first webhook can attribute the event.
@@ -1926,8 +1934,18 @@ app.post(
     // ----- discount coupon (web only, migration 069) -----
     // The code is validated and CLAIMED here, atomically, so two customers can
     // never redeem the same code. Any failure releases it again.
+    //
+    // The discount is for the FIRST year only (owner instruction, 2026-12-12):
+    //   * <100%: year one is a plan priced at the reduced amount; the full-price
+    //     plan id is recorded on the subscription so the next cycle (year two) is
+    //     moved back to it - the autopay then charges 0% discount.
+    //   * 100%: the year is a Razorpay TRIAL (a future `start_at`). The customer
+    //     authorises autopay now, pays nothing for a year, and the first charge
+    //     is the full price - again 0% discount from year two.
     const couponCode = normaliseDiscountCode(req.body?.couponCode ?? req.body?.coupon_code)
     let coupon = null
+    let couponExtraNotes = null
+    let couponStartAt = null
     if (couponCode) {
       if (requestedPlan !== 'yearly' && requestedPlan !== 'yearly_usd') {
         return res.status(400).json({ error: 'discount coupons apply to the yearly plan only' })
@@ -1940,34 +1958,36 @@ app.post(
         return res.status(err.status || 500).json({ error: err.message || 'could not apply the coupon' })
       }
       try {
-        if (Number(coupon.percent) >= 100) {
-          // 100%: no payment at all. The year is granted outright and the coupon
-          // is already 'applied'; the audit pointer is the synthetic subscription.
-          const granted = await grantDiscountCouponYear({
-            userId: req.clerkUserId, coupon, planSlug, countryUsed,
-          })
-          await recordDiscountCouponRef(coupon.id, granted.subscription_id)
-          res.set('Cache-Control', 'no-store')
-          return res.json({
-            redeemed: true,
-            free: true,
-            percent: coupon.percent,
-            subscription_id: granted.subscription_id,
-            current_end: granted.current_end,
-            plan: planSlug,
-            currency,
-            country: countryUsed,
-            entitlement: await readEntitlement(req.clerkUserId),
-          })
+        const percent = Number(coupon.percent)
+        if (percent >= 100) {
+          // 100%: a one-year free TRIAL on the full-price plan. Razorpay's
+          // documented trial is a future `start_at`: the authentication (mandate)
+          // happens now and the first charge happens on that date, at the full
+          // plan price - so from year two the customer pays with 0% discount.
+          couponStartAt = Math.floor(Date.now() / 1000) + 365 * 24 * 60 * 60
+          couponExtraNotes = {
+            coupon_code: coupon.code,
+            coupon_percent: '100',
+            coupon_trial: '1',
+          }
+        } else {
+          // <100%: year one is a discounted plan; remember the FULL-price plan so
+          // the subscription can be moved to it at the end of the first cycle.
+          const fullEntry = priceForCountry(countryUsed)
+          const fullSlug = await ensureYearlyPlan(fullEntry)
+          const fullPlanId = String(razorpayPlans[fullSlug] || '')
+          if (!fullPlanId) throw new Error('the full-price plan is not available')
+          const discounted = discountedYearlyEntry(fullEntry, percent)
+          if (discounted.subunits < 100) {
+            throw new Error('this discount leaves an amount too small to bill')
+          }
+          planSlug = await ensureYearlyPlan(discounted)
+          couponExtraNotes = {
+            coupon_code: coupon.code,
+            coupon_percent: String(percent),
+            coupon_full_plan_id: fullPlanId,
+          }
         }
-        // Partial discount: a Razorpay plan priced at the reduced amount, for the
-        // same yearly period, so the reduction recurs with the subscription.
-        const entry = priceForCountry(countryUsed)
-        const discounted = discountedYearlyEntry(entry, coupon.percent)
-        if (discounted.subunits < 100) {
-          throw new Error('this discount leaves an amount too small to bill')
-        }
-        planSlug = await ensureYearlyPlan(discounted)
       } catch (err) {
         await releaseDiscountCoupon(coupon.id)
         return res.status(400).json({ error: err.message || 'could not apply the coupon' })
@@ -1981,6 +2001,8 @@ app.post(
         // Optional. Accepts either casing so the web app and any older client
         // can both send it. Validated server-side before a subscription exists.
         referralCode: req.body?.referralCode ?? req.body?.referral_code ?? null,
+        extraNotes: couponExtraNotes,
+        startAt: couponStartAt,
       })
       if (coupon) await recordDiscountCouponRef(coupon.id, result?.subscription_id || null)
       res.set('Cache-Control', 'no-store')
@@ -1991,6 +2013,9 @@ app.post(
         currency,
         country: countryUsed,
         ...(coupon ? { coupon: { code: coupon.code, percent: coupon.percent } } : {}),
+        ...(couponStartAt
+          ? { free: true, trial: true, trial_start: new Date(couponStartAt * 1000).toISOString() }
+          : {}),
       })
     } catch (err) {
       if (coupon) await releaseDiscountCoupon(coupon.id)
@@ -2041,6 +2066,10 @@ app.post('/api/razorpay/verify', requireClerkUser, async (req, res) => {
       return res.status(409).json({ error: 'subscription owner mismatch' })
     }
     await persistRazorpaySubscription(entity, null, null)
+
+    // A coupon-discounted subscription goes back to the full-price plan for its
+    // second year (no-op for any subscription without a coupon).
+    await scheduleCouponFullPrice(row.subscription_id)
 
     // Referral: credited here as well as in the webhook, so a webhook that
     // was never registered for the current mode cannot lose a referrer their
@@ -2360,6 +2389,41 @@ function discountedYearlyEntry(entry, percent) {
   const subunits = Math.round(Number(entry.subunits) * (100 - Number(percent)) / 100)
   const factor = Math.pow(10, Number(entry.decimals) || 0)
   return { ...entry, subunits, units: subunits / factor }
+}
+
+/**
+ * Moves a coupon-discounted subscription back to the FULL-price plan for its
+ * second billing cycle, so the discount is year-one only and the autopay charges
+ * 0% discount from year two (owner instruction, 2026-12-12).
+ *
+ * Razorpay docs (PATCH /v1/subscriptions/:id): `{ plan_id,
+ * schedule_change_at: 'cycle_end' }` - only for `authenticated` / `active`
+ * subscriptions, no proration, and a subscription that already has a pending
+ * update answers `has_scheduled_changes: true` (so this is idempotent).
+ *
+ * 100% trial subscriptions are skipped: they sit on the FULL plan already and
+ * carry no `coupon_full_plan_id` (their first charge, at trial end, is the full
+ * price). Never throws - a schedule failure must not break verify or a webhook;
+ * the worst case is the discount continuing, never a wrong charge.
+ */
+async function scheduleCouponFullPrice(subscriptionId) {
+  try {
+    if (!razorpay || !subscriptionId) return
+    const entity = await razorpay.getSubscription(subscriptionId)
+    const notes = entity?.notes || {}
+    const fullPlanId = String(notes.coupon_full_plan_id || '').trim()
+    if (!fullPlanId) return
+    if (entity?.has_scheduled_changes) return
+    const status = String(entity?.status || '').toLowerCase()
+    if (status !== 'authenticated' && status !== 'active') return
+    await razorpay.updateSubscription(subscriptionId, {
+      planId: fullPlanId,
+      scheduleChangeAt: 'cycle_end',
+    })
+    console.log(`[coupon] ${subscriptionId}: full price scheduled from the next cycle`)
+  } catch (err) {
+    console.warn('[coupon] could not schedule the full-price renewal:', err && err.message)
+  }
 }
 
 // --- admin: the 1000 coupons and their percentages ---
