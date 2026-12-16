@@ -850,6 +850,7 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     <div class="sidebar-divider"></div>
     <button class="sidebar-item" id="nav-affiliates" title="Affiliate &amp; QR Code" onclick="showView('affiliates')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM21 21h-4M21 14v3M14 21v-4"/></svg></span><span class="label">Affiliate &amp; QR Code</span></button>
     <button class="sidebar-item" id="nav-referrals" title="Referrals &amp; affiliate customers" onclick="showView('referrals')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="label">Referrals</span></button>
+    <button class="sidebar-item" id="nav-discountCoupons" title="Discount coupons (web only, single use)" onclick="showView('discountCoupons')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a2 2 0 0 1 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v4a2 2 0 0 1 0 4v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 1-2-2z"/><path d="M13 5v2M13 17v2M13 11v2"/></svg></span><span class="label">Discount coupons</span></button>
     <button class="sidebar-item" id="nav-subscriptions" title="Subscriptions by store" onclick="showView('subscriptions')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><span class="label">Subscriptions</span></button>
     <button class="sidebar-item" id="nav-users" title="Signed-up users (paid &amp; free)" onclick="showView('users')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></span><span class="label">Users</span></button>
     <button class="sidebar-item" id="nav-channels" title="Channel links (Facebook / Instagram / YouTube)" onclick="showView('channels')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.4z"/><path d="M8 9h8M8 12h5"/></svg></span><span class="label">Channel links</span></button>
@@ -1277,6 +1278,35 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
   </div>
 
   <div id="refDetailWrap" style="margin-top:16px;"></div>
+</div>
+
+<div id="discountCouponsPanel" class="view">
+  <h2 style="margin-bottom:12px;">Discount coupons</h2>
+  <p style="font-size:13px;color:#666;margin-bottom:12px;">
+    Single-use discount codes for the <b>web app only</b>. A code stays <b>Not applied</b> until a
+    customer redeems it successfully at the web checkout, then it becomes <b>Applied</b> and can
+    never be used again. Select any number of coupons and assign the discount percentage for them.
+    <b>100%</b> is the default - the customer gets the whole subscription for free; a lower percentage
+    charges the reduced price.
+  </p>
+
+  <div class="toolbar">
+    <input id="dcSearch" placeholder="Search code..." style="min-width:200px;padding:6px 8px;" oninput="scheduleDiscountSearch()">
+    <select id="dcStatus" onchange="loadDiscountCoupons()">
+      <option value="">All statuses</option>
+      <option value="not_applied">Not applied</option>
+      <option value="applied">Applied</option>
+    </select>
+    <input id="dcPercent" type="number" min="1" max="100" step="1" value="100" style="width:90px;padding:6px 8px;" aria-label="Discount percentage">
+    <span style="font-size:12px;color:#666;">% discount</span>
+    <button class="btn btn-primary btn-sm" type="button" onclick="applyDiscountPercent()">Assign to selected</button>
+    <button class="btn btn-secondary btn-sm" type="button" onclick="exportDiscountCouponsCsv()">Download CSV</button>
+    <span id="dcCount" style="font-size:12px;color:#666;margin-left:auto;"></span>
+  </div>
+
+  <div id="dcTableWrap" style="background:#fff;border:1px solid #eee;border-radius:8px;overflow:auto;max-height:70vh;">
+    <div style="padding:16px;color:#666;font-size:13px;">Loading coupons...</div>
+  </div>
 </div>
 
 <div id="affiliatesPanel" class="view">
@@ -3121,6 +3151,123 @@ function showApp() {
   showView('tracks');
 }
 
+// ==================================================================
+// Discount coupons (web only, single use - migration 069)
+// ==================================================================
+let discountCoupons = [];
+let dcSearchTimer = null;
+const dcSelected = new Set();
+
+function scheduleDiscountSearch() {
+  clearTimeout(dcSearchTimer);
+  dcSearchTimer = setTimeout(loadDiscountCoupons, 300);
+}
+
+async function loadDiscountCoupons() {
+  const wrap = document.getElementById('dcTableWrap');
+  if (!wrap) return;
+  const params = new URLSearchParams();
+  const q = (document.getElementById('dcSearch')?.value || '').trim();
+  const st = document.getElementById('dcStatus')?.value || '';
+  if (q) params.set('search', q);
+  if (st) params.set('status', st);
+  try {
+    const res = await authedFetch('/api/admin/discount-coupons' + (params.toString() ? '?' + params : ''), { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    discountCoupons = data.coupons || [];
+    // Keep the selection only for rows that are still on screen.
+    const visible = new Set(discountCoupons.map(c => c.id));
+    for (const id of [...dcSelected]) if (!visible.has(id)) dcSelected.delete(id);
+    renderDiscountCoupons();
+  } catch (e) {
+    wrap.innerHTML = '<div style="padding:16px;color:#c00;">Could not load coupons: ' + esc(e.message) + '</div>';
+  }
+}
+
+function updateDiscountSelectionCount() {
+  const el = document.getElementById('dcCount');
+  if (!el) return;
+  const total = discountCoupons.length;
+  const applied = discountCoupons.filter(c => c.status === 'applied').length;
+  el.textContent = total + ' shown \u00b7 ' + applied + ' applied \u00b7 ' +
+    (total - applied) + ' not applied \u00b7 ' + dcSelected.size + ' selected';
+}
+
+function renderDiscountCoupons() {
+  const wrap = document.getElementById('dcTableWrap');
+  if (!wrap) return;
+  updateDiscountSelectionCount();
+  if (!discountCoupons.length) {
+    wrap.innerHTML = '<div style="padding:16px;color:#666;">No coupons found.</div>';
+    return;
+  }
+  const allChecked = dcSelected.size === discountCoupons.length;
+  wrap.innerHTML = '<table><thead><tr>'
+    + '<th style="width:36px;"><input type="checkbox" id="dcSelectAll" aria-label="Select all coupons" onchange="toggleAllDiscountCoupons(this.checked)"'
+    + (allChecked ? ' checked' : '') + '></th>'
+    + '<th>Code</th><th>Discount</th><th>Status</th><th>Applied at</th><th>Applied by</th>'
+    + '</tr></thead><tbody>'
+    + discountCoupons.map(c => '<tr>'
+      + '<td><input type="checkbox" class="dc-check" value="' + esc(c.id) + '" aria-label="Select coupon ' + esc(c.code) + '"'
+      + (dcSelected.has(c.id) ? ' checked' : '') + ' onchange="toggleDiscountCoupon(this)"></td>'
+      + '<td style="font-family:monospace;font-weight:600;">' + esc(c.code) + '</td>'
+      + '<td>' + esc(String(c.percent)) + '%</td>'
+      + '<td>' + (c.status === 'applied'
+          ? '<span style="color:#22c55e;font-weight:600;">Applied</span>'
+          : '<span style="color:#9ca3af;font-weight:600;">Not applied</span>') + '</td>'
+      + '<td>' + (c.applied_at ? esc(new Date(c.applied_at).toLocaleString()) : '<span style="color:#aaa;">-</span>') + '</td>'
+      + '<td>' + (c.applied_user_id ? esc(c.applied_user_id) : '<span style="color:#aaa;">-</span>') + '</td>'
+      + '</tr>').join('')
+    + '</tbody></table>';
+}
+
+function toggleDiscountCoupon(el) {
+  if (el.checked) dcSelected.add(el.value); else dcSelected.delete(el.value);
+  updateDiscountSelectionCount();
+  const all = document.getElementById('dcSelectAll');
+  if (all) all.checked = dcSelected.size === discountCoupons.length;
+}
+
+function toggleAllDiscountCoupons(checked) {
+  if (checked) discountCoupons.forEach(c => dcSelected.add(c.id));
+  else dcSelected.clear();
+  renderDiscountCoupons();
+}
+
+async function applyDiscountPercent() {
+  const percent = Number(document.getElementById('dcPercent')?.value);
+  if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
+    toast('Enter a whole number from 1 to 100');
+    return;
+  }
+  if (!dcSelected.size) { toast('Select at least one coupon'); return; }
+  try {
+    const res = await authedFetch('/api/admin/discount-coupons/percent', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [...dcSelected], percent }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    toast('Set ' + data.percent + '% on ' + data.updated + ' coupon(s)');
+    await loadDiscountCoupons();
+  } catch (e) { toast('Failed: ' + e.message); }
+}
+
+function exportDiscountCouponsCsv() {
+  const rows = [['code', 'percent', 'status', 'applied_at', 'applied_user_id']].concat(
+    discountCoupons.map(c => [c.code, c.percent, c.status, c.applied_at || '', c.applied_user_id || ''])
+  );
+  const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'discount-coupons.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 function showView(view) {
   currentView = view;
   document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
@@ -3139,6 +3286,7 @@ function showView(view) {
   else if (view === 'appearance') { loadWallpaper(); }
   else if (view === 'affiliates') { loadAffiliates(); loadCommissions(); }
   else if (view === 'referrals') { loadReferrals(); }
+  else if (view === 'discountCoupons') { loadDiscountCoupons(); }
   else if (view === 'subscriptions') { loadSubscriptions(); }
   else if (view === 'users') { loadUsers(); }
   else if (view === 'channels') { loadChannels(); }
@@ -3156,6 +3304,7 @@ function refreshCurrent() {
   else if (currentView === 'featured') { loadFeaturedChips(); }
   else if (currentView === 'appearance') { loadWallpaper(); }
   else if (currentView === 'affiliates') { loadAffiliates(); loadCommissions(); }
+  else if (currentView === 'discountCoupons') loadDiscountCoupons();
   else if (currentView === 'partners') { loadPartners(); }
 }
 

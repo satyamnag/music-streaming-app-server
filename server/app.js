@@ -1923,6 +1923,57 @@ app.post(
       if (explicitCountry) countryUsed = explicitCountry
     }
 
+    // ----- discount coupon (web only, migration 069) -----
+    // The code is validated and CLAIMED here, atomically, so two customers can
+    // never redeem the same code. Any failure releases it again.
+    const couponCode = normaliseDiscountCode(req.body?.couponCode ?? req.body?.coupon_code)
+    let coupon = null
+    if (couponCode) {
+      if (requestedPlan !== 'yearly' && requestedPlan !== 'yearly_usd') {
+        return res.status(400).json({ error: 'discount coupons apply to the yearly plan only' })
+      }
+      try {
+        const ent = await readEntitlement(req.clerkUserId)
+        if (ent.active) return res.status(409).json({ error: 'already subscribed' })
+        coupon = await claimDiscountCoupon(couponCode, req.clerkUserId)
+      } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message || 'could not apply the coupon' })
+      }
+      try {
+        if (Number(coupon.percent) >= 100) {
+          // 100%: no payment at all. The year is granted outright and the coupon
+          // is already 'applied'; the audit pointer is the synthetic subscription.
+          const granted = await grantDiscountCouponYear({
+            userId: req.clerkUserId, coupon, planSlug, countryUsed,
+          })
+          await recordDiscountCouponRef(coupon.id, granted.subscription_id)
+          res.set('Cache-Control', 'no-store')
+          return res.json({
+            redeemed: true,
+            free: true,
+            percent: coupon.percent,
+            subscription_id: granted.subscription_id,
+            current_end: granted.current_end,
+            plan: planSlug,
+            currency,
+            country: countryUsed,
+            entitlement: await readEntitlement(req.clerkUserId),
+          })
+        }
+        // Partial discount: a Razorpay plan priced at the reduced amount, for the
+        // same yearly period, so the reduction recurs with the subscription.
+        const entry = priceForCountry(countryUsed)
+        const discounted = discountedYearlyEntry(entry, coupon.percent)
+        if (discounted.subunits < 100) {
+          throw new Error('this discount leaves an amount too small to bill')
+        }
+        planSlug = await ensureYearlyPlan(discounted)
+      } catch (err) {
+        await releaseDiscountCoupon(coupon.id)
+        return res.status(400).json({ error: err.message || 'could not apply the coupon' })
+      }
+    }
+
     try {
       const result = await createSubscriptionForUser({
         userId: req.clerkUserId,
@@ -1931,9 +1982,18 @@ app.post(
         // can both send it. Validated server-side before a subscription exists.
         referralCode: req.body?.referralCode ?? req.body?.referral_code ?? null,
       })
+      if (coupon) await recordDiscountCouponRef(coupon.id, result?.subscription_id || null)
       res.set('Cache-Control', 'no-store')
-      res.json({ ...result, key_id: razorpay.keyId, plan: planSlug, currency, country: countryUsed })
+      res.json({
+        ...result,
+        key_id: razorpay.keyId,
+        plan: planSlug,
+        currency,
+        country: countryUsed,
+        ...(coupon ? { coupon: { code: coupon.code, percent: coupon.percent } } : {}),
+      })
     } catch (err) {
+      if (coupon) await releaseDiscountCoupon(coupon.id)
       const status = err?.status === 409 ? 409 : err?.status === 400 ? 400 : 502
       console.error('[razorpay] create failed:', err.message)
       res.status(status).json({
@@ -2145,6 +2205,220 @@ app.post('/api/razorpay/referral/attribute', requireClerkUser, async (req, res) 
   } catch (err) {
     console.error('[referral] attribute failed:', err.message)
     res.status(500).json({ error: 'referral attribution failed' })
+  }
+})
+
+// ----- Web-only single-use discount coupons (migration 069) -----
+//
+// Owner rule (2026-12-12): the admin holds up to 1000 single-use discount codes.
+// A code is redeemable ONCE, in the WEB APP ONLY - no Android path claims one -
+// and its status flips from 'not_applied' to 'applied' exactly when the web
+// redemption succeeds. 100% is the default: the year is granted outright with no
+// payment. Any other percentage creates a Razorpay yearly plan priced at the
+// discounted amount and subscribes the customer to it, so the reduction recurs
+// with the subscription (owner's choice, 2026-12-12).
+//
+// `discount_coupons` has RLS and NO policies, so this server (service role) is
+// the only reader/writer. The one-use claim is a conditional UPDATE on
+// status = 'not_applied', which PostgreSQL executes atomically: two simultaneous
+// redemptions of the same code cannot both win.
+
+const DISCOUNT_COUPONS = 'discount_coupons'
+
+function normaliseDiscountCode(value) {
+  const s = String(value || '').trim().toUpperCase()
+  return /^[A-Z0-9]{4,32}$/.test(s) ? s : null
+}
+
+/** The coupon as the admin UI sees it. */
+function discountCouponView(row) {
+  return {
+    id: row.id,
+    code: row.code,
+    percent: row.percent,
+    status: row.status,
+    applied_at: row.applied_at,
+    applied_user_id: row.applied_user_id,
+    applied_rail: row.applied_rail,
+    applied_ref: row.applied_ref,
+    created_at: row.created_at,
+  }
+}
+
+/**
+ * Frees a coupon whose Razorpay subscription was never authorised.
+ *
+ * The owner's rule is that an abandoned checkout frees the code again. A web
+ * redemption creates the subscription in Razorpay's `created` state; if the
+ * customer never completes Checkout it stays `created` forever, and the code
+ * would be stranded. Only that state is ever released - a subscription the
+ * customer authorised (`authenticated` / `active`) keeps the code consumed.
+ */
+async function releaseAbandonedCoupon(row) {
+  if (!row || !row.applied_ref) return false
+  try {
+    const { data: sub } = await supabase
+      .from('razorpay_subscriptions')
+      .select('status')
+      .eq('subscription_id', row.applied_ref)
+      .maybeSingle()
+    if (!sub || sub.status !== 'created') return false
+    const { error } = await supabase
+      .from(DISCOUNT_COUPONS)
+      .update({ status: 'not_applied', applied_at: null, applied_user_id: null, applied_rail: null, applied_ref: null })
+      .eq('id', row.id)
+      .eq('status', 'applied')
+    return !error
+  } catch (_) {
+    return false
+  }
+}
+
+/** Atomically claims a coupon for a web user. Throws { status, message } on refusal. */
+async function claimDiscountCoupon(code, userId) {
+  const attempt = () => supabase
+    .from(DISCOUNT_COUPONS)
+    .update({
+      status: 'applied',
+      applied_at: new Date().toISOString(),
+      applied_user_id: userId,
+      applied_rail: 'web',
+    })
+    .eq('code', code)
+    .eq('status', 'not_applied')
+    .select('*')
+
+  let { data, error } = await attempt()
+  if (error) { const e = new Error('could not apply the coupon'); e.status = 500; throw e }
+  if (data && data.length) return data[0]
+
+  const { data: row } = await supabase
+    .from(DISCOUNT_COUPONS)
+    .select('*')
+    .eq('code', code)
+    .maybeSingle()
+  if (!row) { const e = new Error('unknown discount coupon'); e.status = 404; throw e }
+
+  if (row.status === 'applied' && (await releaseAbandonedCoupon(row))) {
+    ;({ data, error } = await attempt())
+    if (error) { const e = new Error('could not apply the coupon'); e.status = 500; throw e }
+    if (data && data.length) return data[0]
+  }
+
+  const e = new Error(row.applied_user_id === userId
+    ? 'you have already applied this coupon'
+    : 'this coupon has already been applied')
+  e.status = 409
+  throw e
+}
+
+/** Puts a claimed-but-unused coupon back into circulation after a failure. */
+async function releaseDiscountCoupon(id) {
+  try {
+    await supabase
+      .from(DISCOUNT_COUPONS)
+      .update({ status: 'not_applied', applied_at: null, applied_user_id: null, applied_rail: null, applied_ref: null })
+      .eq('id', id)
+      .eq('status', 'applied')
+  } catch (_) { /* best effort: the admin can still set it back by hand */ }
+}
+
+/** Audit pointer: which subscription the coupon paid for. */
+async function recordDiscountCouponRef(id, ref) {
+  try {
+    await supabase.from(DISCOUNT_COUPONS).update({ applied_ref: ref }).eq('id', id)
+  } catch (_) { /* the coupon stays applied; the pointer is informative only */ }
+}
+
+/** 100% coupon: a year of access written in the shape subscription_entitlement reads. */
+async function grantDiscountCouponYear({ userId, coupon, planSlug, countryUsed }) {
+  const now = new Date()
+  const end = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000)
+  const subId = 'coupon_' + coupon.code
+  const { error } = await supabase.from('razorpay_subscriptions').upsert({
+    subscription_id: subId,
+    user_id: userId,
+    plan_id: razorpayPlans[planSlug] || 'discount_coupon_free',
+    plan_slug: planSlug,
+    status: 'active',
+    quantity: 1,
+    total_count: 1,
+    paid_count: 1,
+    current_start: now.toISOString(),
+    current_end: end.toISOString(),
+    short_url: null,
+    last_event_id: null,
+    raw: { source: 'discount_coupon', coupon: coupon.code, percent: coupon.percent, country: countryUsed },
+    updated_at: now.toISOString(),
+  }, { onConflict: 'subscription_id' })
+  if (error) throw new Error(error.message)
+  return { subscription_id: subId, current_end: end.toISOString() }
+}
+
+/** The same country-priced yearly entry, reduced by `percent`. */
+function discountedYearlyEntry(entry, percent) {
+  const subunits = Math.round(Number(entry.subunits) * (100 - Number(percent)) / 100)
+  const factor = Math.pow(10, Number(entry.decimals) || 0)
+  return { ...entry, subunits, units: subunits / factor }
+}
+
+// --- admin: the 1000 coupons and their percentages ---
+app.get('/api/admin/discount-coupons', requireAdmin, async (req, res, next) => {
+  try {
+    const status = String(req.query.status || '').trim()
+    const search = String(req.query.search || '').trim().toUpperCase()
+    let q = supabase.from(DISCOUNT_COUPONS).select('*').order('created_at', { ascending: true }).limit(2000)
+    if (status === 'applied' || status === 'not_applied') q = q.eq('status', status)
+    if (search) q = q.ilike('code', '%' + search + '%')
+    const { data, error } = await q
+    if (error) return res.status(500).json({ error: error.message })
+    const coupons = (data || []).map(discountCouponView)
+    res.set('Cache-Control', 'no-store')
+    res.json({ coupons })
+  } catch (err) { next(err) }
+})
+
+app.post('/api/admin/discount-coupons/percent', requireAdmin, async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body?.ids)
+      ? req.body.ids.filter((x) => typeof x === 'string' && x)
+      : []
+    const percent = Number(req.body?.percent)
+    if (!ids.length) return res.status(400).json({ error: 'select at least one coupon' })
+    if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
+      return res.status(400).json({ error: 'percent must be a whole number from 1 to 100' })
+    }
+    // A coupon that has already been applied keeps the percentage it was used
+    // with: changing it afterwards would rewrite what a customer was charged.
+    const { data, error } = await supabase
+      .from(DISCOUNT_COUPONS)
+      .update({ percent })
+      .in('id', ids.slice(0, 2000))
+      .eq('status', 'not_applied')
+      .select('id')
+    if (error) return res.status(500).json({ error: error.message })
+    res.json({ updated: (data || []).length, percent })
+  } catch (err) { next(err) }
+})
+
+// --- web app: validate (does not consume) ---
+app.post('/api/discount-coupons/validate', requireClerkUser, async (req, res) => {
+  const code = normaliseDiscountCode(req.body?.code)
+  if (!code) return res.status(400).json({ error: 'code required' })
+  try {
+    const { data, error } = await supabase
+      .from(DISCOUNT_COUPONS)
+      .select('code, percent, status')
+      .eq('code', code)
+      .maybeSingle()
+    if (error) return res.status(500).json({ error: 'could not check the coupon' })
+    if (!data) return res.status(404).json({ error: 'unknown discount coupon' })
+    if (data.status === 'applied') return res.status(409).json({ error: 'this coupon has already been applied' })
+    res.set('Cache-Control', 'no-store')
+    res.json({ code: data.code, percent: data.percent, status: data.status })
+  } catch (err) {
+    console.error('[discount-coupon] validate failed:', err.message)
+    res.status(500).json({ error: 'could not check the coupon' })
   }
 })
 
