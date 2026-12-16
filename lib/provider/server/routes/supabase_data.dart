@@ -286,21 +286,34 @@ class ServerSupabaseDataRoutes {
     ];
   }
 
-  Future<List<Map<String, dynamic>>> _fetchAllTracks({int limit = 100}) async {
-    // Cached per limit, so the query that actually runs stays byte-for-byte the
-    // query that ran before; only the repeat is new.
+  Future<List<Map<String, dynamic>>> _fetchAllTracks({int limit = 500}) async {
+    // PAGED, so the cap can never silently drop the newest tracks.
+    //
+    // The query orders `created_at` ASCENDING and used to take a flat limit of 100
+    // rows. Once the catalogue passed 100 tracks (it is 105 as of 2026-12-16) the
+    // OLDEST 100 were returned and the newest ones - including the freshly published
+    // "Margasira Maasa Manchi Rojulu" - never reached the app at all, which is why it
+    // did not appear in Newest Arrivals. Order is unchanged (featured first, then
+    // oldest first); pages of 100 are read until the limit is met or the table ends.
     final rows = await CatalogCache.instance.rows(
       'catalogue-tracks-$limit',
       ttl: _catalogueTtl,
       fetch: () async {
         final sb = await _supabase;
-        final raw = await sb
-            .from('tracks')
-            .select(_trackListColumns)
-            .order('featured_order', ascending: true, nullsFirst: false)
-            .order('created_at', ascending: true)
-            .limit(limit);
-        return (raw as List<dynamic>).cast<Map<String, dynamic>>();
+        const pageSize = 100;
+        final all = <Map<String, dynamic>>[];
+        for (var offset = 0; offset < limit; offset += pageSize) {
+          final raw = await sb
+              .from('tracks')
+              .select(_trackListColumns)
+              .order('featured_order', ascending: true, nullsFirst: false)
+              .order('created_at', ascending: true)
+              .range(offset, offset + pageSize - 1);
+          final page = (raw as List<dynamic>).cast<Map<String, dynamic>>();
+          all.addAll(page);
+          if (page.length < pageSize) break;
+        }
+        return all;
       },
     );
     // Indexed on every path, cached or not: a cache hit still has the paths,
@@ -312,7 +325,7 @@ class ServerSupabaseDataRoutes {
   /// GET /supabase/tracks
   Future<Response> getTracks(Request request) async {
     try {
-      final tracks = await _fetchAllTracks(limit: 100);
+      final tracks = await _fetchAllTracks(limit: 500);
       final items = tracks.map(_trackToJson).toList();
       return Response.ok(
         jsonEncode({
@@ -781,7 +794,7 @@ class ServerSupabaseDataRoutes {
   /// GET /supabase/browse/sections
   Future<Response> getBrowseSections(Request request) async {
     try {
-      final tracks = await _fetchAllTracks(limit: 100);
+      final tracks = await _fetchAllTracks(limit: 500);
       final sections = tracks.map((t) {
         final rawArtists = t['artist_names'] as List<dynamic>?;
         final artists = rawArtists
@@ -836,7 +849,7 @@ class ServerSupabaseDataRoutes {
   /// GET /supabase/browse/sections/<id>/items
   Future<Response> getBrowseSectionItems(Request request, String id) async {
     try {
-      final tracks = await _fetchAllTracks(limit: 100);
+      final tracks = await _fetchAllTracks(limit: 500);
       final items = [
         {
           'id': 'supabase-all-tracks',
