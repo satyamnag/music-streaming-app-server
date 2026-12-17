@@ -603,10 +603,15 @@ class TrackCard extends StatelessWidget {
                   // The NEW pennant (owner reference, 2026-12-09). Bottom-left:
                   // the crown is top-right and the play count top-left.
                   if (isNew)
+                    // ABSOLUTE TOP-RIGHT CORNER (owner instruction, 2026-12-18): the NEW
+                    // pennant is flush with the cover's own top and right edges - no
+                    // 6dp inset - so it reads as attached to the card corner. The cover
+                    // is painted inside the card's Clip.antiAlias container, so the
+                    // badge's own rounded corner is clipped by the card's radius exactly
+                    // like the artwork.
                     Positioned(
-                      // NEW pennant: TOP-RIGHT (owner instruction, 2026-12-17).
-                      top: 6 * scale,
-                      right: 6 * scale,
+                      top: 0,
+                      right: 0,
                       child: NewBadge(width: 32 * scale),
                     ),
                   // NO download control on a cover any more (owner request,
