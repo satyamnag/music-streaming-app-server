@@ -122,10 +122,13 @@ void main() {
       lessThan(card.center.dx),
       reason: 'the pill belongs on the left half of the cover',
     );
+    // The play-count pill moved to the BOTTOM-left when the premium ribbon took the
+    // top-left corner (owner instruction, 2026-12-17); it still sits on the cover,
+    // below the card's mid-line.
     expect(
       pill.center.dy,
-      lessThan(card.center.dy),
-      reason: 'the pill belongs on the cover, above the title block',
+      greaterThan(card.center.dy),
+      reason: 'the pill sits at the bottom-left of the cover now',
     );
   });
 

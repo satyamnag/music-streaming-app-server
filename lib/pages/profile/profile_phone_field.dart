@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart' show PopupMenuButton, PopupMenuItem;
+import 'package:flutter/material.dart'
+    show Material, MaterialType, PopupMenuButton, PopupMenuItem;
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -107,6 +108,9 @@ class ProfilePhoneField extends HookConsumerWidget {
         // listener can type a new number straight away.
         locked.value = digits.isNotEmpty;
       }
+      // The local prefs await above is a new async gap; the context must be checked
+      // again before it is used by showToast.
+      if (!context.mounted) return;
       showToast(
         context: context,
         builder: (context, _) => Text(
@@ -133,7 +137,11 @@ class ProfilePhoneField extends HookConsumerWidget {
             // Country code, +91 by default. Not clickable while locked.
             IgnorePointer(
               ignoring: locked.value,
-              child: PopupMenuButton<String>(
+              // Material ancestor: PopupMenuButton needs one; shadcn's Scaffold does not
+              // provide it in every tree (a widget test pumping this screen crashed).
+              child: Material(
+                type: MaterialType.transparency,
+                child: PopupMenuButton<String>(
                 tooltip: 'Country code',
                 initialValue: country.value,
                 onSelected:
@@ -176,6 +184,7 @@ class ProfilePhoneField extends HookConsumerWidget {
                     ],
                   ),
                 ),
+              ),
               ),
             ),
             const Gap(8),
