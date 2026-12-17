@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' show PopupMenuButton, PopupMenuItem;
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sangeet/services/sync/user_data_sync.dart';
@@ -20,6 +21,9 @@ import 'package:sangeet/services/sync/user_data_sync.dart';
 /// in shared_preferences - so it follows the account across devices, and it is NOT
 /// analytics-consent gated: a phone number typed into the listener's own profile is
 /// contact data, not listening data.
+const String _prefPhone = 'profile_phone';
+const String _prefCountry = 'profile_phone_country';
+
 class ProfilePhoneField extends HookConsumerWidget {
   const ProfilePhoneField({super.key});
 
@@ -56,6 +60,22 @@ class ProfilePhoneField extends HookConsumerWidget {
     useEffect(() {
       var cancelled = false;
       Future<void>(() async {
+        // LOCAL FIRST (owner instruction, 2026-12-17): the number is cached on the
+        // device too, so the field is filled instantly and does not wait for the
+        // database on every open. The server read below still runs and wins if the
+        // two ever disagree.
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final localPhone = prefs.getString(_prefPhone);
+          final localCountry = prefs.getString(_prefCountry);
+          if (!cancelled && localPhone != null) {
+            country.value = (localCountry == null || localCountry.isEmpty)
+                ? '+91'
+                : localCountry;
+            controller.text = localPhone;
+            if (localPhone.trim().isNotEmpty) locked.value = true;
+          }
+        } catch (_) {}
         final stored = await UserDataSync.instance.fetchPhone();
         if (cancelled || stored == null) return;
         country.value = stored.countryCode.isEmpty ? '+91' : stored.countryCode;
@@ -76,6 +96,13 @@ class ProfilePhoneField extends HookConsumerWidget {
       if (!context.mounted) return;
       if (ok) {
         controller.text = digits;
+        // Saved locally as well as in Supabase, so the next open does not wait on
+        // the database.
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_prefPhone, digits);
+          await prefs.setString(_prefCountry, country.value);
+        } catch (_) {}
         // A saved number locks the box; clearing it leaves the field open so the
         // listener can type a new number straight away.
         locked.value = digits.isNotEmpty;

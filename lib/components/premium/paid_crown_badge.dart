@@ -94,7 +94,10 @@ class PaidCrownBadge extends material.StatelessWidget {
             children: [
               material.Positioned(
                 top: inset.top - lift,
-                right: inset.right,
+                // inset.left > 0 pins the ribbon to the LEFT edge instead of the
+                // right one, which is where the owner wants the premium badge now.
+                left: inset.left > 0 ? inset.left : null,
+                right: inset.left > 0 ? null : inset.right,
                 child: PaidCrown(size: size),
               ),
             ],

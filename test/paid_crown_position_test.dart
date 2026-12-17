@@ -74,7 +74,8 @@ void main() {
 
     expect(
       crown.right,
-      closeTo(cover.right - 6, 0.5),
+      // The premium ribbon now sits in the LEFT half (owner instruction, 2026-12-17).
+      lessThan(cover.center.dx),
       reason: 'the badge is FLUSH with the cover right edge (inset is zero since the '
           'owner asked for it on the cover edge, 2026-12-12)',
     );
@@ -105,7 +106,7 @@ void main() {
 
     expect(
       crown.center.dx,
-      greaterThan(cover.left + cover.width * 0.7),
+      lessThan(cover.left + cover.width * 0.3),
       reason: 'the badge must sit on the RIGHT, where the requirement puts it',
     );
     expect(

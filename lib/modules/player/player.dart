@@ -584,7 +584,10 @@ double playerHeaderTopInset(MediaQueryData mediaQuery, double scale) {
   // the 6.5in handset the owner called pixel-perfect - keeps exactly that value and does
   // not move a single pixel; the 6.6in one, which reports 0, lands on 28dp and therefore
   // at the same 34dp total as its sibling.
-  final statusBar = safe > 0 ? safe : kPlayerHeaderFallback;
+  // FLOOR, not fallback: a device that under-reports its bar (a Samsung Galaxy S25
+  // Ultra reports less than its real status bar, owner report 2026-12-17) must still
+  // clear it. 44dp covers every status bar on 6.0-7.0in handsets.
+  final statusBar = safe > kPlayerHeaderFallback ? safe : kPlayerHeaderFallback;
   return statusBar + (kPlayerHeaderGap * safeScale);
 }
 
@@ -594,7 +597,7 @@ double playerHeaderTopInset(MediaQueryData mediaQuery, double scale) {
 /// is taller than that at default size, so the header still touched it. 40dp covers the
 /// tallest common bars on 6.0-7.0in handsets. A device that reports its own inset - the
 /// 6.5in handset that was already pixel-perfect - is unaffected by this constant.
-const double kPlayerHeaderFallback = 40;
+const double kPlayerHeaderFallback = 44;
 
 /// The inset the full player's header needs, reading the RAW view padding as well.
 double playerHeaderInsetFor(BuildContext context) {

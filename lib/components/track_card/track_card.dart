@@ -583,14 +583,20 @@ class TrackCard extends StatelessWidget {
                     fit: BoxFit.cover,
                     coverPixels: CoverRendition.card,
                   ),
-                  PaidCrownBadge(paid: locked),
+                  // PREMIUM ribbon: TOP-LEFT (owner instruction, 2026-12-17).
+                  PaidCrownBadge(
+                    paid: locked,
+                    inset: const EdgeInsets.only(top: 0, left: 6),
+                  ),
                   // The play-count pill (owner's round-5 item 10). Painted here
                   // because the value was plumbed all the way down to this card
                   // and then never drawn, which is why Top Trending showed no
                   // count on the device at all.
                   if (badgeText != null && badgeText!.isNotEmpty)
                     Positioned(
-                      top: 6 * scale,
+                      // Play count moved to BOTTOM-LEFT so the premium ribbon can own the
+                      // top-left corner (owner instruction, 2026-12-17).
+                      bottom: 6 * scale,
                       left: 6 * scale,
                       child: _CoverStatPill(text: badgeText!, scale: scale),
                     ),
@@ -598,8 +604,9 @@ class TrackCard extends StatelessWidget {
                   // the crown is top-right and the play count top-left.
                   if (isNew)
                     Positioned(
-                      left: 6 * scale,
-                      bottom: 6 * scale,
+                      // NEW pennant: TOP-RIGHT (owner instruction, 2026-12-17).
+                      top: 6 * scale,
+                      right: 6 * scale,
                       child: NewBadge(width: 32 * scale),
                     ),
                   // NO download control on a cover any more (owner request,

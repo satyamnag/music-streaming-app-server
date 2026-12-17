@@ -98,7 +98,10 @@ class UniversalImage extends HookWidget {
           : CoverRendition.urlFor(path, pixels: coverPixels!);
       return FadeInImage(
         image: CachedNetworkImageProvider(
-          url,
+          // Percent-encode spaces: 79 of 105 stored cover URLs contain them
+          // (...Margasira Maasa Manchi Rojulu Track Cover.webp), and a raw space is
+          // not a legal URI character. Cache key stays the raw url below.
+          url.replaceAll(' ', '%20'),
           maxHeight: maxDecodeHeight,
           maxWidth: maxDecodeWidth,
           cacheKey: url,
