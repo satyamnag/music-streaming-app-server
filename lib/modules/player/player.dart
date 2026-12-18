@@ -137,32 +137,10 @@ class PlayerView extends HookConsumerWidget {
                     ),
                   )
                 ],
-                trailing: [
-                  if (!isLocalTrack)
-                    Tooltip(
-                      tooltip: TooltipContainer(
-                        child: Text(context.l10n.details),
-                      ).call,
-                      child: PlayerCircleShell(
-                        child: IconButton.ghost(
-                          size: playerButtonSize,
-                          icon: const PlayerGlyph(SangeetIcons.info),
-                          onPressed: currentActiveTrackSource == null
-                              ? null
-                              : () {
-                                  showDialog(
-                                      context: context,
-                                      builder: (context) {
-                                        return TrackDetailsDialog(
-                                          track: currentActiveTrack
-                                              as SangeetFullTrackObject,
-                                        );
-                                      });
-                                },
-                        ),
-                      ),
-                    )
-                ],
+                // The (i) button moved to the title row (owner reference, 2026-12-18):
+                // the header now carries only the collapse arrow.
+                trailing: const [],
+
               ),
             ),
           ],
@@ -243,20 +221,46 @@ class PlayerView extends HookConsumerWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     alignment: Alignment.centerLeft,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        AutoSizeText(
-                          currentActiveTrack?.name ?? context.l10n.not_playing,
-                          style: const TextStyle(fontSize: 22),
-                          maxFontSize: 22,
-                          maxLines: 1,
-                          textAlign: TextAlign.start,
+                        Expanded(
+                          child: AutoSizeText(
+                            currentActiveTrack?.name ?? context.l10n.not_playing,
+                            style: const TextStyle(fontSize: 22),
+                            maxFontSize: 22,
+                            maxLines: 1,
+                            textAlign: TextAlign.start,
+                          ),
                         ),
-                        if (isLocalTrack)
-                          const SizedBox.shrink()
-                        else
-                          const SizedBox.shrink(),
+                        // (i) DETAILS BUTTON, at the right of the title row (owner
+                        // reference, 2026-12-18). It used to live in the header; the
+                        // reference puts it here, plain (no ring), and the header keeps
+                        // only the collapse arrow. Same dialog, same tooltip, same
+                        // condition as before.
+                        if (!isLocalTrack)
+                          Tooltip(
+                            tooltip: TooltipContainer(
+                              child: Text(context.l10n.details),
+                            ).call,
+                            child: PlayerCircleShell(
+                              child: IconButton.ghost(
+                                size: playerButtonSize,
+                                icon: const PlayerGlyph(SangeetIcons.info),
+                                onPressed: currentActiveTrackSource == null
+                                    ? null
+                                    : () {
+                                        showDialog(
+                                            context: context,
+                                            builder: (context) {
+                                              return TrackDetailsDialog(
+                                                track: currentActiveTrack
+                                                    as SangeetFullTrackObject,
+                                              );
+                                            });
+                                      },
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
