@@ -1,4 +1,4 @@
-﻿// The full player's cover sits in a cream mat (owner reference, 2026-12-12).
+// The full player's cover sits in a cream mat (owner reference, 2026-12-12).
 //
 // The change must be PAINT ONLY: the artwork keeps its 20dp radius and the
 // "Set as Wallpaper" band must still be clipped by it.
@@ -22,7 +22,7 @@ void main() {
   });
 
   test('the 300dp cap and the shadow are still there', () {
-    expect(player.contains('BoxConstraints(maxHeight: 300, maxWidth: 300)'), isTrue);
+    expect(player.contains('BoxConstraints(maxHeight: 270, maxWidth: 270)'), isTrue);
     expect(player.contains('blurRadius: 18'), isTrue);
   });
 }

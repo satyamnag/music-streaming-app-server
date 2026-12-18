@@ -153,7 +153,9 @@ class PlayerView extends HookConsumerWidget {
                   Container(
                     margin: const EdgeInsets.all(8),
                     constraints:
-                        const BoxConstraints(maxHeight: 300, maxWidth: 300),
+                        // 270 (was 300) so the volume bar fits on a 720x1600 screen
+                        // without scrolling (owner report, 2026-12-18).
+                        const BoxConstraints(maxHeight: 270, maxWidth: 270),
                     // THE CREAM FRAME AROUND THE COVER (owner reference, 2026-12-12).
                     //
                     // The reference does not show the artwork flush to its own edge: it
@@ -208,7 +210,7 @@ class PlayerView extends HookConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   // Original / Karaoke switch. ALWAYS rendered (owner's round-5
                   // item 16): the Karaoke tab must appear next to "Original" on
                   // every track, greyed out and not clickable when the database
@@ -217,7 +219,7 @@ class PlayerView extends HookConsumerWidget {
                   // dims its label and refuses taps when `enabled` is false, so
                   // the only change needed here is to stop hiding the row.
                   _OriginalKaraokeToggle(karaokeAvailable: karaokeAvailable),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     alignment: Alignment.centerLeft,
@@ -264,7 +266,7 @@ class PlayerView extends HookConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   // ALIGNED GRID (owner request, 2026-12-09). Both rows below sit
                   // on the SAME five equal slots, so download↔shuffle,
                   // timer↔previous, heart↔play, add-to-playlist↔next and
@@ -272,14 +274,14 @@ class PlayerView extends HookConsumerWidget {
                   // that: it distributes the free SPACE, not the centres, and the
                   // two rows hold children of different widths.
                   const PlayerControls(alignSlots: true),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   const PlayerActions(
                     alignSlots: true,
                     showQueue: false,
                     // Share moved onto the icon line (round-5, item 15).
                     showShare: true,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   // MIRROR-SYMMETRIC THIRD LINE (owner request, 2026-12-09).
                   //
                   // The Queue glyph sat ~30 px from the left edge while the Lyrics
@@ -361,7 +363,7 @@ class PlayerView extends HookConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Consumer(builder: (context, ref, _) {
@@ -379,7 +381,9 @@ class PlayerView extends HookConsumerWidget {
                   // flush against the bottom edge (owner's round-5 item 28). The page
                   // is already inside a SafeArea, so the system inset is handled; this
                   // is the visual gap on top of it.
-                  const Gap(44),
+                  // 16 (was 44): the bar itself now sits clear of the bottom edge on a
+                  // 720x1600 screen instead of the whole row falling below the fold.
+                  const Gap(16),
                 ],
               ),
             ),
