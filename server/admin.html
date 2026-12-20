@@ -1236,10 +1236,9 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
       <button type="button" class="sub-rail-btn" data-rail="play" onclick="setSubRail(this,'play')" style="padding:7px 14px;border:0;border-left:1px solid #ddd;background:#fff;color:#333;cursor:pointer;font-size:13px;">Google Play</button>
       <button type="button" class="sub-rail-btn" data-rail="web" onclick="setSubRail(this,'web')" style="padding:7px 14px;border:0;border-left:1px solid #ddd;background:#fff;color:#333;cursor:pointer;font-size:13px;">Razorpay (web)</button>
     </div>
-    <select id="subStatus" onchange="loadSubscriptions()">
-      <option value="">Any status</option>
-      <option value="active">Active only</option>
-      <option value="inactive">Inactive only</option>
+    <select id="subStatus" onchange="loadSubscriptions()" aria-label="Show Active or Inactive subscriptions">
+      <option value="active" selected>Active</option>
+      <option value="inactive">Inactive</option>
     </select>
     <input id="subSearch" placeholder="Search email, Clerk id, order / payment id or referrer" style="min-width:320px;padding:6px 8px;" oninput="scheduleSubSearch()">
     <button class="btn btn-secondary btn-sm" type="button" onclick="syncReferralEmails()">Fill missing emails</button>
@@ -6455,7 +6454,8 @@ function subRailBadge(rail) {
 async function loadSubscriptions() {
   const wrap = document.getElementById('subTableWrap');
   if (!wrap) return;
-  const status = (document.getElementById('subStatus') || {}).value || '';
+  // Active is the default view: the dropdown offers only Active / Inactive.
+  const status = (document.getElementById('subStatus') || {}).value || 'active';
   const search = (document.getElementById('subSearch') || {}).value || '';
   wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading subscriptions…</div>';
   try {
