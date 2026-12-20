@@ -7789,18 +7789,105 @@ function clerkUserFields(user) {
   }
 }
 
+// ----- Test users (marked from the admin Signed-up users tab) -----
+// Stored as a JSON array of Clerk user ids in app_settings under one key, so
+// marking someone is a data change with no schema change and nothing on the
+// Clerk account itself is touched. The list is admin-only state: the users tab
+// filters on it and nothing else in the product reads it.
+const TEST_USERS_SETTING_KEY = 'test_users'
+
+async function loadTestUserIds() {
+  try {
+    const { data, error } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', TEST_USERS_SETTING_KEY)
+      .maybeSingle()
+    if (error) return new Set()
+    let parsed = []
+    try {
+      parsed = JSON.parse(String((data && data.value) || '[]'))
+    } catch (_) {
+      parsed = []
+    }
+    return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && x) : [])
+  } catch (_) {
+    return new Set()
+  }
+}
+
+async function saveTestUserIds(ids) {
+  const value = JSON.stringify([...ids].sort())
+  const { error } = await supabase
+    .from('app_settings')
+    .upsert({ key: TEST_USERS_SETTING_KEY, value, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+  if (error) throw new Error(error.message)
+}
+
+// Marks / unmarks one Clerk user as a Test user.
+app.post('/api/admin/test-users', requireAdmin, async (req, res, next) => {
+  try {
+    const userId = String(req.body?.user_id || '').trim()
+    const raw = req.body?.is_test
+    const isTest = raw === true || raw === 'true' || raw === 1 || raw === '1'
+    if (!/^user_[A-Za-z0-9]+$/.test(userId)) {
+      return res.status(400).json({ error: 'a Clerk user id (user_...) is required' })
+    }
+    const ids = await loadTestUserIds()
+    if (isTest) ids.add(userId)
+    else ids.delete(userId)
+    await saveTestUserIds(ids)
+    res.set('Cache-Control', 'no-store')
+    res.json({ user_id: userId, is_test: isTest, total_test_users: ids.size })
+  } catch (err) { next(err) }
+})
+
 app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
   if (!clerkClient) return res.status(503).json({ error: 'Clerk is not configured' })
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100)
   const offset = Math.max(Number(req.query.offset) || 0, 0)
   const search = String(req.query.search || '').trim()
   const plan = String(req.query.plan || '').trim() // '' | 'paid' | 'free'
+  // 'real' (default) hides the users marked Test; 'test' shows only those.
+  const kind = String(req.query.kind || 'real').trim().toLowerCase() === 'test' ? 'test' : 'real'
   try {
-    const params = { limit, offset, orderBy: '-created_at' }
-    if (search) params.query = search
-    const raw = await clerkClient.users.getUserList(params)
-    const users = Array.isArray(raw) ? raw : raw?.data || []
-    const totalCount = Array.isArray(raw) ? users.length : Number(raw?.totalCount ?? users.length)
+    const testIds = await loadTestUserIds()
+
+    let users = []
+    let totalCount = 0
+    if (kind === 'test') {
+      // The test list is small and is not a Clerk page, so the users are read
+      // one by one by id - that way every test user is found no matter how many
+      // pages of real users exist above them.
+      const found = []
+      for (const id of testIds) {
+        try {
+          const u = await clerkClient.users.getUser(id)
+          if (u) found.push(u)
+        } catch (_) { /* a deleted Clerk account is simply skipped */ }
+      }
+      found.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+      const needle = search.toLowerCase()
+      const visible = needle
+        ? found.filter((u) => {
+            const { email, name } = clerkUserFields(u)
+            const hay = [u.id, email, name, ...(u.emailAddresses || []).map((e) => e.emailAddress)]
+              .filter(Boolean).join(' ').toLowerCase()
+            return hay.includes(needle)
+          })
+        : found
+      totalCount = visible.length
+      users = visible.slice(offset, offset + limit)
+    } else {
+      const params = { limit, offset, orderBy: '-created_at' }
+      if (search) params.query = search
+      const raw = await clerkClient.users.getUserList(params)
+      users = Array.isArray(raw) ? raw : raw?.data || []
+      totalCount = Array.isArray(raw) ? users.length : Number(raw?.totalCount ?? users.length)
+      // Hide Test users from the Real view. Pagination still advances over the
+      // Clerk page; a page can therefore show fewer than `limit` real users.
+      users = users.filter((u) => !testIds.has(u.id))
+    }
 
     // The referrer emails come from the same directory table.
     const enrichment = await loadUserEnrichment(users.map((u) => u.id))
@@ -7835,6 +7922,7 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
       })
       return {
         user_id: user.id,
+        is_test: testIds.has(user.id),
         email: email || dir?.email || null,
         name: name || dir?.name || null,
         signed_up_at: user.createdAt ? new Date(user.createdAt).toISOString() : null,

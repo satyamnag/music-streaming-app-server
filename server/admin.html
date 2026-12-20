@@ -1190,6 +1190,10 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
       <button type="button" class="user-plan-btn" data-plan="paid" onclick="setUserPlan(this,'paid')" style="padding:7px 14px;border:0;border-left:1px solid #ddd;background:#fff;color:#333;cursor:pointer;font-size:13px;">Paid only</button>
       <button type="button" class="user-plan-btn" data-plan="free" onclick="setUserPlan(this,'free')" style="padding:7px 14px;border:0;border-left:1px solid #ddd;background:#fff;color:#333;cursor:pointer;font-size:13px;">Free only</button>
     </div>
+    <select id="userKind" onchange="setUserKind(this.value)" aria-label="Show Real or Test users" title="Real users are everyone except the ones marked Test" style="padding:6px 8px;">
+      <option value="real" selected>Real</option>
+      <option value="test">Test</option>
+    </select>
     <input id="userSearch" placeholder="Search email, phone, username or Clerk id" style="min-width:300px;padding:6px 8px;" oninput="scheduleUserSearch()">
     <button class="btn btn-secondary btn-sm" type="button" onclick="usersPage(-1)">&larr; Prev</button>
     <button class="btn btn-secondary btn-sm" type="button" onclick="usersPage(1)">Next &rarr;</button>
@@ -6115,6 +6119,7 @@ function renderChannels(rows) {
 // ---------------------------------------------------------------------------
 let userRows = [];
 let userPlan = '';
+let userKind = 'real';
 let userOffset = 0;
 let userLimit = 50;
 let userTotal = 0;
@@ -6147,6 +6152,26 @@ function usersPage(direction) {
   loadUsers();
 }
 
+function setUserKind(kind) {
+  userKind = kind === 'test' ? 'test' : 'real';
+  userOffset = 0;
+  loadUsers();
+}
+
+async function setTestUser(userId, isTest) {
+  try {
+    const res = await authedFetch('/api/admin/test-users', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: userId, is_test: isTest }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    toast((isTest ? 'Marked as Test: ' : 'Marked as Real: ') + userId);
+    loadUsers();
+  } catch (e) { toast('Failed: ' + e.message); }
+}
+
 async function loadUsers() {
   const wrap = document.getElementById('userTableWrap');
   if (!wrap) return;
@@ -6154,7 +6179,7 @@ async function loadUsers() {
   wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading users…</div>';
   try {
     const qs = new URLSearchParams({
-      plan: userPlan, search: search, limit: String(userLimit), offset: String(userOffset),
+      plan: userPlan, kind: userKind, search: search, limit: String(userLimit), offset: String(userOffset),
     });
     const res = await authedFetch('/api/admin/users?' + qs.toString(), { credentials: 'same-origin' });
     const data = await res.json();
@@ -6217,8 +6242,11 @@ function renderUsers(rows, data) {
       ? referralMoney(u.commission_amount) + '<div style="font-size:11px;color:#888;">' + esc(u.commission_status || '') + '</div>'
       : '<span style="color:#999;font-size:12px;">—</span>';
     return '<tr style="border-top:1px solid #f0f0f0;">'
-      + '<td style="padding:8px 10px;"><div style="font-weight:600;">' + esc(u.email || u.name || u.user_id) + '</div>'
-      + '<div style="font-size:11px;color:#888;">' + esc(u.user_id) + '</div></td>'
+      + '<td style="padding:8px 10px;"><div style="font-weight:600;">' + esc(u.email || u.name || u.user_id)
+      + (u.is_test ? ' <span style="background:#fef3c7;color:#92400e;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">TEST</span>' : '') + '</div>'
+      + '<div style="font-size:11px;color:#888;">' + esc(u.user_id) + '</div>'
+      + '<button type="button" class="btn btn-secondary btn-sm" style="margin-top:4px;font-size:11px;padding:2px 6px;" onclick="setTestUser(\'' + esc(u.user_id) + '\',' + (u.is_test ? 'false' : 'true') + ')">'
+      + (u.is_test ? 'Mark as Real' : 'Mark as Test') + '</button></td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(u.signed_up_at) + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(u.last_sign_in_at) + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + plan + '</td>'
@@ -6235,7 +6263,7 @@ function renderUsers(rows, data) {
 
 function exportUsersCsv() {
   if (!userRows.length) { toast('Nothing to export yet'); return; }
-  const header = ['email', 'name', 'user_id', 'signed_up_at', 'last_sign_in_at', 'paid', 'rail',
+  const header = ['email', 'name', 'user_id', 'signed_up_at', 'last_sign_in_at', 'is_test', 'paid', 'rail',
     'store', 'store_evidence',
     'product', 'subscription_status', 'subscription_end', 'store_ref',
     'referred_by_email', 'referred_by_user_id', 'referral_code', 'commission_inr', 'commission_status'];
@@ -6243,6 +6271,7 @@ function exportUsersCsv() {
   userRows.forEach(function (u) {
     lines.push([
       u.email || '', u.name || '', u.user_id || '', u.signed_up_at || '', u.last_sign_in_at || '',
+      u.is_test ? 'test' : 'real',
       u.paid ? 'paid' : 'free', u.rail || '', u.store || '', u.store_evidence || '',
       u.product || '', u.subscription_status || '',
       u.subscription_end || '', u.store_ref || '', u.referred_by_email || '',
