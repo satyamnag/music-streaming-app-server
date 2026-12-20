@@ -1240,6 +1240,10 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
       <option value="active" selected>Active</option>
       <option value="inactive">Inactive</option>
     </select>
+    <select id="subKind" onchange="loadSubscriptions()" aria-label="Show Real or Test subscribers">
+      <option value="real" selected>Real Subscribers</option>
+      <option value="test">Test Subscribers</option>
+    </select>
     <input id="subSearch" placeholder="Search email, Clerk id, order / payment id or referrer" style="min-width:320px;padding:6px 8px;" oninput="scheduleSubSearch()">
     <button class="btn btn-secondary btn-sm" type="button" onclick="syncReferralEmails()">Fill missing emails</button>
     <button class="btn btn-secondary btn-sm" type="button" onclick="exportSubscriptionsCsv()">Download CSV</button>
@@ -6456,10 +6460,13 @@ async function loadSubscriptions() {
   if (!wrap) return;
   // Active is the default view: the dropdown offers only Active / Inactive.
   const status = (document.getElementById('subStatus') || {}).value || 'active';
+  // Real Subscribers is the default: Test Subscribers shows the users flagged
+  // Test in the Signed-up users tab.
+  const kind = (document.getElementById('subKind') || {}).value || 'real';
   const search = (document.getElementById('subSearch') || {}).value || '';
   wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading subscriptions…</div>';
   try {
-    const qs = new URLSearchParams({ rail: subRail, status: status, search: search, limit: '300' });
+    const qs = new URLSearchParams({ rail: subRail, status: status, kind: kind, search: search, limit: '300' });
     const res = await authedFetch('/api/admin/subscriptions?' + qs.toString(), { credentials: 'same-origin' });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'request failed');

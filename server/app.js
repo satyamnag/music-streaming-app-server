@@ -7669,6 +7669,9 @@ app.get('/api/admin/subscriptions', requireAdmin, async (req, res, next) => {
     if (status && !['active', 'inactive'].includes(status)) {
       return res.status(400).json({ error: 'status must be active or inactive' })
     }
+    // 'real' (default) hides subscriptions belonging to users marked Test;
+    // 'test' shows only those.
+    const kind = String(req.query.kind || 'real').trim().toLowerCase() === 'test' ? 'test' : 'real'
     const { data, error } = await supabase.rpc('admin_subscriptions', {
       p_rail: rail || null,
       p_status: status || null,
@@ -7702,8 +7705,15 @@ app.get('/api/admin/subscriptions', requireAdmin, async (req, res, next) => {
         console.warn('[admin] subscription email fill failed:', err.message)
       }
     }
+    // Real Subscribers / Test Subscribers: the same test-user flag the Signed-up
+    // users tab uses (app_settings "test_users"). A subscription is Test when its
+    // customer is flagged, Real otherwise. A missing/failed read yields an empty
+    // set, so the list never fails because of it.
+    const testIds = await loadTestUserIds()
+    for (const r of rows) r.is_test = testIds.has(r.customer_user_id)
+    const visible = rows.filter((r) => (kind === 'test' ? r.is_test : !r.is_test))
     res.set('Cache-Control', 'no-store')
-    res.json({ subscriptions: rows })
+    res.json({ subscriptions: visible })
   } catch (err) { next(err) }
 })
 
