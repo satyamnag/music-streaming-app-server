@@ -6493,9 +6493,10 @@ function renderSubscriptions(rows) {
     + '</tr>';
   const body = rows.map(function (r) {
     const customer = (r.email || r.name || r.customer_user_id);
+    const customerHasLabel = Boolean(r.email || r.name);
     const refBy = r.referrer_user_id
       ? '<div>' + esc(r.referrer_email || r.referrer_user_id) + '</div>'
-        + '<div style="font-size:11px;color:#888;">' + esc(r.referrer_user_id) + '</div>'
+        + (r.referrer_email ? '<div style="font-size:11px;color:#888;">' + esc(r.referrer_user_id) + '</div>' : '')
       : '<span style="color:#999;font-size:12px;">not referred</span>';
     const commission = r.commission_amount != null
       ? referralMoney(r.commission_amount) + '<div style="font-size:11px;color:#888;">' + esc(r.commission_status || '') + '</div>'
@@ -6506,7 +6507,7 @@ function renderSubscriptions(rows) {
         esc(String(r.status || 'inactive').toUpperCase()) + '</span>';
     return '<tr style="border-top:1px solid #f0f0f0;">'
       + '<td style="padding:8px 10px;"><div style="font-weight:600;">' + esc(customer) + '</div>'
-      + '<div style="font-size:11px;color:#888;">' + esc(r.customer_user_id) + '</div></td>'
+      + (customerHasLabel ? '<div style="font-size:11px;color:#888;">' + esc(r.customer_user_id) + '</div>' : '') + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + subRailBadge(r.rail) + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;">' + esc(r.product_id || '—') + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + statusCell + '</td>'

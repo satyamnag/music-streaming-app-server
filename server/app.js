@@ -7542,6 +7542,51 @@ async function lookupClerkEmail(userId) {
 }
 
 /**
+ * Batch version of lookupClerkEmail for a list of Clerk user ids.
+ *
+ * Used by the Subscriptions by store list: its SQL view only joins our own
+ * user_directory, so a subscriber with no directory row had no email and the
+ * row fell back to the Clerk id - printed twice, once as the name line and again
+ * underneath. Clerk's getUserList accepts a `userId` filter (verified in the
+ * installed @clerk/backend 1.27 type definitions), so up to 100 users are
+ * resolved per call. Never throws: a failed batch falls back to single lookups,
+ * and a lookup that still fails simply leaves the id as the label.
+ */
+async function lookupClerkEmails(userIds) {
+  const result = new Map()
+  if (!clerkClient) return result
+  const ids = [...new Set((userIds || []).filter((id) => typeof id === 'string' && id.startsWith('user_')))]
+  const pick = (user) => {
+    const primaryId = user?.primaryEmailAddressId
+    const emails = Array.isArray(user?.emailAddresses) ? user.emailAddresses : []
+    const chosen = emails.find((e) => e?.id === primaryId) || emails[0]
+    const email = chosen?.emailAddress
+    if (!email) return null
+    return {
+      email: String(email),
+      name: [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || null,
+    }
+  }
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100)
+    try {
+      const raw = await clerkClient.users.getUserList({ userId: chunk, limit: 100 })
+      const users = Array.isArray(raw) ? raw : raw?.data || []
+      for (const user of users) {
+        const hit = pick(user)
+        if (hit && user?.id) result.set(user.id, hit)
+      }
+    } catch (err) {
+      for (const id of chunk) {
+        const hit = await lookupClerkEmail(id)
+        if (hit) result.set(id, hit)
+      }
+    }
+  }
+  return result
+}
+
+/**
  * Resolves one user's email, trying every source that can legitimately answer:
  * Superwall attributes (app users), the Superwall users query, then Clerk (the
  * authoritative source, and the only one for web-only subscribers).
@@ -7631,8 +7676,34 @@ app.get('/api/admin/subscriptions', requireAdmin, async (req, res, next) => {
       p_limit: Math.min(Math.max(Number(req.query.limit) || 200, 1), 500),
     })
     if (error) return res.status(500).json({ error: error.message })
+    const rows = Array.isArray(data) ? data : []
+    // Fill the emails the SQL view could not know (a subscriber with no
+    // user_directory row): the row otherwise fell back to the Clerk id as the
+    // name line AND printed the id again underneath. Resolve from Clerk so every
+    // row reads "email, then Clerk id". A failed lookup never fails the list.
+    const needEmail = []
+    for (const r of rows) {
+      if (!String(r.email || '').trim() && r.customer_user_id) needEmail.push(r.customer_user_id)
+      if (!String(r.referrer_email || '').trim() && r.referrer_user_id) needEmail.push(r.referrer_user_id)
+    }
+    if (needEmail.length) {
+      try {
+        const found = await lookupClerkEmails(needEmail)
+        for (const r of rows) {
+          const cust = found.get(r.customer_user_id)
+          if (!String(r.email || '').trim() && cust) {
+            r.email = cust.email
+            if (!String(r.name || '').trim() && cust.name) r.name = cust.name
+          }
+          const ref = found.get(r.referrer_user_id)
+          if (!String(r.referrer_email || '').trim() && ref) r.referrer_email = ref.email
+        }
+      } catch (err) {
+        console.warn('[admin] subscription email fill failed:', err.message)
+      }
+    }
     res.set('Cache-Control', 'no-store')
-    res.json({ subscriptions: data || [] })
+    res.json({ subscriptions: rows })
   } catch (err) { next(err) }
 })
 
