@@ -50,6 +50,15 @@ export const AWS_SECRET_NAME_OVERRIDES = {
   // Superwall organization API key (users:read) for the Play-rail self-heal
   // sync (migration 046). Account convention is `superwall/api-key`.
   superwall_api_key: 'superwall/api-key',
+  // Zoho CRM Plus credentials for the website integration (docs/ZOHO-CRM-INTEGRATION.md).
+  // The client secret and the refresh token are both credentials: the secret
+  // signs the token exchange, and the refresh token IS a long-lived credential.
+  // The webhook token is a shared secret that Zoho echoes back on every
+  // callback so the receiver can prove the request came from Zoho.
+  zoho_client_id: 'zoho/client-id',
+  zoho_client_secret: 'zoho/client-secret',
+  zoho_refresh_token: 'zoho/refresh-token',
+  zoho_webhook_token: 'zoho/webhook-token',
 }
 
 /**

@@ -1,0 +1,258 @@
+# Zoho CRM Plus integration
+
+How the Soulful Bhakti website and **Zoho CRM Plus** share data.
+
+- Org: `org60101530978` (id `1507134000000020813`) on the **India** data centre
+- API host: `https://www.zohoapis.in/crm/v8`
+- Token host: `https://accounts.zoho.in/oauth/v2/token`
+- Document map: the CRM API reference lives at
+  <https://www.zoho.com/crm/developer/docs/api/v3/> (the older
+  `/crm/api/docs/api/v8/*` URLs are dead and return 404)
+
+---
+
+## 1. What it does
+
+| Direction | Website event | CRM object | Trigger |
+|---|---|---|---|
+| Website → CRM | A partner submits an application | **Lead** | `POST /api/partner/submit` |
+| Website → CRM | An admin records a decision | **Lead** (updated) | `POST /api/admin/partners/:id/decision` |
+| Website → CRM | An admin approves a partner | **Lead** (updated) | `POST /api/admin/partners/:id/approve` |
+| Website → CRM | A web subscription is paid for | **Deal** | `POST /api/razorpay/verify` |
+| CRM → Website | A CRM user changes a Lead's status | partner application status | `POST /api/zoho/webhook` (Zoho's Notification API) |
+
+---
+
+## 2. Where it lives in the code
+
+| File | Role |
+|---|---|
+| `server/libs/zohoCrm.mjs` | The client. Token refresh, request/retry, field sanitising, the mappers, webhook registration. |
+| `server/test/zoho-crm.test.mjs` | 23 unit tests. No network, no account. |
+| `server/partner_routes.mjs` | Partner → Lead hooks + `POST /api/admin/zoho/resync`. |
+| `server/app.js` | `secrets`, the two CRM routes, the subscription → Deal hook. |
+| `server/libs/awsSecrets.mjs` | Maps the internal secret names to the account's `zoho/*` names. |
+| `D:\Soulful Bhakti\_tools\zoho_get_refresh_token.ps1` | Builds the consent URL, exchanges the code, stores the token. |
+| `D:\Soulful Bhakti\_tools\zoho_store_secrets.ps1` | Writes the four secrets to Secrets Manager and proves them. |
+| `D:\Soulful Bhakti\_tools\zoho_e2e_verify.mjs` | End-to-end proof against the live CRM. |
+| `D:\Soulful Bhakti\_tools\zoho_register_webhook.ps1` | Registers the CRM → website webhook (run AFTER the deploy). |
+
+---
+
+## 3. The safety contract
+
+These are the properties the unit tests pin down. Read this section before
+changing anything in `libs/zohoCrm.mjs`.
+
+1. **Off by default.** Nothing happens unless `ZOHO_CRM_ENABLED=1` **and** the
+   credentials are present. A deployment that has not opted in behaves exactly
+   as it did before.
+2. **Never throws.** Every public method resolves to `{ ok, ... }`. A CRM
+   outage, a bad token or a DNS failure cannot break a partner application, a
+   payment or an admin decision.
+3. **Never blocks.** The website → CRM calls are fire-and-forget **after** the
+   response is sent. The buyer is never delayed by the CRM.
+4. **Never logs a secret.** Only names, lengths and short error codes.
+5. **Allowlist, not denylist.** The mappers (`partnerToLead`,
+   `subscriptionToDeal`) name every field they may send. There is no generic
+   "send this object" path, so a field cannot leak by being added to a row.
+   **Aadhaar numbers, PAN numbers, dates of birth, gender, home addresses and
+   uploaded KYC documents are never sent to Zoho.** The partner lookup even
+   restricts the SQL `select` to the nine columns the mapper may use.
+6. **Metadata-validated.** A field Zoho does not know, a value longer than the
+   field allows, and a picklist value the org does not permit are **dropped**,
+   not sent. A write that Zoho would reject is never attempted.
+7. **Idempotent.** A Lead is looked up by email (COQL) before it is written, so
+   a repeated submission updates the same Lead instead of creating a second one.
+8. **The CRM cannot approve.** Only the admin portal can approve a partner.
+   The CRM can mark an application `rejected` or `under_review`, and only while
+   the application is still open.
+
+---
+
+## 4. Field mapping
+
+### Partner application → Lead
+
+| Website column | Lead field | Note |
+|---|---|---|
+| `legal_name` | `First_Name`, `Last_Name` | split on the first space |
+| `email` | `Email` | also the idempotency key |
+| `phone` | `Phone` | max 30 chars |
+| `city` | `City` | |
+| `legal_name` | `Company` | |
+| — | `Description` | contains `SB-PARTNER:<uuid>` + the status + applicant/entity type |
+| `status` | `Lead_Status` | mapped through `PARTNER_STATUS_TO_LEAD_STATUS` |
+| — | `Lead_Source` | `ZOHO_LEAD_SOURCE`, default `Web Research` |
+
+Status mapping (every target value exists in the org's `Lead_Status`
+picklist, verified live):
+
+| Website status | CRM `Lead_Status` |
+|---|---|
+| `submitted` | `Pre-Qualified` |
+| `under_review`, `needs_info` | `Not Contacted` |
+| `approved` | `Contacted` |
+| `rejected` | `Lost Lead` |
+| `withdrawn` | `Junk Lead` |
+
+### Subscription → Deal
+
+| Website value | Deal field |
+|---|---|
+| plan slug + customer email | `Deal_Name` |
+| amount | `Amount` |
+| — | `Description` (plan, customer, subscription id) |
+
+---
+
+## 5. The CRM → website direction
+
+Zoho's Notification API posts to `POST /api/zoho/webhook`.
+
+**The trust boundary:** Zoho signs nothing. The only thing that proves a
+callback came from Zoho is the shared `token` registered with the webhook,
+which Zoho echoes back on every notification. It is compared in constant time
+(`crypto.timingSafeEqual`), and a request without it changes nothing.
+
+The token lives in Secrets Manager as `zoho/webhook-token` (Zoho caps it at 50
+characters; the client refuses to register a longer one).
+
+What a Lead change may do:
+
+| CRM `Lead_Status` | Website decision |
+|---|---|
+| `Lost Lead`, `Junk Lead` | `reject` |
+| `Contacted`, `Attempted to Contact`, `Contact in Future`, `Pre-Qualified`, `Not Contacted` | `under_review` |
+| `Not Qualified` | **nothing** (a judgement, not a decision) |
+| any | **never `approved`** |
+
+The change is applied through the sanctioned `partner_decide` SQL function, not
+by writing the column directly. That means it is validated, it writes the audit
+row (`actor = 'zoho-crm'`), and it schedules the purge exactly like an admin
+decision. A closed application is never reopened: the webhook only acts while
+the website status is one of `draft`, `submitted`, `under_review`, `needs_info`.
+
+---
+
+## 6. Credentials
+
+| Secret | AWS Secrets Manager (`ap-south-1`) | Env fallback | Secret? |
+|---|---|---|---|
+| client id | `zoho/client-id` | `ZOHO_CLIENT_ID` | yes |
+| client secret | `zoho/client-secret` | `ZOHO_CLIENT_SECRET` | yes |
+| refresh token | `zoho/refresh-token` | `ZOHO_REFRESH_TOKEN` | yes |
+| webhook token | `zoho/webhook-token` | `ZOHO_WEBHOOK_TOKEN` | yes |
+| — | — | `ZOHO_CRM_ENABLED` | no (a flag) |
+| — | — | `ZOHO_API_DOMAIN` | no |
+| — | — | `ZOHO_ACCOUNTS_DOMAIN` | no |
+| — | — | `ZOHO_WEBHOOK_BASE_URL` | no |
+| — | — | `ZOHO_LEAD_SOURCE` | no |
+
+Resolution order is the same as every other credential in this service:
+**AWS Secrets Manager → Supabase Vault → environment → absent (fail closed).**
+
+The OAuth client is a **Server-based Applications** client, because the
+integration runs on the admin server rather than in a browser. Its registered
+redirect URI is `https://admin.soulfulbhakti.com/api/zoho/oauth/callback`.
+
+### Scopes (narrow on purpose, no `modules.ALL`)
+
+```
+ZohoCRM.modules.leads.CREATE,UPDATE,READ
+ZohoCRM.modules.deals.CREATE,UPDATE,READ
+ZohoCRM.modules.contacts.CREATE,UPDATE,READ
+ZohoCRM.notifications.CREATE
+ZohoCRM.settings.fields.READ
+ZohoCRM.settings.modules.READ
+ZohoCRM.coql.READ
+ZohoCRM.org.READ
+```
+
+There is **no delete scope**. A wrong write cannot delete a partner record,
+and a test record has to be removed by hand in the CRM UI.
+
+### Rotating the token
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File "D:\Soulful Bhakti\_tools\zoho_get_refresh_token.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "D:\Soulful Bhakti\_tools\zoho_store_secrets.ps1"
+```
+
+The first builds the consent URL (with the scopes above), waits for the
+operator to click **Allow**, exchanges the one-time code and writes the new
+refresh token to the file; the second pushes it to Secrets Manager and proves
+it with `GET /crm/v8/org`.
+
+---
+
+## 7. Deployment order (important)
+
+The webhook must NOT be registered before the code is deployed, or Zoho will
+post to a route that does not exist yet.
+
+1. Push `server/**` to `satyamnag/music-streaming-app-server` (that is the
+   repository Vercel builds `admin.soulfulbhakti.com` from).
+2. Set `ZOHO_CRM_ENABLED=1` and `ZOHO_WEBHOOK_BASE_URL=https://admin.soulfulbhakti.com`
+   in the deployment environment.
+3. Confirm `GET /health/auth` still answers and the boot log says
+   `[zoho] enabled: partner applications and subscriptions sync to CRM`.
+4. **Then** register the webhook:
+   ```bash
+   powershell -NoProfile -ExecutionPolicy Bypass -File "D:\Soulful Bhakti\_tools\zoho_register_webhook.ps1"
+   ```
+
+---
+
+## 8. API facts verified against the live CRM (2026-12-21)
+
+These are not assumptions; each was checked with a live call.
+
+| Fact | Detail |
+|---|---|
+| Auth header | `Authorization: Zoho-oauthtoken <access_token>` |
+| Token refresh | `POST https://accounts.zoho.in/oauth/v2/token`, `grant_type=refresh_token` → `{ access_token, expires_in, scope }` |
+| Read records | `GET /crm/v8/{Module}?fields=a,b&limit=N` — **`fields` is mandatory** in CRM Plus |
+| Query records | `POST /crm/v8/coql?fields=...` with body `{"select_query":"select ... from ... where ..."}`, JSON **without a byte-order mark**, and a **WHERE clause is required** |
+| Create records | `POST /crm/v8/{Module}` body `{"data":[{...}]}` — `Last_Name` is mandatory for Leads |
+| Update records | `PUT /crm/v8/{Module}/{id}` body **`{"data":[{...}]}`** — a bare object is rejected with `MANDATORY_NOT_FOUND` |
+| Created id | The new id is at `data[0].details.id`, **not** `data[0].id` |
+| Field metadata | `GET /crm/v8/settings/fields?module={Module}` → `data_type`, `length`, `pick_list_values` |
+| `pick_list_values` | CRM Plus returns **`[]`** for non-picklist fields. An empty array is truthy in JavaScript, so it must be normalised to `null` or every text field is silently dropped. (This bug cost a real record before it was caught.) |
+| `?email=` filter | **Ignored** by CRM Plus — it returns every record. Lookups must use COQL. |
+| Webhook registration | `POST /crm/v8/actions/watch` body `{ watch: [{ channel_id, events, notify_url, token }] }`; the `token` is echoed back on every callback and must be ≤ 50 characters |
+| Modules in this org | Leads, Contacts, Accounts, Deals, Activities, Tasks, Events, Calls, Products, Quotes, Sales_Orders, Invoices, Campaigns, Cases, Documents, Forecasts, plus custom `talents`, `artists`, `sponsorships`, `content_calendar` |
+
+---
+
+## 9. Operating it
+
+**Re-sync a partner application** (if the CRM was down when it was submitted):
+
+```bash
+curl -X POST https://admin.soulfulbhakti.com/api/admin/zoho/resync \
+  -H 'Content-Type: application/json' -b '<admin session cookie>' \
+  -d '{"partnerId":"<uuid>"}'
+```
+
+It accepts up to 50 ids and reports what happened to each.
+
+**Check the boot log:**
+
+```
+[zoho] enabled: partner applications and subscriptions sync to CRM
+[zoho] lead updated for partner <uuid>
+[zoho] deal created for subscription <id>
+```
+
+A failure is logged as a short code only, e.g. `[zoho] lead sync failed for
+partner <uuid>: OAUTH_SCOPE_MISMATCH`.
+
+**Prove the credential end to end:**
+
+```bash
+node "D:\Soulful Bhakti\_tools\zoho_e2e_verify.mjs"
+```
+
+This creates one clearly-marked test Lead and reads it back. It has no delete
+scope, so the record stays; delete it in the CRM UI afterwards.

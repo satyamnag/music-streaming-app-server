@@ -24,6 +24,7 @@ import {
 import { registerPartnerRoutes } from './partner_routes.mjs'
 import { registerUserDataRoutes } from './user_data_routes.mjs'
 import { registerHomeBannerRoutes } from './home_banners.mjs'
+import { createZohoCrm, extractPartnerId } from './libs/zohoCrm.mjs'
 import { shouldCountClick } from './libs/click_filter.mjs'
 import { resolveUserStore } from './user_store.mjs'
 import {
@@ -268,6 +269,27 @@ const secrets = {
   razorpay_webhook_secret_test: process.env.RAZORPAY_WEBHOOK_SECRET_TEST || '',
   razorpay_plan_yearly_test: process.env.RAZORPAY_PLAN_YEARLY_TEST || '',
   razorpay_plan_yearly_usd_test: process.env.RAZORPAY_PLAN_YEARLY_USD_TEST || '',
+  // --- Zoho CRM Plus (website integration) --------------------------------
+  // See docs/ZOHO-CRM-INTEGRATION.md.
+  //
+  // OFF unless ZOHO_CRM_ENABLED=1. A deployment that has not been prepared
+  // for this feature therefore behaves EXACTLY as before: no CRM call is
+  // made, no route does anything, and no existing behaviour changes.
+  //
+  // The client id, the client secret and the refresh token are credentials:
+  // the secret signs the token exchange and the refresh token IS a long-lived
+  // credential, so all three are vault/AWS-preferred like every other secret
+  // here. The webhook token is a shared secret that Zoho echoes back on
+  // every callback so the receiver can prove the request came from Zoho.
+  // The API domains and the webhook URL are not secret.
+  zoho_crm_enabled: process.env.ZOHO_CRM_ENABLED || '',
+  zoho_client_id: process.env.ZOHO_CLIENT_ID || '',
+  zoho_client_secret: process.env.ZOHO_CLIENT_SECRET || '',
+  zoho_refresh_token: process.env.ZOHO_REFRESH_TOKEN || '',
+  zoho_webhook_token: process.env.ZOHO_WEBHOOK_TOKEN || '',
+  zoho_api_domain: process.env.ZOHO_API_DOMAIN || 'https://www.zohoapis.in',
+  zoho_accounts_domain: process.env.ZOHO_ACCOUNTS_DOMAIN || 'https://accounts.zoho.in',
+  zoho_webhook_base_url: process.env.ZOHO_WEBHOOK_BASE_URL || '',
 }
 
 const VAULT_SECRET_KEYS = [
@@ -300,6 +322,13 @@ const VAULT_SECRET_KEYS = [
   'razorpay_webhook_secret',
   'razorpay_key_secret_test',
   'razorpay_webhook_secret_test',
+  // Zoho CRM Plus credentials for the website integration. Vault-preferred so a
+  // leaked deployment env is not a leaked long-lived CRM credential.
+  // (The AWS names are mapped in libs/awsSecrets.mjs.)
+  'zoho_client_id',
+  'zoho_client_secret',
+  'zoho_refresh_token',
+  'zoho_webhook_token',
 ]
 
 // Loads each secret from the vault (overriding the env fallback when a
@@ -2116,6 +2145,15 @@ app.post('/api/razorpay/verify', requireClerkUser, async (req, res) => {
       entitlement,
       referral: referralResult,
     })
+
+    // Zoho CRM: the paid subscription becomes a Deal. Fire-and-forget AFTER
+    // the response, so a buyer who has just paid is never delayed by the CRM.
+    void pushSubscriptionToCrm({
+      userId: req.clerkUserId,
+      subscriptionId: row.subscription_id,
+      planId: entity?.plan_id || '',
+      amount: planPrice,
+    })
   } catch (err) {
     console.error('[razorpay] verify failed:', err.message)
     res.status(502).json({ error: 'verification failed' })
@@ -3308,6 +3346,37 @@ function initClerkClient() {
 }
 const clerkEnabled = () => !!secrets.clerk_secret_key && !!clerkClient
 
+// ----- Zoho CRM Plus -----
+// Optional, fail-safe and OFF by default. The client is built after the
+// vault/AWS secret loads (see bootstrap) so a vault- or AWS-stored credential
+// takes effect without a code change, exactly like the Clerk and Razorpay
+// clients.
+//
+// Nothing here can break an existing request: every method of the client
+// resolves to { ok, ... } and never throws, and a disabled client short
+// circuits before any network call is made.
+let zohoCrm = createZohoCrm({ secrets, log: console })
+
+function initZohoCrm() {
+  zohoCrm = createZohoCrm({ secrets, log: console })
+  const cfg = zohoCrm.config
+  if (!cfg.enabled) {
+    console.log('[zoho] disabled: set ZOHO_CRM_ENABLED=1 to turn the CRM integration on')
+    return
+  }
+  const missing = []
+  if (!cfg.hasClientId) missing.push('zoho_client_id')
+  if (!cfg.hasClientSecret) missing.push('zoho_client_secret')
+  if (!cfg.hasRefreshToken) missing.push('zoho_refresh_token')
+  if (missing.length) {
+    // Enabled but incomplete: the client refuses every call (missing_credentials),
+    // so the website keeps working and only the CRM sync is inert.
+    console.warn(`[zoho] enabled but incomplete: missing ${missing.join(', ')}`)
+    return
+  }
+  console.log('[zoho] enabled: partner applications and subscriptions sync to CRM')
+}
+
 function readCookie(req, name) {
   const header = req.headers.cookie || ''
   for (const part of header.split(';')) {
@@ -4339,6 +4408,9 @@ registerPartnerRoutes(app, {
   requireClerkAdmin: verifyClerkRequest,
   publicBaseUrl: secrets.partner_public_base_url,
   log: console,
+  // A getter, not a value: the CRM client is rebuilt after the vault/AWS
+  // secret load, so the routes must ask for the current instance.
+  zohoCrm: () => zohoCrm,
 })
 
 // Customer listening data (likes, plays, playlists, preferences, stats). Every
@@ -8309,6 +8381,192 @@ app.post('/api/user-profile', async (req, res, next) => {
   } catch (err) { next(err) }
 })
 
+// ---------------------------------------------------------------------------
+// Zoho CRM Plus (website integration) - see docs/ZOHO-CRM-INTEGRATION.md
+// ---------------------------------------------------------------------------
+//
+// Both routes are OFF unless ZOHO_CRM_ENABLED=1 and the credentials are
+// present, so a deployment that has not opted in behaves exactly as before.
+//
+// THE WEBHOOK IS THE TRUST BOUNDARY. Zoho signs nothing, so the ONLY thing
+// that proves a callback came from Zoho is the shared `token` that Zoho was
+// told to echo back on every notification (see registerWebhook in
+// libs/zohoCrm.mjs). It is compared in constant time, and a request without
+// the right token changes nothing.
+
+// A CRM Lead_Status value that maps onto a website decision. Only the
+// unambiguous ones are mapped. 'approved' is deliberately NOT here: approving
+// a partner stays a decision of the admin portal, never of the CRM.
+//
+// 'Not Qualified' is deliberately absent too: it is a judgement, not a
+// decision, and guessing would move a real application on a whim.
+const ZOHO_LEAD_STATUS_TO_DECISION = {
+  'Lost Lead': 'reject',
+  'Junk Lead': 'reject',
+  Contacted: 'under_review',
+  'Attempted to Contact': 'under_review',
+  'Contact in Future': 'under_review',
+  'Pre-Qualified': 'under_review',
+  'Not Contacted': 'under_review',
+}
+
+// Website statuses a CRM change is allowed to move. A closed application
+// (rejected, withdrawn, approved) is never reopened by a CRM edit.
+const ZOHO_MUTABLE_WEBSITE_STATUSES = ['draft', 'submitted', 'under_review', 'needs_info']
+
+function zohoTokenMatches(received) {
+  const expected = String(secrets.zoho_webhook_token || '')
+  const got = String(received || '')
+  if (!expected || !got) return false
+  const a = Buffer.from(got)
+  const b = Buffer.from(expected)
+  if (a.length !== b.length) return false
+  return crypto.timingSafeEqual(a, b)
+}
+
+// A paid web subscription becomes a CRM Deal.
+//
+// Fire-and-forget and never awaited by the request that triggered it: a CRM
+// round trip must not delay a buyer who has just paid. Never throws.
+async function pushSubscriptionToCrm({ userId, subscriptionId, planId, amount }) {
+  try {
+    if (!zohoCrm.isEnabled()) return
+    const clerk = await lookupClerkEmail(userId)
+    const slug = planSlugForPlanId(razorpayPlans, planId)
+    const deal = zohoCrm.subscriptionToDeal({
+      plan: slug || 'Subscription',
+      email: clerk?.email || '',
+      customer_name: clerk?.name || '',
+      user_id: userId,
+      subscription_id: subscriptionId,
+      amount: Number(amount) || 0,
+    })
+    if (!deal) return
+    const res = await zohoCrm.upsertDeal(deal)
+    if (res.ok) {
+      console.log(`[zoho] deal ${res.action} for subscription ${subscriptionId}`)
+    } else {
+      console.warn(`[zoho] deal sync failed for subscription ${subscriptionId}: ${res.code}`)
+    }
+  } catch (err) {
+    console.warn('[zoho] subscription sync failed:', err && err.message)
+  }
+}
+
+// Zoho POSTs the changed record ids here. We answer 200 immediately and do
+// the work afterwards, because a slow handler would make Zoho retry and could
+// look like a failure.
+app.post('/api/zoho/webhook', async (req, res) => {
+  if (!zohoCrm.isEnabled()) return res.status(404).json({ error: 'not found' })
+  const body = req.body || {}
+  if (!zohoTokenMatches(body.token)) {
+    console.warn('[zoho] webhook rejected: token mismatch')
+    return res.status(401).json({ error: 'unauthorized' })
+  }
+  res.status(200).json({ ok: true })
+  void handleZohoWebhook(body)
+})
+
+async function handleZohoWebhook(body) {
+  try {
+    const module = String(body.module || '')
+    const operation = String(body.operation || '')
+    const ids = Array.isArray(body.ids) ? body.ids : []
+    if (module !== 'Leads') {
+      // Only Leads map back to a website object today. Deals are created FROM
+      // the website, so a CRM-side Deal edit has no website counterpart.
+      return
+    }
+    if (operation === 'delete') return
+    for (const rawId of ids.slice(0, 20)) {
+      const id = String(rawId || '')
+      if (!/^[0-9a-f-]{36}$/i.test(id)) continue
+      // eslint-disable-next-line no-await-in-loop
+      await applyZohoLeadChange(id)
+    }
+  } catch (err) {
+    console.warn('[zoho] webhook handling failed:', err && err.message)
+  }
+}
+
+async function applyZohoLeadChange(leadId) {
+  const crm = zohoCrm
+  const res = await crm.apiRequest('GET', `/Leads/${leadId}`, {
+    query: { fields: 'id,Lead_Status,Description' },
+  })
+  if (!res.ok || !res.data || !res.data.data) return
+  const lead = Array.isArray(res.data.data) ? res.data.data[0] : res.data.data
+  if (!lead) return
+
+  const partnerId = extractPartnerId(lead.Description)
+  if (!partnerId) return // not one of our applications
+
+  const decision = ZOHO_LEAD_STATUS_TO_DECISION[String(lead.Lead_Status || '')]
+  if (!decision) return
+
+  const { data: row, error } = await supabase
+    .from('partners')
+    .select('id, status')
+    .eq('id', partnerId)
+    .maybeSingle()
+  if (error || !row) return
+  if (!ZOHO_MUTABLE_WEBSITE_STATUSES.includes(String(row.status || ''))) {
+    // The application is already closed (or approved). The CRM cannot reopen
+    // it - only the admin portal can.
+    return
+  }
+  // The status partner_decide will land on, so an edit that changes nothing
+  // does not write an audit row.
+  const targetStatus = decision === 'reject' ? 'rejected' : decision
+  if (String(row.status) === targetStatus) return
+
+  // Reuse the sanctioned state machine so the change is validated, audited and
+  // scheduled for purging exactly like an admin decision. It also refuses to
+  // touch an approved application.
+  const { data, error: decideErr } = await supabase.rpc('partner_decide', {
+    p_partner_id: partnerId,
+    p_admin: 'zoho-crm',
+    p_decision: decision,
+    p_note: `Status set to "${lead.Lead_Status}" in Zoho CRM`,
+    p_purge_days: 90,
+  })
+  if (decideErr) {
+    console.warn('[zoho] could not apply the CRM status:', decideErr.message)
+    return
+  }
+  const outcome = Array.isArray(data) ? data[0] : data
+  if (outcome && outcome.ok) {
+    console.log(`[zoho] partner ${partnerId} moved to ${outcome.status} from the CRM`)
+  }
+}
+
+// The OAuth redirect target. Zoho sends the browser here after the operator
+// clicks "Allow" on the consent screen. The route exists so the redirect lands
+// on a real page instead of a 404.
+//
+// It does NOT exchange the code: the exchange needs the client secret, and a
+// code that is exchanged here could not then be stored in the secret store.
+// The one-shot script (tools/zoho_get_refresh_token.ps1) does the exchange and
+// the store in one step, so the token never has to travel through a browser.
+app.get('/api/zoho/oauth/callback', (req, res) => {
+  const enabled = zohoCrm.isEnabled()
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zoho CRM - Soulful Bhakti</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1.5rem;color:#1a1a1a}
+code{background:#f4f4f5;padding:.15rem .35rem;border-radius:.25rem}</style></head><body>
+<h1>Zoho CRM connection</h1>
+<p>${
+  enabled
+    ? 'This server is connected to Zoho CRM.'
+    : 'This server is not connected to Zoho CRM yet (ZOHO_CRM_ENABLED is not set).'
+}</p>
+<p>You can close this tab. To finish, run the one-shot script on the machine that holds the credentials:</p>
+<pre><code>powershell -NoProfile -ExecutionPolicy Bypass -File "D:\\Soulful Bhakti\\_tools\\zoho_get_refresh_token.ps1"</code></pre>
+</body></html>`
+  res.status(200).type('html').send(html)
+})
+
 app.use((err, req, res, next) => {
   // Multer rejects oversized/over-count uploads by throwing before any route
   // handler runs. Left to the generic handler these surface as a 500 with a
@@ -8357,6 +8615,8 @@ export function bootstrap() {
       // Built after the vault/AWS loads so a vault-stored key secret takes effect
       // without a code change (same reason initClerkClient is re-run here).
       initRazorpay()
+      // Same reason again for the Zoho CRM credentials.
+      initZohoCrm()
     })().catch((err) => {
       // Do not memoise a failure: the next request retries instead of being
       // permanently broken by one bad cold start.

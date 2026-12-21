@@ -144,6 +144,21 @@ posthog/api-key              r2/base-url                 release/channel
 update-check/enabled         tutrtalk/prod/* (6 secrets, unrelated project)
 ```
 
+Plus the Zoho CRM credentials added for the website integration (see
+`docs/ZOHO-CRM-INTEGRATION.md`), which are the only ones here that were
+created with a `put-secret-value` style write from a script rather than the
+console:
+
+```
+zoho/client-id               zoho/client-secret
+zoho/refresh-token           zoho/webhook-token
+```
+
+The client id and the webhook token are identifiers, but the client secret
+signs the token exchange and the refresh token IS a long-lived credential, so
+all four are treated as secrets: they are read at boot like every other
+credential (AWS → Vault → env) and are never logged, printed or committed.
+
 ### Gaps that block the Razorpay rail
 
 | Secret | State |
@@ -184,7 +199,6 @@ import('./libs/awsSecrets.mjs').then(async (m) => {
 
 `loaded` listing both names is the proof the rail is wired.
 ### State after the Superwall cleanup (2026-11-09)
-
 - The organization `sk_` key was **revoked** in the Superwall dashboard and its AWS copy
   (`superwall/api-key`) **deleted** (`ForceDeleteWithoutRecovery`). Only
   `superwall/publishable-key` remains for Superwall.
@@ -246,3 +260,39 @@ Render env still required: `RAZORPAY_KEY_ID=rzp_live_TxzrGybeVepASY`,
 payment path (signature → row → entitlement → app unlock) is still unproven
 end-to-end. A test-mode plan and key pair exist separately and cost nothing;
 use them for the rehearsal before a real customer pays.
+
+### Zoho CRM credentials — verified against the live API (2026-12-21)
+
+Added for the website integration. See `docs/ZOHO-CRM-INTEGRATION.md`.
+
+| Secret | Name | Evidence |
+|---|---|---|
+| OAuth client id | `zoho/client-id` | `POST accounts.zoho.in/oauth/v2/token` → 200 with an access token |
+| OAuth client secret | `zoho/client-secret` | same call; a wrong secret returns `{"error":"invalid_client"}` |
+| Refresh token | `zoho/refresh-token` | same call with `grant_type=refresh_token` → 200, `expires_in` 3600 |
+| Webhook token | `zoho/webhook-token` | 32 chars; Zoho's limit is 50. It is echoed back on every callback |
+
+The credential was proved end to end against the org, not just against the
+token endpoint:
+
+```
+GET https://www.zohoapis.in/crm/v8/org               -> 200
+   org id    : 1507134000000020813
+   domain    : org60101530978
+   currency  : Indian Rupee - INR (INR)
+   time zone : Asia/Kolkata
+GET .../crm/v8/settings/modules                      -> 200 (61 modules)
+GET .../crm/v8/settings/fields?module=Leads          -> 200 (63 fields)
+POST .../crm/v8/Leads  ({"data":[...]})               -> 201, id at data[0].details.id
+POST .../crm/v8/coql  ({"select_query":"..."})        -> 200 (1 row)
+```
+
+There is **no delete scope**, so a test record is deleted by hand in the CRM
+UI. The token carries only these scopes: `modules.leads/deals/contacts`
+CREATE+UPDATE+READ, `notifications.CREATE`, `settings.fields/modules.READ`,
+`coql.READ`, `org.READ`. No `modules.ALL`.
+
+The runtime principal must be able to `secretsmanager:GetSecretValue` on the
+four `zoho/*` ARNs. The `famerelay` user holds `AdministratorAccess`, so it
+can; if the deployment ever uses a narrower principal, add these ARNs to its
+policy (see the least-privilege example above).

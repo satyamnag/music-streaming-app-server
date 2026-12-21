@@ -146,7 +146,13 @@ export function registerPartnerRoutes(app, deps) {
     requireClerkAdmin,
     publicBaseUrl,
     log = console,
+    // A FUNCTION, not a value: the CRM client is rebuilt after the vault/AWS
+    // secret load, so the route must ask for the current instance at call
+    // time rather than capture a pre-bootstrap one.
+    zohoCrm,
   } = deps
+
+  const currentZohoCrm = () => (typeof zohoCrm === 'function' ? zohoCrm() : zohoCrm)
 
   // Live reads so Vault-loaded values are honoured.
   const getSecrets = () => secrets
@@ -361,6 +367,54 @@ export function registerPartnerRoutes(app, deps) {
       // Never let an audit write failure break a user-facing request; it is
       // logged loudly for investigation instead.
       log.error('[partner] audit write failed:', err && err.message)
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Zoho CRM: push one partner application to the CRM as a Lead.
+  // -------------------------------------------------------------------------
+  //
+  // SAFETY RULES, in order of importance:
+  //   1. It NEVER blocks a request. It is called after the response has been
+  //      sent and it never throws; a CRM outage cannot affect a partner.
+  //   2. It READS AN ALLOWLIST OF COLUMNS. pan_number, date_of_birth, gender,
+  //      address_line1, postal_code and every uploaded document are not even
+  //      fetched, so they cannot be forwarded by accident.
+  //   3. It is a no-op unless the integration is enabled AND complete.
+  //   4. It is idempotent: the CRM client looks the Lead up by email first, so
+  //      a repeated submission updates the same Lead.
+  async function syncPartnerToCrm(partnerId) {
+    try {
+      const crm = currentZohoCrm()
+      if (!crm || !crm.isEnabled()) return { ok: false, code: 'disabled' }
+      const id = String(partnerId || '')
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, code: 'invalid_id' }
+
+      const { data: row, error } = await supabase
+        .from('partners')
+        // ALLOWLIST - only these columns are ever read.
+        .select('id, legal_name, display_name, email, phone, city, status, applicant_type, entity_type')
+        .eq('id', id)
+        .maybeSingle()
+      if (error) {
+        log.warn('[zoho] partner lookup failed:', error.message)
+        return { ok: false, code: 'lookup_failed' }
+      }
+      if (!row) return { ok: false, code: 'not_found' }
+
+      const lead = crm.partnerToLead(row)
+      if (!lead) return { ok: false, code: 'no_lead' }
+      const res = await crm.upsertLead(lead)
+      if (res.ok) {
+        log.info(`[zoho] lead ${res.action} for partner ${id}`)
+        return { ok: true, action: res.action, id: res.id }
+      }
+      log.warn(`[zoho] lead sync failed for partner ${id}: ${res.code}`)
+      return { ok: false, code: res.code }
+    } catch (err) {
+      // A CRM failure must never surface anywhere near a partner request.
+      log.warn('[zoho] partner sync failed:', err && err.message)
+      return { ok: false, code: 'error' }
     }
   }
 
@@ -1344,6 +1398,26 @@ export function registerPartnerRoutes(app, deps) {
             ? 'Your application has been submitted. Our team will review it and contact you.'
             : 'Your application has already been submitted.',
       })
+
+      // Zoho CRM: the application becomes a Lead. Fire-and-forget AFTER the
+      // response, so a CRM round trip can never delay the applicant, and a CRM
+      // failure can never fail their submission. The admin can re-run a
+      // missed sync with POST /api/admin/zoho/resync.
+      void (async () => {
+        try {
+          const { data: self, error: selfErr } = await supabase.rpc('partner_get_self', {
+            p_token: token,
+          })
+          if (selfErr) {
+            log.warn('[zoho] could not read the partner row after submit:', selfErr.message)
+            return
+          }
+          const selfRow = Array.isArray(self) ? self[0] : self
+          if (selfRow && selfRow.id) await syncPartnerToCrm(selfRow.id)
+        } catch (err) {
+          log.warn('[zoho] partner id lookup after submit failed:', err && err.message)
+        }
+      })()
     } catch (err) {
       next(err)
     }
@@ -1779,6 +1853,10 @@ export function registerPartnerRoutes(app, deps) {
         return res.status(400).json({ error: 'The decision could not be recorded.' })
       }
       res.json({ ok: true, status: row.status })
+
+      // Zoho CRM: keep the CRM Lead in step with the decision. Fire-and-forget
+      // after the response; the admin decision itself never depends on it.
+      void syncPartnerToCrm(id)
     } catch (err) {
       next(err)
     }
@@ -1874,6 +1952,49 @@ export function registerPartnerRoutes(app, deps) {
         couponCode: row.coupon_code,
         alreadyApproved: row.reason === 'already_approved',
       })
+
+      // Zoho CRM: the Lead now reflects the approval. Fire-and-forget after
+      // the response so approving a partner never waits on the CRM.
+      void syncPartnerToCrm(id)
+    } catch (err) {
+      next(err)
+    }
+  })
+
+  // Admin: re-push a partner application to Zoho CRM.
+  //
+  // The automatic sync is fire-and-forget by design (so a CRM outage can never
+  // affect a partner). This route is the recovery path: if the CRM was down at
+  // the moment a partner applied or a decision was recorded, the admin can
+  // push it again without a code change and without touching production data.
+  app.post('/api/admin/zoho/resync', requireAdmin, async (req, res, next) => {
+    try {
+      const crm = currentZohoCrm()
+      if (!crm || !crm.isEnabled()) {
+        return res.status(503).json({ error: 'Zoho CRM integration is not enabled.' })
+      }
+      const body = req.body || {}
+      const requested = Array.isArray(body.partnerIds)
+        ? body.partnerIds
+        : body.partnerId
+          ? [body.partnerId]
+          : []
+      if (!requested.length) {
+        return res.status(400).json({ error: 'partnerId or partnerIds is required.' })
+      }
+      const ids = requested
+        .map((v) => String(v || '').trim())
+        .filter((v) => /^[0-9a-f-]{36}$/i.test(v))
+      if (!ids.length) {
+        return res.status(400).json({ error: 'No valid partner id was supplied.' })
+      }
+      const results = []
+      for (const id of ids.slice(0, 50)) {
+        // eslint-disable-next-line no-await-in-loop
+        const out = await syncPartnerToCrm(id)
+        results.push({ id, ok: !!out.ok, action: out.action || null, code: out.code || null })
+      }
+      res.json({ ok: true, synced: results.filter((r) => r.ok).length, results })
     } catch (err) {
       next(err)
     }
