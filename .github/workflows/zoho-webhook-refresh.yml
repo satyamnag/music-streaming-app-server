@@ -1,0 +1,54 @@
+name: Zoho webhook refresh
+
+# WHY THIS EXISTS
+#   A Zoho CRM notification channel lives for at most one day (the registration
+#   asks for ~23 hours). When it lapses, Zoho simply stops posting to
+#   https://admin.soulfulbhakti.com/api/zoho/webhook - nothing errors, the CRM
+#   still looks connected, and partner status changes stop arriving from the
+#   CRM. That is a SILENT failure, so the channel has to be refreshed daily.
+#
+#   Re-registering the SAME numeric channel id extends the existing channel,
+#   so this is a refresh, not a pile of new subscriptions.
+#
+#   The credentials are NOT in GitHub: the job reads the four Zoho secrets
+#   from AWS Secrets Manager (ap-south-1) with the AWS credentials the
+#   repository already carries.
+#
+#   See docs/ZOHO-CRM-INTEGRATION.md, section "The webhook has to be
+#   refreshed".
+
+on:
+  schedule:
+    # Daily, off the hour. 03:23 UTC is ~08:53 IST, before the working day.
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zoho-webhook-refresh
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    name: Refresh the Zoho notification channel
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # The AWS CLI is preinstalled on the runner; the script uses it to read
+      # the Zoho secrets and then talks to the CRM with fetch. No npm install
+      # is needed, so there is no dependency that can break this job.
+      - name: Refresh the channel
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ap-south-1
+          ZOHO_WEBHOOK_BASE_URL: https://admin.soulfulbhakti.com
+        run: node server/tools/zoho_refresh_webhook.mjs
