@@ -202,7 +202,15 @@ export async function verifyTurnstileToken({
       signal: controller.signal,
     })
     const data = await res.json().catch(() => null)
-    if (!res.ok || !data) return { ok: false, errorCodes: ['siteverify-unreachable'] }
+    if (!res.ok) {
+      // Cloudflare answers a non-2xx for a rejected request (for example a
+      // secret that does not match the widget). That is a refusal, not an
+      // outage, and the two are reported differently so the cause is
+      // diagnosable from the log alone.
+      const codes = data && Array.isArray(data['error-codes']) ? data['error-codes'] : []
+      return { ok: false, errorCodes: codes.length ? codes : ['siteverify-rejected'] }
+    }
+    if (!data) return { ok: false, errorCodes: ['siteverify-unreachable'] }
     if (!data.success) {
       const codes = Array.isArray(data['error-codes']) ? data['error-codes'] : []
       return { ok: false, errorCodes: codes }
