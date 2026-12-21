@@ -379,12 +379,12 @@ test('the logger never receives a token', async () => {
 test('the webhook registration sends the documented watch payload', async () => {
   const fetchImpl = fakeFetch({
     '/oauth/v2/token': TOKEN_OK,
-    '/actions/watch': { status: 200, body: { watch: [{ code: 'SUCCESS' }] } },
+    '/actions/watch': { status: 201, body: { watch: [{ code: 'SUCCESS' }] } },
   })
   const crm = createZohoCrm({ secrets: GOOD_SECRETS, fetchImpl })
   const res = await crm.registerWebhook({
     notifyUrl: 'https://admin.soulfulbhakti.com/api/zoho/webhook',
-    channelId: 'sb-1',
+    channelId: '1000000068001',
     events: ['Leads.edit'],
     token: 'a-shared-token',
   })
@@ -395,6 +395,69 @@ test('the webhook registration sends the documented watch payload', async () => 
   eq(body.watch[0].notify_url, 'https://admin.soulfulbhakti.com/api/zoho/webhook')
   eq(body.watch[0].events, ['Leads.edit'])
   eq(body.watch[0].token, 'a-shared-token')
+})
+
+test('REGRESSION: channel_id must be a number, not text', async () => {
+  // A text channel_id is rejected by Zoho with INVALID_DATA -
+  // "expected_data_type: bigint". This cost one failed registration.
+  const fetchImpl = fakeFetch({
+    '/oauth/v2/token': TOKEN_OK,
+    '/actions/watch': { status: 201, body: { watch: [{ code: 'SUCCESS' }] } },
+  })
+  const crm = createZohoCrm({ secrets: GOOD_SECRETS, fetchImpl })
+  const res = await crm.registerWebhook({
+    notifyUrl: 'https://admin.soulfulbhakti.com/api/zoho/webhook',
+    channelId: 'sb-partner-leads',
+    events: ['Leads.edit'],
+    token: 'a-shared-token',
+  })
+  eq(res.ok, false)
+  eq(res.code, 'invalid_channel_id')
+  eq(fetchImpl.calls.some((c) => c.url.includes('/actions/watch')), false)
+})
+
+test('REGRESSION: the channel asks for the longest expiry Zoho allows', async () => {
+  // Zoho caps channel_expiry at one day and DEFAULTS TO ONE HOUR, so a
+  // registration without an expiry would stop delivering after an hour.
+  const fetchImpl = fakeFetch({
+    '/oauth/v2/token': TOKEN_OK,
+    '/actions/watch': { status: 201, body: { watch: [{ code: 'SUCCESS' }] } },
+  })
+  const crm = createZohoCrm({ secrets: GOOD_SECRETS, fetchImpl })
+  const res = await crm.registerWebhook({
+    notifyUrl: 'https://admin.soulfulbhakti.com/api/zoho/webhook',
+    channelId: 1000000068001,
+    events: ['Leads.create', 'Leads.edit'],
+    token: 'a-shared-token',
+    nowMs: Date.parse('2026-12-21T10:00:00Z'),
+  })
+  eq(res.ok, true)
+  const call = fetchImpl.calls.find((c) => c.url.includes('/actions/watch'))
+  const body = JSON.parse(call.body)
+  eq(typeof body.watch[0].channel_id, 'number')
+  const expiry = Date.parse(body.watch[0].channel_expiry)
+  const hours = (expiry - Date.parse('2026-12-21T10:00:00Z')) / 3600000
+  eq(hours > 22 && hours <= 24, true)
+})
+
+test('REGRESSION: channel_expiry is a datetime WITH a timezone offset', async () => {
+  // The ISO "Z" form is rejected by Zoho with INVALID_DATA -
+  // "expected_data_type: datetime". It must look like 2026-12-22T16:04:50+05:30.
+  const fetchImpl = fakeFetch({
+    '/oauth/v2/token': TOKEN_OK,
+    '/actions/watch': { status: 201, body: { watch: [{ code: 'SUCCESS' }] } },
+  })
+  const crm = createZohoCrm({ secrets: GOOD_SECRETS, fetchImpl })
+  await crm.registerWebhook({
+    notifyUrl: 'https://admin.soulfulbhakti.com/api/zoho/webhook',
+    channelId: 1000000068001,
+    events: ['Leads.edit'],
+    token: 'a-shared-token',
+  })
+  const call = fetchImpl.calls.find((c) => c.url.includes('/actions/watch'))
+  const expiry = JSON.parse(call.body).watch[0].channel_expiry
+  eq(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/.test(expiry), true)
+  eq(expiry.endsWith('Z'), false)
 })
 
 test('a webhook token longer than Zoho allows is refused before the call', async () => {
@@ -408,9 +471,15 @@ test('a webhook token longer than Zoho allows is refused before the call', async
 
 test('the scope list is narrow and contains no modules.ALL', () => {
   eq(ZOHO_SCOPES.includes('ZohoCRM.modules.ALL'), false)
-  eq(ZOHO_SCOPES.some((s) => s.endsWith('.ALL')), false)
+  eq(ZOHO_SCOPES.includes('ZohoCRM.settings.ALL'), false)
   eq(ZOHO_SCOPES.includes('ZohoCRM.modules.leads.CREATE'), true)
-  eq(ZOHO_SCOPES.includes('ZohoCRM.notifications.CREATE'), true)
+  eq(ZOHO_SCOPES.includes('ZohoCRM.notifications.CREATE'), false)
+  eq(ZOHO_SCOPES.includes('ZohoCRM.notifications.ALL'), true)
+  // The ONLY group scope allowed is the notification one: it manages THIS
+  // org's webhook channels (register, list, refresh, remove) and cannot touch
+  // a single record.
+  const groupScopes = ZOHO_SCOPES.filter((s) => s.endsWith('.ALL'))
+  eq(groupScopes, ['ZohoCRM.notifications.ALL'])
 })
 
 // --- regression tests for two bugs the LIVE API exposed --------------------

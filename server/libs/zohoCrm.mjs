@@ -63,7 +63,12 @@ export const ZOHO_SCOPES = [
   'ZohoCRM.modules.contacts.CREATE',
   'ZohoCRM.modules.contacts.UPDATE',
   'ZohoCRM.modules.contacts.READ',
-  'ZohoCRM.notifications.CREATE',
+  // The notification scope only. It cannot touch records - it manages THIS
+  // org's notification channels: CREATE registers one, READ lists them,
+  // UPDATE refreshes the expiry, DELETE removes one. CREATE alone is enough
+  // to receive callbacks, but the rest are what make the daily refresh and
+  // the cleanup script possible.
+  'ZohoCRM.notifications.ALL',
   'ZohoCRM.settings.fields.READ',
   'ZohoCRM.settings.modules.READ',
   'ZohoCRM.coql.READ',
@@ -168,6 +173,23 @@ function isPlainObject(v) {
  * @param {Function} [args.now]         injectable clock (tests)
  * @param {object}   [args.log]         console-like logger
  */
+/**
+ * Zoho wants a datetime WITH a timezone offset, e.g. "2026-12-22T16:04:50+05:30".
+ * The ISO "Z" form is rejected with INVALID_DATA -
+ * "expected_data_type: datetime" (verified against the live API).
+ */
+export function toZohoDateTime(date) {
+  const pad = (n) => String(n).padStart(2, '0')
+  const offsetMinutes = -date.getTimezoneOffset()
+  const sign = offsetMinutes >= 0 ? '+' : '-'
+  const abs = Math.abs(offsetMinutes)
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
+    `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
+  )
+}
+
 export function createZohoCrm({ secrets = {}, fetchImpl, now, log = console } = {}) {
   const doFetch = fetchImpl || globalThis.fetch
   const clock = now || (() => Date.now())
@@ -642,10 +664,18 @@ export function createZohoCrm({ secrets = {}, fetchImpl, now, log = console } = 
 
   /**
    * Ask Zoho to POST record changes to our endpoint.
+   *
    * The `token` is echoed back by Zoho in every callback so the receiver can
    * prove the request came from Zoho. Zoho caps it at 50 characters.
+   *
+   * TWO FACTS THAT ARE EASY TO GET WRONG (both verified against the live API):
+   *   * `channel_id` MUST BE A NUMBER. A text id such as 'sb-partner-leads'
+   *     is rejected with INVALID_DATA - "expected_data_type: bigint".
+   *   * `channel_expiry` DEFAULTS TO ONE HOUR. The maximum is one day, so the
+   *     subscription has to be refreshed at least daily or the callbacks stop.
+   *     This helper asks for as close to the maximum as is allowed.
    */
-  async function registerWebhook({ notifyUrl, channelId, events, token }) {
+  async function registerWebhook({ notifyUrl, channelId, events, token, channelExpiry, nowMs }) {
     const gate = ready()
     if (!gate.ok) return { ok: false, code: gate.code }
     const url = text(notifyUrl)
@@ -654,19 +684,39 @@ export function createZohoCrm({ secrets = {}, fetchImpl, now, log = console } = 
     if (!t) return { ok: false, code: 'missing_token' }
     if (t.length > 50) return { ok: false, code: 'token_too_long' }
 
+    // channel_id must be an integer. Generated from the clock when not given.
+    const cid = channelId === undefined || channelId === null || channelId === ''
+      ? Math.floor((nowMs || Date.now()) / 1000)
+      : Number(text(channelId))
+    if (!Number.isFinite(cid) || !Number.isInteger(cid) || cid <= 0) {
+      return { ok: false, code: 'invalid_channel_id' }
+    }
+
+    // Zoho allows a channel to live for at most one day. The datetime must
+    // carry a timezone offset (see toZohoDateTime).
+    const expiry = channelExpiry
+      ? toZohoDateTime(new Date(channelExpiry))
+      : toZohoDateTime(new Date((nowMs || Date.now()) + 23 * 60 * 60 * 1000))
+
     const body = {
       watch: [
         {
-          channel_id: text(channelId) || `sb-${Date.now()}`,
+          channel_id: cid,
           events: Array.isArray(events) && events.length ? events : ['Leads.edit'],
           notify_url: url,
           token: t,
+          channel_expiry: expiry,
         },
       ],
     }
     const res = await apiRequest('POST', '/actions/watch', { body })
     if (!res.ok) return { ok: false, code: res.code, status: res.status }
-    return { ok: true, channel_id: body.watch[0].channel_id, events: body.watch[0].events }
+    return {
+      ok: true,
+      channel_id: cid,
+      events: body.watch[0].events,
+      channel_expiry: expiry,
+    }
   }
 
   return {

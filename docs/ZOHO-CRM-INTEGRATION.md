@@ -175,15 +175,31 @@ redirect URI is `https://admin.soulfulbhakti.com/api/zoho/oauth/callback`.
 ZohoCRM.modules.leads.CREATE,UPDATE,READ
 ZohoCRM.modules.deals.CREATE,UPDATE,READ
 ZohoCRM.modules.contacts.CREATE,UPDATE,READ
-ZohoCRM.notifications.CREATE
+ZohoCRM.notifications.ALL
 ZohoCRM.settings.fields.READ
 ZohoCRM.settings.modules.READ
 ZohoCRM.coql.READ
 ZohoCRM.org.READ
 ```
 
-There is **no delete scope**. A wrong write cannot delete a partner record,
-and a test record has to be removed by hand in the CRM UI.
+`ZohoCRM.notifications.ALL` is the only group scope, and it covers the
+**notification channels only** — it can register, list, refresh and remove this
+org's webhook channels, and it cannot touch a single record. There is **no
+delete scope** for records: a wrong write cannot delete a partner record, and
+a test record has to be removed by hand in the CRM UI.
+
+### The webhook has to be refreshed
+
+A Zoho notification channel lives for at most one day (the registration asks
+for ~23 hours). When it lapses, Zoho simply stops posting and **nothing fails
+outwardly** — the CRM looks connected and no status ever changes again. So:
+
+```bash
+node "D:\Soulful Bhakti\_tools\zoho_register_webhook.mjs"
+```
+
+should run **daily**. It re-registers the same numeric channel id with a fresh
+expiry, which extends it. `MODE=disable` removes it instead.
 
 ### Rotating the token
 
@@ -234,6 +250,11 @@ These are not assumptions; each was checked with a live call.
 | `pick_list_values` | CRM Plus returns **`[]`** for non-picklist fields. An empty array is truthy in JavaScript, so it must be normalised to `null` or every text field is silently dropped. (This bug cost a real record before it was caught.) |
 | `?email=` filter | **Ignored** by CRM Plus — it returns every record. Lookups must use COQL. |
 | Webhook registration | `POST /crm/v8/actions/watch` body `{ watch: [{ channel_id, events, notify_url, token }] }`; the `token` is echoed back on every callback and must be ≤ 50 characters |
+| `channel_id` | **Must be a NUMBER.** A text id is rejected with `INVALID_DATA` — *"expected_data_type: bigint"*. |
+| `channel_expiry` | Must be a **datetime with a timezone offset** (`2026-12-22T16:04:50+05:30`); the ISO `Z` form is rejected with *"expected_data_type: datetime"*. Zoho allows at most one day and **defaults to one hour** — so a channel must be refreshed, or the callbacks stop silently. |
+| Deleting a channel | `DELETE /crm/v8/actions/watch?channel_ids=<id>` — the parameter is plural, and it needs the `ZohoCRM.notifications.DELETE` scope. |
+| Reading a channel | `GET /crm/v8/actions/watch?channel_id=<id>` — needs `ZohoCRM.notifications.READ`. |
+| Accounts rate limit | `https://accounts.zoho.in/oauth/v2/token` answers `{"error":"Access Denied","error_description":"You have made too many requests continuously..."}` after too many refreshes. Each new process costs one refresh, so scripts should reuse a single token. |
 | Modules in this org | Leads, Contacts, Accounts, Deals, Activities, Tasks, Events, Calls, Products, Quotes, Sales_Orders, Invoices, Campaigns, Cases, Documents, Forecasts, plus custom `talents`, `artists`, `sponsorships`, `content_calendar` |
 
 ---
