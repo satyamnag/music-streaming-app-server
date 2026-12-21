@@ -192,14 +192,17 @@ a test record has to be removed by hand in the CRM UI.
 
 A Zoho notification channel lives for at most one day (the registration asks
 for ~23 hours). When it lapses, Zoho simply stops posting and **nothing fails
-outwardly** — the CRM looks connected and no status ever changes again. So:
+outwardly** — the CRM looks connected and no status ever changes again. So
+the channel is refreshed automatically:
 
-```bash
-node "D:\Soulful Bhakti\_tools\zoho_register_webhook.mjs"
-```
+- **`.github/workflows/zoho-webhook-refresh.yml`** runs `server/tools/zoho_refresh_webhook.mjs` **daily** (03:23 UTC). It re-registers the SAME numeric channel id with a fresh expiry, which extends the existing channel rather than adding subscriptions.
+- The job needs no GitHub secrets of its own: it reads the four Zoho secrets from AWS Secrets Manager with the AWS credentials the repository already carries, and it uses the preinstalled AWS CLI plus the built-in `fetch`, so CI needs no `npm install` and there is no dependency that can break it.
+- It can also be run by hand at any time:
+  ```bash
+  node server/tools/zoho_refresh_webhook.mjs
+  ```
 
-should run **daily**. It re-registers the same numeric channel id with a fresh
-expiry, which extends it. `MODE=disable` removes it instead.
+`MODE=disable` on the standalone script removes the channel instead.
 
 ### Rotating the token
 
