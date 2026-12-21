@@ -86,10 +86,68 @@ const PARTNER_STATUS_TO_LEAD_STATUS = {
 // back to exactly one partner application. Format: "SB-PARTNER:<uuid>".
 const PARTNER_MARKER_PREFIX = 'SB-PARTNER:'
 
+// A CRM Lead_Status value that maps onto a website decision. Only the
+// unambiguous ones are mapped.
+//
+// 'Not Qualified' is deliberately absent: it is a judgement, not a decision,
+// and guessing would move a real application on a whim.
+//
+// 'approved' is deliberately absent too: approving a partner stays a decision
+// of the admin portal, never of the CRM.
+export const CRM_LEAD_STATUS_TO_DECISION = {
+  'Lost Lead': 'reject',
+  'Junk Lead': 'reject',
+  Contacted: 'under_review',
+  'Attempted to Contact': 'under_review',
+  'Contact in Future': 'under_review',
+  'Pre-Qualified': 'under_review',
+  'Not Contacted': 'under_review',
+}
+
+// Website statuses a CRM change is allowed to move. A closed application
+// (rejected, withdrawn, approved) is never reopened by a CRM edit.
+export const MUTABLE_WEBSITE_STATUSES = ['draft', 'submitted', 'under_review', 'needs_info']
+
 export function extractPartnerId(description) {
   if (typeof description !== 'string') return null
   const m = description.match(/SB-PARTNER:([0-9a-f-]{36})/i)
   return m ? m[1] : null
+}
+
+/**
+ * The Lead_Status this integration writes for a given website status. Used to
+ * recognise our OWN write echoing back through the webhook.
+ */
+export function expectedLeadStatusForWebsiteStatus(status) {
+  return PARTNER_STATUS_TO_LEAD_STATUS[text(status)] || null
+}
+
+/**
+ * Decide what a CRM Lead_Status change means for a partner application.
+ *
+ * Returns 'reject', 'under_review', or null for "do nothing".
+ *
+ * THE ECHO GUARD (important): this integration writes a Lead_Status of its own
+ * (`submitted` -> `Pre-Qualified`, `needs_info` -> `Not Contacted`, ...). Zoho
+ * then fires the webhook for OUR OWN write. Without the guard below, every
+ * submitted application would immediately be moved to `under_review`, and a
+ * `needs_info` application (which is waiting for documents from the applicant)
+ * would be silently changed to `under_review` - losing the fact that the
+ * applicant still has to send something. So a CRM value that is exactly the
+ * value we would have written for the current website status is IGNORED.
+ *
+ * A real edit by a sales user (any other value) is applied.
+ */
+export function decideFromCrmLeadStatus({ websiteStatus, crmLeadStatus }) {
+  const current = text(websiteStatus)
+  const lead = text(crmLeadStatus)
+  if (!lead) return null
+  // A closed application is never reopened or changed by the CRM.
+  if (!MUTABLE_WEBSITE_STATUSES.includes(current)) return null
+  // Our own write echoing back.
+  const expected = expectedLeadStatusForWebsiteStatus(current)
+  if (expected && lead === expected) return null
+  return CRM_LEAD_STATUS_TO_DECISION[lead] || null
 }
 
 function text(value) {

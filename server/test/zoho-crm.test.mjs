@@ -21,7 +21,7 @@
 //   6. NO SECRET IN THE LOG - the logger must never receive a token.
 
 import assert from 'node:assert/strict'
-import { createZohoCrm, extractPartnerId, ZOHO_SCOPES } from '../libs/zohoCrm.mjs'
+import { createZohoCrm, extractPartnerId, decideFromCrmLeadStatus, CRM_LEAD_STATUS_TO_DECISION, ZOHO_SCOPES } from '../libs/zohoCrm.mjs'
 
 let passed = 0
 let failed = 0
@@ -447,6 +447,58 @@ test('REGRESSION: the created id is read from details.id, not from the top level
   eq(res.ok, true)
   eq(res.action, 'created')
   eq(res.id, '1507134000000606001')
+})
+
+// --- the CRM -> website rules ----------------------------------------------
+
+test('our own Lead_Status write echoing back does NOT move the application', () => {
+  // This integration writes Pre-Qualified for a submitted application. Zoho
+  // then fires the webhook for OUR write. Without the echo guard every
+  // submitted application would immediately become under_review.
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'submitted', crmLeadStatus: 'Pre-Qualified' }), null)
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'under_review', crmLeadStatus: 'Not Contacted' }), null)
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'needs_info', crmLeadStatus: 'Not Contacted' }), null)
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'approved', crmLeadStatus: 'Contacted' }), null)
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'rejected', crmLeadStatus: 'Lost Lead' }), null)
+})
+
+test('a needs_info application keeps its meaning', () => {
+  // needs_info means the applicant still has to send something. It must not
+  // be silently downgraded to under_review by our own write echoing back.
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'needs_info', crmLeadStatus: 'Not Contacted' }), null)
+})
+
+test('a real CRM edit by a sales user IS applied', () => {
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'submitted', crmLeadStatus: 'Lost Lead' }), 'reject')
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'submitted', crmLeadStatus: 'Junk Lead' }), 'reject')
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'submitted', crmLeadStatus: 'Contacted' }), 'under_review')
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'under_review', crmLeadStatus: 'Attempted to Contact' }), 'under_review')
+})
+
+test('a closed application is never reopened or changed by the CRM', () => {
+  for (const closed of ['approved', 'rejected', 'withdrawn']) {
+    eq(decideFromCrmLeadStatus({ websiteStatus: closed, crmLeadStatus: 'Contacted' }), null)
+    eq(decideFromCrmLeadStatus({ websiteStatus: closed, crmLeadStatus: 'Lost Lead' }), null)
+  }
+})
+
+test('the CRM can never approve a partner', () => {
+  const all = Object.keys(CRM_LEAD_STATUS_TO_DECISION)
+  eq(all.includes('approved'), false)
+  for (const status of all) {
+    const decision = decideFromCrmLeadStatus({ websiteStatus: 'submitted', crmLeadStatus: status })
+    if (decision !== null) eq(decision, decision === 'approve' ? null : decision)
+  }
+  eq(
+    Object.values(CRM_LEAD_STATUS_TO_DECISION).includes('approve'),
+    false,
+  )
+})
+
+test('an unmapped or empty CRM status changes nothing', () => {
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'submitted', crmLeadStatus: 'Not Qualified' }), null)
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'submitted', crmLeadStatus: '' }), null)
+  eq(decideFromCrmLeadStatus({ websiteStatus: 'submitted', crmLeadStatus: null }), null)
 })
 
 // ---------------------------------------------------------------------------

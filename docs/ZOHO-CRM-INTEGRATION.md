@@ -127,11 +127,24 @@ What a Lead change may do:
 | `Not Qualified` | **nothing** (a judgement, not a decision) |
 | any | **never `approved`** |
 
+**The echo guard.** This integration writes a `Lead_Status` of its own
+(`submitted` → `Pre-Qualified`, `needs_info` → `Not Contacted`, …), and Zoho then
+fires the webhook for **our own write**. A CRM value that is exactly the value
+we would have written for the current website status is therefore **ignored**.
+Without that guard every submitted application would immediately become
+`under_review`, and a `needs_info` application — which is waiting for documents
+from the applicant — would be silently downgraded and lose its meaning.
+
+A real edit by a sales user (any other value) is applied.
+
 The change is applied through the sanctioned `partner_decide` SQL function, not
 by writing the column directly. That means it is validated, it writes the audit
 row (`actor = 'zoho-crm'`), and it schedules the purge exactly like an admin
 decision. A closed application is never reopened: the webhook only acts while
 the website status is one of `draft`, `submitted`, `under_review`, `needs_info`.
+
+The rules live in `libs/zohoCrm.mjs` (`decideFromCrmLeadStatus`) so they are
+unit tested rather than living in the route handler.
 
 ---
 

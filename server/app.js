@@ -24,7 +24,7 @@ import {
 import { registerPartnerRoutes } from './partner_routes.mjs'
 import { registerUserDataRoutes } from './user_data_routes.mjs'
 import { registerHomeBannerRoutes } from './home_banners.mjs'
-import { createZohoCrm, extractPartnerId } from './libs/zohoCrm.mjs'
+import { createZohoCrm, extractPartnerId, decideFromCrmLeadStatus } from './libs/zohoCrm.mjs'
 import { shouldCountClick } from './libs/click_filter.mjs'
 import { resolveUserStore } from './user_store.mjs'
 import {
@@ -8394,25 +8394,11 @@ app.post('/api/user-profile', async (req, res, next) => {
 // libs/zohoCrm.mjs). It is compared in constant time, and a request without
 // the right token changes nothing.
 
-// A CRM Lead_Status value that maps onto a website decision. Only the
-// unambiguous ones are mapped. 'approved' is deliberately NOT here: approving
-// a partner stays a decision of the admin portal, never of the CRM.
-//
-// 'Not Qualified' is deliberately absent too: it is a judgement, not a
-// decision, and guessing would move a real application on a whim.
-const ZOHO_LEAD_STATUS_TO_DECISION = {
-  'Lost Lead': 'reject',
-  'Junk Lead': 'reject',
-  Contacted: 'under_review',
-  'Attempted to Contact': 'under_review',
-  'Contact in Future': 'under_review',
-  'Pre-Qualified': 'under_review',
-  'Not Contacted': 'under_review',
-}
-
-// Website statuses a CRM change is allowed to move. A closed application
-// (rejected, withdrawn, approved) is never reopened by a CRM edit.
-const ZOHO_MUTABLE_WEBSITE_STATUSES = ['draft', 'submitted', 'under_review', 'needs_info']
+// The CRM -> website rules live in libs/zohoCrm.mjs (decideFromCrmLeadStatus),
+// where they are unit tested. In short: a CRM Lead_Status maps onto a website
+// decision, EXCEPT when it is the value this integration would have written
+// itself - our own write echoing back through the webhook must not move the
+// application, and a `needs_info` application must keep its meaning.
 
 function zohoTokenMatches(received) {
   const expected = String(secrets.zoho_webhook_token || '')
@@ -8501,24 +8487,19 @@ async function applyZohoLeadChange(leadId) {
   const partnerId = extractPartnerId(lead.Description)
   if (!partnerId) return // not one of our applications
 
-  const decision = ZOHO_LEAD_STATUS_TO_DECISION[String(lead.Lead_Status || '')]
-  if (!decision) return
-
   const { data: row, error } = await supabase
     .from('partners')
     .select('id, status')
     .eq('id', partnerId)
     .maybeSingle()
   if (error || !row) return
-  if (!ZOHO_MUTABLE_WEBSITE_STATUSES.includes(String(row.status || ''))) {
-    // The application is already closed (or approved). The CRM cannot reopen
-    // it - only the admin portal can.
-    return
-  }
-  // The status partner_decide will land on, so an edit that changes nothing
-  // does not write an audit row.
-  const targetStatus = decision === 'reject' ? 'rejected' : decision
-  if (String(row.status) === targetStatus) return
+
+  // The rules (and the echo guard) live in the tested module.
+  const decision = decideFromCrmLeadStatus({
+    websiteStatus: String(row.status || ''),
+    crmLeadStatus: String(lead.Lead_Status || ''),
+  })
+  if (!decision) return
 
   // Reuse the sanctioned state machine so the change is validated, audited and
   // scheduled for purging exactly like an admin decision. It also refuses to
