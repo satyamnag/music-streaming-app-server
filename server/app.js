@@ -25,6 +25,11 @@ import { registerPartnerRoutes } from './partner_routes.mjs'
 import { registerUserDataRoutes } from './user_data_routes.mjs'
 import { registerHomeBannerRoutes } from './home_banners.mjs'
 import { createZohoCrm, extractPartnerId, decideFromCrmLeadStatus } from './libs/zohoCrm.mjs'
+import {
+  validateContactPayload,
+  verifyTurnstileToken,
+  isAllowedTurnstileHostname,
+} from './libs/contactIngest.mjs'
 import { shouldCountClick } from './libs/click_filter.mjs'
 import { resolveUserStore } from './user_store.mjs'
 import {
@@ -290,6 +295,17 @@ const secrets = {
   zoho_api_domain: process.env.ZOHO_API_DOMAIN || 'https://www.zohoapis.in',
   zoho_accounts_domain: process.env.ZOHO_ACCOUNTS_DOMAIN || 'https://accounts.zoho.in',
   zoho_webhook_base_url: process.env.ZOHO_WEBHOOK_BASE_URL || '',
+  // The website contact form. The Turnstile secret is the WEBSITE's secret
+  // (the same value the site already holds): this service is where the
+  // human check happens, because a Turnstile token is redeemed exactly once
+  // and the admin service is the trust boundary for the CRM write.
+  turnstile_secret_key: process.env.TURNSTILE_SECRET_KEY || '',
+  // Which hostnames a Turnstile token may come from. A site key allowed on
+  // several domains would otherwise let a token minted elsewhere through.
+  contact_allowed_hostnames:
+    process.env.CONTACT_ALLOWED_HOSTNAMES || 'soulfulbhakti.com,www.soulfulbhakti.com',
+  // The Lead_Source picklist value that marks a website enquiry.
+  zoho_contact_lead_source: process.env.ZOHO_CONTACT_LEAD_SOURCE || 'Web Research',
 }
 
 const VAULT_SECRET_KEYS = [
@@ -8520,6 +8536,100 @@ async function applyZohoLeadChange(leadId) {
     console.log(`[zoho] partner ${partnerId} moved to ${outcome.status} from the CRM`)
   }
 }
+
+// ---------------------------------------------------------------------------
+// Website contact form -> a CRM Lead
+// ---------------------------------------------------------------------------
+//
+// The website forwards a contact submission here, together with the raw
+// Turnstile token. THIS is where the human check happens, because a Turnstile
+// token is redeemed exactly once and this service is the trust boundary for
+// the CRM write.
+//
+// The order below is deliberate:
+//   1. the CRM integration must be switched on      (fail closed)
+//   2. the Turnstile secret must exist              (fail closed)
+//   3. the payload is validated against an ALLOWLIST
+//   4. the Turnstile token is verified, and its hostname checked
+//   5. only then is a Lead written
+//
+// The IP limit is a COARSE ABUSE FLOOR, not the security boundary: the key is
+// the visitor address forwarded by the website, which a caller could forge.
+// The real boundary is the single-use Turnstile token.
+const contactLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 8,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  ipv6Subnet: 56,
+  keyGenerator: (req) => String(req.headers['x-sb-client-ip'] || req.ip || 'unknown'),
+  message: { error: 'Too many messages sent. Please try again later.' },
+})
+
+app.post('/api/zoho/contact', contactLimiter, async (req, res) => {
+  const unavailable = {
+    error: 'The contact form is temporarily unavailable. Please email support@soulfulbhakti.com.',
+  }
+
+  // 1. the integration must be on
+  if (!zohoCrm.isEnabled()) return res.status(503).json(unavailable)
+
+  // 2. the Turnstile secret must exist. Without it nothing is verified, so
+  //    nothing is written: fail closed rather than accept unverified input.
+  const turnstileSecret = String(secrets.turnstile_secret_key || '')
+  if (!turnstileSecret) {
+    console.warn('[contact] TURNSTILE_SECRET_KEY is not configured - refusing the submission')
+    return res.status(503).json(unavailable)
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {}
+
+  // 3. validate BEFORE anything is built for the CRM
+  const validated = validateContactPayload(body)
+  if (!validated.ok) {
+    return res.status(400).json({ error: validated.error, field: validated.field })
+  }
+
+  // 4. verify the human check. One redemption only, so this is the ONLY
+  //    place the token is checked.
+  const verification = await verifyTurnstileToken({
+    token: body.turnstileToken,
+    secret: turnstileSecret,
+    idempotencyKey: crypto.randomUUID(),
+  })
+  if (!verification.ok) {
+    console.warn(`[contact] Turnstile verification failed: ${(verification.errorCodes || []).join(',')}`)
+    return res.status(400).json({
+      error: 'Please complete the verification and try again.',
+      codes: verification.errorCodes,
+    })
+  }
+
+  const allowedHosts = String(secrets.contact_allowed_hostnames || '')
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean)
+  if (!isAllowedTurnstileHostname(verification.hostname, allowedHosts)) {
+    console.warn(`[contact] Turnstile token from an unexpected hostname: ${verification.hostname}`)
+    return res.status(400).json({ error: 'Please complete the verification and try again.' })
+  }
+
+  // 5. write the Lead
+  const lead = zohoCrm.contactToLead(validated.contact, {
+    leadSource: secrets.zoho_contact_lead_source,
+    receivedAt: new Date().toISOString(),
+  })
+  const written = await zohoCrm.upsertLead(lead)
+  if (!written.ok) {
+    console.warn(`[contact] CRM write failed: ${written.code}`)
+    return res.status(502).json({
+      error: 'We could not send your message just now. Please email support@soulfulbhakti.com.',
+    })
+  }
+
+  console.log(`[contact] enquiry ${written.action} in the CRM (topic ${validated.contact.topic})`)
+  res.json({ ok: true })
+})
 
 // The OAuth redirect target. Zoho sends the browser here after the operator
 // clicks "Allow" on the consent screen. The route exists so the redirect lands

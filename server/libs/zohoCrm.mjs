@@ -633,6 +633,54 @@ export function createZohoCrm({ secrets = {}, fetchImpl, now, log = console } = 
   }
 
   /**
+   * Website contact form -> CRM Lead.
+   *
+   * A Lead, not a Contact, because that is what Zoho's own web capture forms
+   * create: an unqualified enquiry is exactly a Lead, and the sales team works
+   * the Leads module. It is also what the partner sync uses, so the CRM has
+   * one place for "things to work" instead of two.
+   *
+   * ALLOWLIST. Only the fields named here are ever sent. The form does not
+   * ask for any sensitive data, and this mapper could not send any even if a
+   * payload contained it.
+   */
+  function contactToLead(contact, opts = {}) {
+    if (!isPlainObject(contact)) return null
+    const name = text(contact.name)
+    const parts = name ? name.split(/\s+/) : []
+    // The LAST word is the surname; everything before it is the given name.
+    // Zoho requires Last_Name on a Lead.
+    const lastName = parts.length > 1 ? parts.slice(1).join(' ') : parts[0] || 'Unknown'
+    const firstName = parts.length > 1 ? parts[0] : ''
+
+    const lead = {
+      First_Name: firstName,
+      Last_Name: lastName,
+      Email: text(contact.email),
+      Phone: text(contact.phone),
+      Company: text(contact.company),
+      Description: [
+        text(contact.message),
+        '',
+        '---',
+        `Topic: ${text(contact.topic) || 'other'}`,
+        contact.pageUrl ? `Sent from: ${text(contact.pageUrl)}` : '',
+        opts.receivedAt ? `Received: ${text(opts.receivedAt)}` : '',
+        'Source: Soulful Bhakti website contact form',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    }
+    if (lead.Phone.length > 30) lead.Phone = lead.Phone.slice(0, 30)
+
+    // Picklist values: dropped by sanitizePayload if the org does not allow
+    // them, so a customised org can never turn a submission into an error.
+    lead.Lead_Status = text(opts.leadStatus) || 'Not Contacted'
+    if (opts.leadSource) lead.Lead_Source = text(opts.leadSource)
+    return lead
+  }
+
+  /**
    * Paid subscription -> CRM Deal.
    * ALLOWLIST, same rule as above.
    */
@@ -729,6 +777,7 @@ export function createZohoCrm({ secrets = {}, fetchImpl, now, log = console } = 
     upsertLead,
     upsertDeal,
     partnerToLead,
+    contactToLead,
     subscriptionToDeal,
     registerWebhook,
     extractPartnerId,

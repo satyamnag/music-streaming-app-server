@@ -19,6 +19,7 @@ How the Soulful Bhakti website and **Zoho CRM Plus** share data.
 | Website → CRM | An admin records a decision | **Lead** (updated) | `POST /api/admin/partners/:id/decision` |
 | Website → CRM | An admin approves a partner | **Lead** (updated) | `POST /api/admin/partners/:id/approve` |
 | Website → CRM | A web subscription is paid for | **Deal** | `POST /api/razorpay/verify` |
+| Website → CRM | Someone sends the contact form | **Lead** | `POST /api/zoho/contact` (called by the website) |
 | CRM → Website | A CRM user changes a Lead's status | partner application status | `POST /api/zoho/webhook` (Zoho's Notification API) |
 
 ---
@@ -28,9 +29,11 @@ How the Soulful Bhakti website and **Zoho CRM Plus** share data.
 | File | Role |
 |---|---|
 | `server/libs/zohoCrm.mjs` | The client. Token refresh, request/retry, field sanitising, the mappers, webhook registration. |
-| `server/test/zoho-crm.test.mjs` | 23 unit tests. No network, no account. |
+| `server/libs/contactIngest.mjs` | The contact form's trust boundary: payload allowlist, Turnstile verification, hostname check. |
+| `server/test/zoho-crm.test.mjs` | 32 unit tests for the client. No network, no account. |
+| `server/test/contact-ingest.test.mjs` | 15 unit tests for the contact ingest. No network, no account. |
 | `server/partner_routes.mjs` | Partner → Lead hooks + `POST /api/admin/zoho/resync`. |
-| `server/app.js` | `secrets`, the two CRM routes, the subscription → Deal hook. |
+| `server/app.js` | `secrets`, the three CRM routes, the subscription → Deal hook. |
 | `server/libs/awsSecrets.mjs` | Maps the internal secret names to the account's `zoho/*` names. |
 | `D:\Soulful Bhakti\_tools\zoho_get_refresh_token.ps1` | Builds the consent URL, exchanges the code, stores the token. |
 | `D:\Soulful Bhakti\_tools\zoho_store_secrets.ps1` | Writes the four secrets to Secrets Manager and proves them. |
@@ -103,6 +106,64 @@ picklist, verified live):
 | plan slug + customer email | `Deal_Name` |
 | amount | `Amount` |
 | — | `Description` (plan, customer, subscription id) |
+
+### Contact form → Lead
+
+A website enquiry becomes a **Lead**, which is what Zoho's own web capture forms
+create: an unqualified enquiry is exactly a Lead, and the sales team works the
+Leads module.
+
+| Form field | Lead field |
+|---|---|
+| name | `First_Name` + `Last_Name` (the last word is the surname) |
+| email | `Email` |
+| phone (optional) | `Phone` |
+| company (optional) | `Company` |
+| topic | inside `Description` |
+| message | inside `Description` |
+| — | `Lead_Status` = `Not Contacted` |
+| — | `Lead_Source` = `ZOHO_CONTACT_LEAD_SOURCE` (default `Web Research`) |
+
+The Description is the message, then a separator, then the topic, the page it
+came from and the time it arrived. A Lead is looked up **by email** first, so
+the same person writing twice updates one Lead rather than creating two.
+
+**Nothing sensitive can be sent.** The form asks for a name, an email, an
+optional phone and company, a topic and a message. There is no field for an
+Aadhaar number, a PAN, a date of birth or a document, and both the website and
+this service validate against an allowlist, so a crafted payload cannot smuggle
+anything extra into the CRM.
+
+---
+
+## 4b. The contact form's trust boundary
+
+The website posts to `POST /api/zoho/contact`. This service is where the human
+check happens, and the order is deliberate:
+
+1. **The CRM integration must be on** — otherwise 503 and nothing is written.
+2. **`TURNSTILE_SECRET_KEY` must exist** — otherwise 503. Fail closed: no
+   secret means no verification, and no verification means no write.
+3. **The payload is validated** against the allowlist in
+   `server/libs/contactIngest.mjs`.
+4. **The Turnstile token is verified** with Cloudflare's Siteverify API, and the
+   token's hostname must be one of ours.
+5. **Only then** is a Lead written.
+
+**Why the token is verified HERE and not on the website.** A Turnstile token is
+redeemed exactly once (Cloudflare's own rule), so exactly one service may check
+it. This one, because this is where the CRM write happens; checking it in both
+places would make the second check fail with `timeout-or-duplicate`. It also
+means the website needs **no CRM credential at all** — the four Zoho secrets
+stay in this service, in AWS Secrets Manager.
+
+**`TURNSTILE_SECRET_KEY` is the website's own Turnstile secret** — the same
+value the site already holds in its environment. Copy it from the website's
+deployment settings into this service's deployment settings.
+
+The per-IP limit is a **coarse abuse floor**, not the boundary: the key is the
+visitor address forwarded by the website, which a caller could forge. The real
+boundary is the single-use Turnstile token, which only a human can obtain.
 
 ---
 
@@ -227,9 +288,13 @@ post to a route that does not exist yet.
    repository Vercel builds `admin.soulfulbhakti.com` from).
 2. Set `ZOHO_CRM_ENABLED=1` and `ZOHO_WEBHOOK_BASE_URL=https://admin.soulfulbhakti.com`
    in the deployment environment.
-3. Confirm `GET /health/auth` still answers and the boot log says
+3. For the **contact form** only, also set `TURNSTILE_SECRET_KEY` to the
+   website's own Turnstile secret. Until that is set the endpoint refuses every
+   submission (fail closed) and the form tells the visitor to email instead —
+   so the site keeps working either way.
+4. Confirm `GET /health/auth` still answers and the boot log says
    `[zoho] enabled: partner applications and subscriptions sync to CRM`.
-4. **Then** register the webhook:
+5. **Then** register the webhook:
    ```bash
    powershell -NoProfile -ExecutionPolicy Bypass -File "D:\Soulful Bhakti\_tools\zoho_register_webhook.ps1"
    ```
