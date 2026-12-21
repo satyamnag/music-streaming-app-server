@@ -19,8 +19,18 @@ name: Zoho webhook refresh
 
 on:
   schedule:
-    # Daily, off the hour. 03:23 UTC is ~08:53 IST, before the working day.
-    - cron: '23 3 * * *'
+    # Every six hours, off the hour (the same shape as the deploy guard).
+    #
+    # WHY EVERY SIX HOURS AND NOT ONCE A DAY: a Zoho notification channel
+    # lives for at most one day, and if the refresh is missed the CRM simply
+    # stops posting - no error anywhere, the CRM still looks connected, and
+    # partner status changes quietly stop arriving. GitHub also DELAYS
+    # scheduled workflows (and skips them entirely on a repository that has
+    # been inactive for 60 days), so a once-a-day schedule with a 24 hour
+    # channel has no margin at all. Running every six hours means a missed
+    # run still leaves hours of slack, and four runs a day is far below
+    # Zoho's rate limit on the token endpoint.
+    - cron: '17 */6 * * *'
   workflow_dispatch:
 
 permissions:
