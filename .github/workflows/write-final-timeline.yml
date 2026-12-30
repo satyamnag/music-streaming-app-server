@@ -54,6 +54,10 @@ on:
         description: 'Write the three columns. Leave false to validate only.'
         type: boolean
         default: false
+      allow_uncued_lines:
+        description: 'Allow plain-lyric rows that are not sung (e.g. a section label like పల్లవి.) to remain uncued. Use only for rows that are genuine headings, and say so in the commit message.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -80,6 +84,7 @@ jobs:
       SHIFT: ${{ inputs.shift }}
       DURATION_OVERRIDE: ${{ inputs.duration_override }}
       WRITE_FLAG: ${{ inputs.write }}
+      ALLOW_UNCUED_LINES: ${{ inputs.allow_uncued_lines }}
 
     steps:
       - uses: actions/checkout@v4
@@ -142,6 +147,10 @@ jobs:
           echo "duration from the database: $DURATION"
           if [ -n "${DURATION_OVERRIDE:-}" ]; then DURATION="$DURATION_OVERRIDE"; echo "using duration override: $DURATION"; fi
           ARGS="--track $TRACK_ID --final $GITHUB_WORKSPACE/$FINAL_SRT --variant out/payload.json --duration $DURATION --shift $SHIFT --expect-lyric-cues $EXPECT_LYRIC_CUES --max-music-fraction ${MAX_MUSIC_FRACTION:-0.25}"
+          if [ "${ALLOW_UNCUED_LINES:-false}" = "true" ]; then
+            ARGS="$ARGS --allow-uncued-lines"
+            echo "allow_uncued_lines=true - headings-only uncued plain rows will be tolerated"
+          fi
           node finalize_payload.mjs $ARGS | tee finalize-dry.log
           if [ "${WRITE_FLAG:-false}" = "true" ]; then
             node finalize_payload.mjs $ARGS --write | tee finalize-write.log
