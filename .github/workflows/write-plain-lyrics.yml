@@ -115,6 +115,18 @@ jobs:
             })().catch((e) => { console.error(e); process.exit(1); });
           '
 
+      - name: Note whether a Telugu timeline exists
+        if: ${{ inputs.confirm == 'WRITE' }}
+        id: has_sync
+        run: |
+          if node -e 'const b=require("./plain-backup.json"); const ok=String(b.synced_lyrics||"").includes("-->"); process.exit(ok?0:1)'; then
+            echo "has_sync=true" >> "$GITHUB_OUTPUT"
+            echo "the track already has a Telugu timeline - the English sync columns will be re-rendered"
+          else
+            echo "has_sync=false" >> "$GITHUB_OUTPUT"
+            echo "the track has no Telugu timeline yet - skipping the English sync re-render"
+          fi
+
       - name: Dry run - stop here unless confirmed
         if: ${{ inputs.confirm != 'WRITE' }}
         run: |
@@ -140,7 +152,7 @@ jobs:
           echo "WROTE the three plain lyric columns for $TRACK_ID"
 
       - name: Render + validate the English columns against the NEW plain text
-        if: ${{ inputs.confirm == 'WRITE' }}
+        if: ${{ inputs.confirm == 'WRITE' && steps.has_sync.outputs.has_sync == 'true' }}
         working-directory: server
         run: |
           set -euo pipefail
@@ -148,7 +160,7 @@ jobs:
             --track "$TRACK_ID" --cols en,en_tr --out-dir . --emit-payload | tee render.log
 
       - name: Write the two English sync columns
-        if: ${{ inputs.confirm == 'WRITE' }}
+        if: ${{ inputs.confirm == 'WRITE' && steps.has_sync.outputs.has_sync == 'true' }}
         working-directory: server
         run: |
           set -eu
@@ -174,7 +186,8 @@ jobs:
             const crypto = require("crypto");
             const sha = (s) => crypto.createHash("sha256").update(String(s || "")).digest("hex");
             const plain = JSON.parse(fs.readFileSync("plain-payload.json", "utf8"));
-            const variant = JSON.parse(fs.readFileSync("payload.json", "utf8"));
+            let variant = {};
+            if (fs.existsSync("payload.json")) variant = JSON.parse(fs.readFileSync("payload.json", "utf8"));
             (async () => {
               const r = await fetch(process.env.SUPABASE_URL + "/rest/v1/tracks?id=eq." + process.env.TRACK_ID + "&select=id,title," + Object.keys(plain).concat(Object.keys(variant)).join(","), {
                 headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + process.env.SUPABASE_SERVICE_ROLE_KEY },
