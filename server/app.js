@@ -7815,6 +7815,45 @@ app.get('/api/admin/subscriptions', requireAdmin, async (req, res, next) => {
 // Read-only: two Clerk fields (created/last sign-in) plus a SELECT per table.
 // Bounded page size, admin session required, nothing cached.
 
+/**
+ * Which of these users have a Clerk session that did NOT come from a browser.
+ *
+ * Clerk's SessionActivity records browserName / browserVersion / deviceType /
+ * isMobile (docs: /docs/reference/backend/types/backend-session-activity).
+ * The web app runs in a browser, so its sessions always carry a browserName
+ * ("Chrome", "Safari", ...). The Android app signs in through the NATIVE Clerk
+ * SDK, which is not a browser, so those sessions have no browserName. That
+ * makes "a session with no browserName" positive evidence the account was
+ * signed in from the Android app - the one signal available for a Play user
+ * who has no per-user rows of their own (no consent, no preferences, no Play
+ * subscription).
+ *
+ * Only callers pass users with NO other Play evidence, which keeps the work
+ * bounded. Never throws; a failed read simply leaves that account unclassified.
+ */
+async function lookupClerkAppSessions(userIds) {
+  const app = new Set()
+  if (!clerkClient) return app
+  const ids = [...new Set((userIds || []).filter((id) => typeof id === 'string' && id.startsWith('user_')))]
+  const queue = [...ids]
+  const workers = Array.from({ length: 8 }, async () => {
+    while (queue.length) {
+      const id = queue.shift()
+      try {
+        const raw = await clerkClient.sessions.getSessionList({ userId: id, limit: 10 })
+        const sessions = Array.isArray(raw) ? raw : raw?.data || []
+        for (const s of sessions) {
+          const a = s?.latestActivity
+          if (!a) continue
+          if (!a.browserName) { app.add(id); break }
+        }
+      } catch (_) { /* no session data for this user: no evidence */ }
+    }
+  })
+  await Promise.all(workers)
+  return app
+}
+
 /** Paid state + referral context for a page of user ids. Never throws. */
 async function loadUserEnrichment(userIds) {
   const ids = (userIds || []).filter((id) => typeof id === 'string' && id.startsWith('user_'))
@@ -7826,6 +7865,7 @@ async function loadUserEnrichment(userIds) {
     playUsers: new Set(),
     webUsers: new Set(),
     appRecords: new Set(),
+    clerkAppSessions: new Set(),
   }
   if (!ids.length) return empty
 
@@ -7936,14 +7976,23 @@ async function loadUserEnrichment(userIds) {
     }
   }
 
+  // Positive Play evidence from Clerk, for the accounts that have none yet:
+  // a session created by the Android app's native Clerk SDK has no browserName.
+  const playUserIds = new Set(playRows.map((r) => r.user_id))
+  const unclassified = ids.filter((id) => !playUserIds.has(id) && !appRecords.has(id))
+  const clerkAppSessions = unclassified.length
+    ? await lookupClerkAppSessions(unclassified)
+    : new Set()
+
   return {
     subs,
     attributions: new Map(attributionRows.map((r) => [r.referred_user_id, r])),
     commissions: new Map(commissionRows.map((r) => [r.referred_user_id, r])),
     directory: new Map(directoryRows.map((r) => [r.user_id, r])),
-    playUsers: new Set(playRows.map((r) => r.user_id)),
+    playUsers: playUserIds,
     webUsers: new Set(webRows.map((r) => r.user_id)),
     appRecords,
+    clerkAppSessions,
   }
 }
 
@@ -8088,6 +8137,7 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
         hasPlaySubscription: enrichment.playUsers.has(user.id),
         hasWebSubscription: enrichment.webUsers.has(user.id),
         hasAppRecord: enrichment.appRecords.has(user.id),
+        hasClerkAppSession: enrichment.clerkAppSessions.has(user.id),
       })
       return {
         user_id: user.id,

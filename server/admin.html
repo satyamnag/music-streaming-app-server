@@ -6231,6 +6231,7 @@ function renderUsers(rows, data) {
     const storeEvidenceTitle = {
       play_subscription: 'Play: this account has a Play subscription',
       app_record: 'Play: this account has Android-app records',
+      clerk_app_session: 'Play: this account signed in from the Android app (Clerk session with no browser)',
       web_subscription: 'Web: Razorpay subscription and no Play-side record',
       no_app_record: 'Web: no Play-side record at all',
     }[u.store_evidence] || '';

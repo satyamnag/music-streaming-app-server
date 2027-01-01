@@ -35,6 +35,8 @@ export const STORE_EVIDENCE = {
   playSubscription: 'play_subscription',
   /** One of the Android-app-only per-user tables has a row for this account. */
   appRecord: 'app_record',
+  /** A Clerk session created with no browserName: signed in from the Android app's native SDK. */
+  clerkAppSession: 'clerk_app_session',
   /** A Razorpay row (web checkout) and no Play-side record at all. */
   webSubscription: 'web_subscription',
   /** Nothing recorded on either surface: treated as web, on the "no app record" rule. */
@@ -51,9 +53,13 @@ export const resolveUserStore = ({
   hasPlaySubscription = false,
   hasWebSubscription = false,
   hasAppRecord = false,
+  hasClerkAppSession = false,
 } = {}) => {
   if (hasPlaySubscription) return { store: STORE_PLAY, evidence: STORE_EVIDENCE.playSubscription }
   if (hasAppRecord) return { store: STORE_PLAY, evidence: STORE_EVIDENCE.appRecord }
+  // A Clerk session without a browserName was created by the Android app's
+  // native SDK, not by a web browser (see server/app.js lookupClerkAppSessions).
+  if (hasClerkAppSession) return { store: STORE_PLAY, evidence: STORE_EVIDENCE.clerkAppSession }
   if (hasWebSubscription) return { store: STORE_WEB, evidence: STORE_EVIDENCE.webSubscription }
   return { store: STORE_WEB, evidence: STORE_EVIDENCE.noAppRecord }
 }

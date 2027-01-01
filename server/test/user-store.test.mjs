@@ -56,17 +56,36 @@ test('nothing recorded anywhere is Web, labelled no_app_record', () => {
   assert.deepEqual(resolveUserStore(), { store: STORE_WEB, evidence: STORE_EVIDENCE.noAppRecord })
 })
 
+test('a native Clerk session (no browserName) is Play, and says so', () => {
+  assert.deepEqual(resolveUserStore({ hasClerkAppSession: true }), {
+    store: STORE_PLAY,
+    evidence: STORE_EVIDENCE.clerkAppSession,
+  })
+  // It still beats a web subscription: the account was signed in from the app.
+  assert.equal(resolveUserStore({ hasClerkAppSession: true, hasWebSubscription: true }).store, STORE_PLAY)
+  // A Play subscription or an app record is the stronger label when present.
+  assert.equal(
+    resolveUserStore({ hasClerkAppSession: true, hasAppRecord: true }).evidence,
+    STORE_EVIDENCE.appRecord,
+  )
+})
+
 test('every combination returns exactly one store and one known evidence label', () => {
   const known = new Set(Object.values(STORE_EVIDENCE))
   for (const hasPlaySubscription of [false, true]) {
     for (const hasWebSubscription of [false, true]) {
       for (const hasAppRecord of [false, true]) {
-        const result = resolveUserStore({ hasPlaySubscription, hasWebSubscription, hasAppRecord })
-        assert.ok([STORE_PLAY, STORE_WEB].includes(result.store), JSON.stringify(result))
-        assert.ok(known.has(result.evidence), JSON.stringify(result))
-        // Play must never be claimed without Play-side evidence.
-        if (result.store === STORE_PLAY) {
-          assert.ok(hasPlaySubscription || hasAppRecord, JSON.stringify({ hasPlaySubscription, hasWebSubscription, hasAppRecord }))
+        for (const hasClerkAppSession of [false, true]) {
+          const result = resolveUserStore({ hasPlaySubscription, hasWebSubscription, hasAppRecord, hasClerkAppSession })
+          assert.ok([STORE_PLAY, STORE_WEB].includes(result.store), JSON.stringify(result))
+          assert.ok(known.has(result.evidence), JSON.stringify(result))
+          // Play must never be claimed without Play-side evidence.
+          if (result.store === STORE_PLAY) {
+            assert.ok(
+              hasPlaySubscription || hasAppRecord || hasClerkAppSession,
+              JSON.stringify({ hasPlaySubscription, hasWebSubscription, hasAppRecord, hasClerkAppSession }),
+            )
+          }
         }
       }
     }
