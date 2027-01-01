@@ -8182,6 +8182,40 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
   }
 })
 
+// The Clerk sessions of ONE account (admin diagnostic).
+//
+// Answers "which client signed this account in" - the evidence the Signed-up
+// users Store column uses. SessionActivity.browserName is set for a browser
+// (the web app) and absent for the Android app's native Clerk SDK.
+app.get('/api/admin/users/:userId/sessions', requireAdmin, async (req, res, next) => {
+  if (!clerkClient) return res.status(503).json({ error: 'Clerk is not configured' })
+  const userId = String(req.params.userId || '').trim()
+  if (!/^user_[A-Za-z0-9]+$/.test(userId)) return res.status(400).json({ error: 'user_id required' })
+  try {
+    const raw = await clerkClient.sessions.getSessionList({ userId, limit: 20 })
+    const list = Array.isArray(raw) ? raw : raw?.data || []
+    const sessions = list.map((s) => ({
+      id: s.id,
+      status: s.status,
+      created_at: s.createdAt ? new Date(s.createdAt).toISOString() : null,
+      last_active_at: s.lastActiveAt ? new Date(s.lastActiveAt).toISOString() : null,
+      activity: s.latestActivity
+        ? {
+            browser_name: s.latestActivity.browserName || null,
+            browser_version: s.latestActivity.browserVersion || null,
+            device_type: s.latestActivity.deviceType || null,
+            is_mobile: s.latestActivity.isMobile ?? null,
+          }
+        : null,
+    }))
+    res.set('Cache-Control', 'no-store')
+    res.json({ user_id: userId, sessions })
+  } catch (err) {
+    console.error('[admin] session list failed:', err.message)
+    res.status(502).json({ error: 'could not read sessions from Clerk' })
+  }
+})
+
 // The content language stored on ONE account (admin diagnostic).
 //
 // Reads `user_content_preferences` with the service role, so support can answer
