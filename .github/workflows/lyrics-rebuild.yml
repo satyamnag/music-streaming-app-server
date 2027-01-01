@@ -51,7 +51,10 @@ jobs:
       DOTENV_RELEASE: ${{ secrets.DOTENV_RELEASE }}
       # Scheduled runs AUTO-WRITE provably-correct tracks (no human). A manual
       # dispatch defaults to dry-run and can set write explicitly.
-      WRITE_FLAG: ${{ github.event_name == 'schedule' && 'true' || inputs.write }}
+      # Schedules are DRY RUN ONLY: the scheduler must never overwrite a hand-verified
+      # timeline (it replaced 6 verified tracks on 2026-12-31). Use the manual dispatch
+      # (with write=true) when a write is actually wanted.
+      WRITE_FLAG: ${{ github.event_name == 'schedule' && 'false' || inputs.write }}
       LIMIT: ${{ inputs.limit }}
       IDS: ${{ inputs.ids }}
 
