@@ -7884,6 +7884,7 @@ async function loadUserEnrichment(userIds) {
     attributions: new Map(),
     commissions: new Map(),
     directory: new Map(),
+    phones: new Map(),
     playUsers: new Set(),
     webUsers: new Set(),
     appRecords: new Set(),
@@ -7901,12 +7902,16 @@ async function loadUserEnrichment(userIds) {
     }
   }
 
-  const [playRows, webRows, attributionRows, commissionRows, directoryRows] = await Promise.all([
+  const [playRows, webRows, attributionRows, commissionRows, directoryRows, phoneRows] = await Promise.all([
     grab('play_subscriptions', 'user_id', 'user_id, product_id, status, current_end, subscription_id, updated_at'),
     grab('razorpay_subscriptions', 'user_id', 'user_id, plan_slug, status, current_end, subscription_id, updated_at'),
     grab('referral_attributions', 'referred_user_id', 'referred_user_id, referrer_user_id, code, created_at'),
     grab('commissions', 'referred_user_id', 'referred_user_id, commission_amount, status, product_id, created_at'),
     grab('user_directory', 'user_id', 'user_id, email, name, source'),
+    // Mob. no. for the Signed-up users tab (migration 064). Keyed by the Clerk
+    // user id; both the app's and the web's /api/me/phone write it. A missing
+    // table degrades to "no phone" (grab swallows the error).
+    grab('user_phone', 'user_id', 'user_id, country_code, phone'),
   ])
 
   const subs = new Map()
@@ -8011,6 +8016,11 @@ async function loadUserEnrichment(userIds) {
     attributions: new Map(attributionRows.map((r) => [r.referred_user_id, r])),
     commissions: new Map(commissionRows.map((r) => [r.referred_user_id, r])),
     directory: new Map(directoryRows.map((r) => [r.user_id, r])),
+    phones: new Map(
+      (phoneRows || [])
+        .filter((r) => r && r.user_id && r.phone)
+        .map((r) => [r.user_id, { country_code: r.country_code || null, phone: r.phone }]),
+    ),
     playUsers: playUserIds,
     webUsers: new Set(webRows.map((r) => r.user_id)),
     appRecords,
@@ -8164,6 +8174,10 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
       return {
         user_id: user.id,
         is_test: testIds.has(user.id),
+        // Mob. no. from user_phone (migration 064); null when the user never
+        // saved one.
+        phone: enrichment.phones.get(user.id)?.phone || null,
+        phone_country_code: enrichment.phones.get(user.id)?.country_code || null,
         email: email || dir?.email || null,
         name: name || dir?.name || null,
         signed_up_at: user.createdAt ? new Date(user.createdAt).toISOString() : null,
