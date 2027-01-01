@@ -35,7 +35,7 @@ export const STORE_EVIDENCE = {
   playSubscription: 'play_subscription',
   /** One of the Android-app-only per-user tables has a row for this account. */
   appRecord: 'app_record',
-  /** A Clerk session created with no browserName: signed in from the Android app's native SDK. */
+  /** A Clerk session from the Android app's native SDK (browserName OkHttp). */
   clerkAppSession: 'clerk_app_session',
   /** A Razorpay row (web checkout) and no Play-side record at all. */
   webSubscription: 'web_subscription',

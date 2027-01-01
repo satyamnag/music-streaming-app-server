@@ -7820,34 +7820,56 @@ app.get('/api/admin/subscriptions', requireAdmin, async (req, res, next) => {
  *
  * Clerk's SessionActivity records browserName / browserVersion / deviceType /
  * isMobile (docs: /docs/reference/backend/types/backend-session-activity).
- * The web app runs in a browser, so its sessions always carry a browserName
- * ("Chrome", "Safari", ...). The Android app signs in through the NATIVE Clerk
- * SDK, which is not a browser, so those sessions have no browserName. That
- * makes "a session with no browserName" positive evidence the account was
- * signed in from the Android app - the one signal available for a Play user
- * who has no per-user rows of their own (no consent, no preferences, no Play
- * subscription).
+ * Measured on 2026-12-17: the Android app's native Clerk SDK signs in over
+ * OkHttp, and Clerk reports that session as browserName = "OkHttp"; the web
+ * app's sessions report Chrome / Safari / Firefox and so on. So "a session
+ * whose browserName is OkHttp" is positive evidence the account was signed in
+ * from the Android app - the one signal left for a Play user who has no
+ * per-user rows of their own (no consent, no preferences, no Play subscription).
  *
  * Only callers pass users with NO other Play evidence, which keeps the work
- * bounded. Never throws; a failed read simply leaves that account unclassified.
+ * bounded. Results are cached in memory for 10 minutes so a reload of the tab
+ * does not re-ask Clerk for every row. Never throws; a failed read simply
+ * leaves that account unclassified.
  */
+const CLERK_APP_SESSION_TTL_MS = 10 * 60 * 1000
+const clerkAppSessionCache = new Map() // userId -> { app: boolean, at: number }
+
+/** True when the session came from the Android app's native Clerk SDK (OkHttp). */
+function isAppSessionActivity(activity) {
+  if (!activity) return false
+  const browser = String(activity.browserName || '').trim().toLowerCase()
+  return browser === 'okhttp'
+}
+
 async function lookupClerkAppSessions(userIds) {
   const app = new Set()
   if (!clerkClient) return app
   const ids = [...new Set((userIds || []).filter((id) => typeof id === 'string' && id.startsWith('user_')))]
-  const queue = [...ids]
-  const workers = Array.from({ length: 8 }, async () => {
+  const now = Date.now()
+  const todo = []
+  for (const id of ids) {
+    const hit = clerkAppSessionCache.get(id)
+    if (hit && now - hit.at < CLERK_APP_SESSION_TTL_MS) {
+      if (hit.app) app.add(id)
+    } else {
+      todo.push(id)
+    }
+  }
+  const queue = [...todo]
+  const workers = Array.from({ length: 12 }, async () => {
     while (queue.length) {
       const id = queue.shift()
       try {
         const raw = await clerkClient.sessions.getSessionList({ userId: id, limit: 10 })
         const sessions = Array.isArray(raw) ? raw : raw?.data || []
+        let found = false
         for (const s of sessions) {
-          const a = s?.latestActivity
-          if (!a) continue
-          if (!a.browserName) { app.add(id); break }
+          if (isAppSessionActivity(s?.latestActivity)) { found = true; break }
         }
-      } catch (_) { /* no session data for this user: no evidence */ }
+        clerkAppSessionCache.set(id, { app: found, at: Date.now() })
+        if (found) app.add(id)
+      } catch (_) { /* no session data for this user: no evidence, no cache entry */ }
     }
   })
   await Promise.all(workers)
