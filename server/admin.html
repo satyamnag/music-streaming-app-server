@@ -1198,6 +1198,9 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     record in one of the tables only the Android app writes — consent, content language, preferences,
     playlists); <b>Web</b> means there is no Play-side record at all. Hover a badge for the exact
     evidence, or download the CSV, which carries it per row as <code>store_evidence</code>.
+    <br><b>Logins</b> lists every Clerk login session for the account: its exact login time,
+    how many sessions there are, and whether each came from a browser (<b>Web</b>) or the Android
+    app's OkHttp client (<b>Play</b>). A session with no client evidence is shown as Unknown.
   </p>
 
   <div class="toolbar" style="flex-wrap:wrap;">
@@ -5616,6 +5619,14 @@ function confirmDeleteTrack(id) {
 }
 
 function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function escAttr(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/'/g, '&#39;');
+}
 function pl(v) { return v || 0; }
 
 // ---------------------------------------------------------------------------
@@ -6443,6 +6454,54 @@ async function setTestUser(userId, isTest) {
   } catch (e) { toast('Failed: ' + e.message); }
 }
 
+function userLoginTime(v) {
+  if (!v) return '—';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  });
+}
+
+// Complete login breakdown for one Signed-up user row: total session count,
+// Web/Play/Unknown split and the exact time + platform of every session
+// (newest first, scrollable inside the cell). Null means Clerk's session
+// history could not be read for that user - never render a false zero.
+function renderUserLogins(u) {
+  const logins = u && u.logins;
+  if (!logins) {
+    return '<span title="Clerk login session history could not be loaded for this user" style="color:#999;font-size:12px;">—</span>';
+  }
+  const total = Number(logins.total != null ? logins.total : (logins.total_count || 0));
+  const fetched = Number(logins.fetched != null ? logins.fetched : (Array.isArray(logins.sessions) ? logins.sessions.length : 0));
+  const web = Number(logins.web || 0);
+  const play = Number(logins.play || 0);
+  const unknown = Number(logins.unknown || 0);
+  const sessions = Array.isArray(logins.sessions) ? logins.sessions : [];
+  const countLine = '<b>' + esc(String(total)) + '</b> login' + (total === 1 ? '' : 's')
+    + (logins.truncated ? ' <span style="color:#92400e;font-size:10px;">(showing ' + esc(String(fetched)) + ')</span>' : '');
+  const split = 'Web ' + web + ' · Play ' + play + (unknown ? ' · Unknown ' + unknown : '');
+  const rows = sessions.length ? sessions.map(function (s) {
+    const platform = s.platform === 'play' ? 'Play' : s.platform === 'web' ? 'Web' : 'Unknown';
+    const color = s.platform === 'play' ? '#1e40af' : s.platform === 'web' ? '#374151' : '#92400e';
+    const detail = [];
+    if (s.browser) detail.push(s.browser);
+    if (s.status) detail.push(s.status);
+    if (s.last_active_at) detail.push('last active ' + userLoginTime(s.last_active_at));
+    return '<div title="' + escAttr(detail.join(' · ')) + '" style="display:flex;justify-content:space-between;gap:6px;line-height:1.55;">'
+      + '<span style="white-space:nowrap;">' + esc(userLoginTime(s.at)) + '</span>'
+      + '<span style="font-weight:600;color:' + color + ';white-space:nowrap;">' + platform + '</span>'
+      + '</div>';
+  }).join('') : '<div style="color:#999;">No sessions recorded</div>';
+  return '<div style="font-size:12px;line-height:1.5;">'
+    + '<div>' + countLine + '</div>'
+    + '<div style="font-size:11px;color:#666;">' + split + '</div>'
+    + (logins.truncated ? '<div style="font-size:10px;color:#92400e;">Counts are from loaded sessions</div>' : '')
+    + '<div style="max-height:140px;overflow-y:auto;margin-top:4px;padding-right:4px;padding-top:3px;border-top:1px solid #f0f0f0;font-size:11px;color:#555;">'
+    + rows + '</div></div>';
+}
+
 async function loadUsers() {
   const wrap = document.getElementById('userTableWrap');
   if (!wrap) return;
@@ -6450,7 +6509,7 @@ async function loadUsers() {
   wrap.innerHTML = '<div style="padding:16px;color:#666;font-size:13px;">Loading users…</div>';
   try {
     const qs = new URLSearchParams({
-      plan: userPlan, kind: userKind, search: search, limit: String(userLimit), offset: String(userOffset),
+      plan: userPlan, kind: userKind, search: search, limit: String(userLimit), offset: String(userOffset), logins: '1',
     });
     const res = await authedFetch('/api/admin/users?' + qs.toString(), { credentials: 'same-origin' });
     const data = await res.json();
@@ -6482,6 +6541,7 @@ function renderUsers(rows, data) {
     + '<th style="text-align:left;padding:8px 10px;">User</th>'
     + '<th style="text-align:left;padding:8px 10px;" title="Mobile number saved by the app or the website (user_phone)">Mob. No.</th>'
     + '<th style="text-align:left;padding:8px 10px;">Signed up</th>'
+    + '<th style="text-align:left;padding:8px 10px;" title="Every Clerk login session for this account: exact local login time, total count and Web (browser) vs Play (Android OkHttp) split. Times use your browser timezone.">Logins (Web / Play)</th>'
     + '<th style="text-align:left;padding:8px 10px;">Last sign-in</th>'
     + '<th style="text-align:center;padding:8px 10px;">Plan</th>'
     + '<th style="text-align:center;padding:8px 10px;" title="Play = the account has Play-side evidence (a Play subscription, or any record only the Android app writes). Web = no Play-side record at all. The CSV carries the exact evidence per row.">Store</th>'
@@ -6500,7 +6560,7 @@ function renderUsers(rows, data) {
     const storeEvidenceTitle = {
       play_subscription: 'Play: this account has a Play subscription',
       app_record: 'Play: this account has Android-app records',
-      clerk_app_session: 'Play: this account signed in from the Android app (Clerk session with no browser)',
+      clerk_app_session: 'Play: this account signed in from the Android app (Clerk session via OkHttp)',
       web_subscription: 'Web: Razorpay subscription and no Play-side record',
       no_app_record: 'Web: no Play-side record at all',
     }[u.store_evidence] || '';
@@ -6524,6 +6584,7 @@ function renderUsers(rows, data) {
           ? esc(((u.phone_country_code || '') + ' ' + u.phone).trim())
           : '<span style="color:#999;">—</span>') + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(u.signed_up_at) + '</td>'
+      + '<td style="padding:8px 10px;vertical-align:top;min-width:220px;">' + renderUserLogins(u) + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(u.last_sign_in_at) + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + plan + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + store + '</td>'
@@ -6542,7 +6603,8 @@ function exportUsersCsv() {
   const header = ['email', 'name', 'user_id', 'phone', 'signed_up_at', 'last_sign_in_at', 'is_test', 'paid', 'rail',
     'store', 'store_evidence',
     'product', 'subscription_status', 'subscription_end', 'store_ref',
-    'referred_by_email', 'referred_by_user_id', 'referral_code', 'commission_inr', 'commission_status'];
+    'referred_by_email', 'referred_by_user_id', 'referral_code', 'commission_inr', 'commission_status',
+    'login_total', 'login_web', 'login_play', 'login_unknown', 'login_truncated', 'login_sessions'];
   const lines = [header.join(',')];
   userRows.forEach(function (u) {
     lines.push([
@@ -6555,6 +6617,13 @@ function exportUsersCsv() {
       u.subscription_end || '', u.store_ref || '', u.referred_by_email || '',
       u.referred_by_user_id || '', u.referral_code || '',
       u.commission_amount != null ? u.commission_amount : '', u.commission_status || '',
+      u.logins ? u.logins.total : '', u.logins ? u.logins.web : '', u.logins ? u.logins.play : '',
+      u.logins ? u.logins.unknown : '', u.logins ? (u.logins.truncated ? 'yes' : 'no') : '',
+      u.logins && Array.isArray(u.logins.sessions)
+        ? u.logins.sessions.map(function (s) {
+            return (s.at || '') + '|' + (s.platform || '') + '|' + (s.status || '') + (s.browser ? '|' + s.browser : '');
+          }).join('; ')
+        : '',
     ].map(function (v) {
       const s = String(v == null ? '' : v);
       return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;

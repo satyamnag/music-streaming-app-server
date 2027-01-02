@@ -57,8 +57,8 @@ export const resolveUserStore = ({
 } = {}) => {
   if (hasPlaySubscription) return { store: STORE_PLAY, evidence: STORE_EVIDENCE.playSubscription }
   if (hasAppRecord) return { store: STORE_PLAY, evidence: STORE_EVIDENCE.appRecord }
-  // A Clerk session without a browserName was created by the Android app's
-  // native SDK, not by a web browser (see server/app.js lookupClerkAppSessions).
+  // A Clerk session classified as Play (browserName OkHttp) was created by the
+  // Android app's native SDK, not by a web browser (see server/user_sessions.mjs).
   if (hasClerkAppSession) return { store: STORE_PLAY, evidence: STORE_EVIDENCE.clerkAppSession }
   if (hasWebSubscription) return { store: STORE_WEB, evidence: STORE_EVIDENCE.webSubscription }
   return { store: STORE_WEB, evidence: STORE_EVIDENCE.noAppRecord }

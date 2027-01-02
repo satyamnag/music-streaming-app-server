@@ -32,6 +32,7 @@ import {
 } from './libs/contactIngest.mjs'
 import { shouldCountClick } from './libs/click_filter.mjs'
 import { resolveUserStore } from './user_store.mjs'
+import { fetchClerkSessionSummary } from './user_sessions.mjs'
 import {
   createRazorpayClient,
   createWebhookHandler,
@@ -7816,68 +7817,75 @@ app.get('/api/admin/subscriptions', requireAdmin, async (req, res, next) => {
 // Bounded page size, admin session required, nothing cached.
 
 /**
- * Which of these users have a Clerk session that did NOT come from a browser.
+ * Clerk login sessions for a page of users.
  *
  * Clerk's SessionActivity records browserName / browserVersion / deviceType /
  * isMobile (docs: /docs/reference/backend/types/backend-session-activity).
  * Measured on 2026-12-17: the Android app's native Clerk SDK signs in over
  * OkHttp, and Clerk reports that session as browserName = "OkHttp"; the web
- * app's sessions report Chrome / Safari / Firefox and so on. So "a session
- * whose browserName is OkHttp" is positive evidence the account was signed in
- * from the Android app - the one signal left for a Play user who has no
- * per-user rows of their own (no consent, no preferences, no Play subscription).
+ * app's sessions report Chrome / Safari / Firefox and so on. user_sessions.mjs
+ * classifies each session on that exact evidence (Unknown when no browserName,
+ * never a guess).
  *
- * Only callers pass users with NO other Play evidence, which keeps the work
- * bounded. Results are cached in memory for 10 minutes so a reload of the tab
- * does not re-ask Clerk for every row. Never throws; a failed read simply
- * leaves that account unclassified.
+ * The Signed-up users tab needs EVERY login session per user (time, count,
+ * Web vs Play), so this paginates Clerk's getSessionList (limit 100, up to 20
+ * pages = 2000 sessions per user; anything beyond that is returned with
+ * truncated=true instead of silently undercounting). Results are cached in
+ * memory for 60 seconds so quick reloads do not re-ask Clerk for every row
+ * while the login times/counts stay close to live. A failed read stays null
+ * for that user (no false zero); never throws.
  */
-const CLERK_APP_SESSION_TTL_MS = 10 * 60 * 1000
-const clerkAppSessionCache = new Map() // userId -> { app: boolean, at: number }
+const CLERK_SESSION_TTL_MS = 60 * 1000
+const CLERK_SESSION_PAGE_SIZE = 100
+const CLERK_SESSION_MAX_PAGES = 20
+const clerkSessionCache = new Map() // userId -> { summary, at }
 
-/** True when the session came from the Android app's native Clerk SDK (OkHttp). */
-function isAppSessionActivity(activity) {
-  if (!activity) return false
-  const browser = String(activity.browserName || '').trim().toLowerCase()
-  return browser === 'okhttp'
-}
-
-async function lookupClerkAppSessions(userIds) {
-  const app = new Set()
-  if (!clerkClient) return app
+async function loadClerkSessionSummaries(userIds) {
+  const out = new Map()
+  if (!clerkClient) return out
   const ids = [...new Set((userIds || []).filter((id) => typeof id === 'string' && id.startsWith('user_')))]
   const now = Date.now()
   const todo = []
   for (const id of ids) {
-    const hit = clerkAppSessionCache.get(id)
-    if (hit && now - hit.at < CLERK_APP_SESSION_TTL_MS) {
-      if (hit.app) app.add(id)
+    const hit = clerkSessionCache.get(id)
+    if (hit && now - hit.at < CLERK_SESSION_TTL_MS) {
+      out.set(id, hit.summary)
     } else {
       todo.push(id)
     }
   }
   const queue = [...todo]
-  const workers = Array.from({ length: 12 }, async () => {
+  const workers = Array.from({ length: 8 }, async () => {
     while (queue.length) {
       const id = queue.shift()
       try {
-        const raw = await clerkClient.sessions.getSessionList({ userId: id, limit: 10 })
-        const sessions = Array.isArray(raw) ? raw : raw?.data || []
-        let found = false
-        for (const s of sessions) {
-          if (isAppSessionActivity(s?.latestActivity)) { found = true; break }
-        }
-        clerkAppSessionCache.set(id, { app: found, at: Date.now() })
-        if (found) app.add(id)
-      } catch (_) { /* no session data for this user: no evidence, no cache entry */ }
+        const summary = await fetchClerkSessionSummary(
+          (params) => clerkClient.sessions.getSessionList(params),
+          id,
+          { pageSize: CLERK_SESSION_PAGE_SIZE, maxPages: CLERK_SESSION_MAX_PAGES },
+        )
+        clerkSessionCache.set(id, { summary, at: Date.now() })
+        out.set(id, summary)
+      } catch (_) { /* this user's login history stays unavailable (null) */ }
     }
   })
   await Promise.all(workers)
+  return out
+}
+
+/** Positive Play evidence only: any Clerk session classified as Play (OkHttp). */
+async function lookupClerkAppSessions(userIds) {
+  const summaries = await loadClerkSessionSummaries(userIds)
+  const app = new Set()
+  for (const [id, summary] of summaries) {
+    if (summary && summary.play > 0) app.add(id)
+  }
   return app
 }
 
 /** Paid state + referral context for a page of user ids. Never throws. */
-async function loadUserEnrichment(userIds) {
+async function loadUserEnrichment(userIds, options = {}) {
+  const withLogins = Boolean(options && options.withLogins)
   const ids = (userIds || []).filter((id) => typeof id === 'string' && id.startsWith('user_'))
   const empty = {
     subs: new Map(),
@@ -7889,6 +7897,7 @@ async function loadUserEnrichment(userIds) {
     webUsers: new Set(),
     appRecords: new Set(),
     clerkAppSessions: new Set(),
+    logins: new Map(),
   }
   if (!ids.length) return empty
 
@@ -8003,13 +8012,20 @@ async function loadUserEnrichment(userIds) {
     }
   }
 
-  // Positive Play evidence from Clerk, for the accounts that have none yet:
-  // a session created by the Android app's native Clerk SDK has no browserName.
+  // Positive Play evidence from Clerk (OkHttp = the Android app's native SDK).
+  // For the Signed-up users tab we fetch every page user's session summary
+  // once (for the login column AND the Store evidence); for other callers only
+  // users with no Play evidence yet are queried, as before.
   const playUserIds = new Set(playRows.map((r) => r.user_id))
   const unclassified = ids.filter((id) => !playUserIds.has(id) && !appRecords.has(id))
-  const clerkAppSessions = unclassified.length
-    ? await lookupClerkAppSessions(unclassified)
-    : new Set()
+  const sessionIds = withLogins ? ids : unclassified
+  const sessionSummaries = sessionIds.length
+    ? await loadClerkSessionSummaries(sessionIds)
+    : new Map()
+  const clerkAppSessions = new Set()
+  for (const [id, summary] of sessionSummaries) {
+    if (summary && summary.play > 0) clerkAppSessions.add(id)
+  }
 
   return {
     subs,
@@ -8025,6 +8041,7 @@ async function loadUserEnrichment(userIds) {
     webUsers: new Set(webRows.map((r) => r.user_id)),
     appRecords,
     clerkAppSessions,
+    logins: withLogins ? sessionSummaries : new Map(),
   }
 }
 
@@ -8100,6 +8117,9 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
   const plan = String(req.query.plan || '').trim() // '' | 'paid' | 'free'
   // 'real' (default) hides the users marked Test; 'test' shows only those.
   const kind = String(req.query.kind || 'real').trim().toLowerCase() === 'test' ? 'test' : 'real'
+  // The admin table asks for logins=1 so the per-user Clerk login summary is
+  // included. Other API callers keep the lighter response (logins: null).
+  const withLogins = String(req.query.logins || '') === '1' || String(req.query.logins || '').toLowerCase() === 'true'
   try {
     const testIds = await loadTestUserIds()
 
@@ -8140,7 +8160,7 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
     }
 
     // The referrer emails come from the same directory table.
-    const enrichment = await loadUserEnrichment(users.map((u) => u.id))
+    const enrichment = await loadUserEnrichment(users.map((u) => u.id), { withLogins })
     const referrerIds = [...enrichment.attributions.values()]
       .map((a) => a.referrer_user_id)
       .filter(Boolean)
@@ -8182,6 +8202,10 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
         name: name || dir?.name || null,
         signed_up_at: user.createdAt ? new Date(user.createdAt).toISOString() : null,
         last_sign_in_at: user.lastSignInAt ? new Date(user.lastSignInAt).toISOString() : null,
+        // Clerk login sessions (when the admin asked for logins=1): count,
+        // Web/Play/Unknown split and every login time, newest first. null means
+        // Clerk's session history could not be read for this row (never zero).
+        logins: withLogins ? (enrichment.logins.get(user.id) || null) : null,
         paid: Boolean(sub?.active),
         rail: sub?.rail || null,
         store: storeInfo.store,
@@ -8221,8 +8245,9 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
 // The Clerk sessions of ONE account (admin diagnostic).
 //
 // Answers "which client signed this account in" - the evidence the Signed-up
-// users Store column uses. SessionActivity.browserName is set for a browser
-// (the web app) and absent for the Android app's native Clerk SDK.
+// users Store column uses. Measured: the web app's sessions carry browser names
+// (Chrome/Safari/Firefox) and the Android app's native Clerk SDK reports
+// browserName "OkHttp"; a session with no browserName is left Unknown.
 app.get('/api/admin/users/:userId/sessions', requireAdmin, async (req, res, next) => {
   if (!clerkClient) return res.status(503).json({ error: 'Clerk is not configured' })
   const userId = String(req.params.userId || '').trim()
