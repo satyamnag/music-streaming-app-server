@@ -18,6 +18,22 @@ tr:hover { background: #f0f7ff; }
 .btn-success { background: #22c55e; color: #fff; }
 .btn-secondary { background: #6b7280; color: #fff; }
 .btn-sm { padding: 4px 10px; font-size: 12px; }
+/* Affiliate drill-down: dated Day/Week/Month breakdown (account web-card parity) */
+.ref-breakdown { background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+.ref-breakdown-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ref-breakdown-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #666; }
+.ref-breakdown-tabs { display: inline-flex; gap: 2px; border: 1px solid #e5e7eb; border-radius: 999px; padding: 3px; background: #fafafa; }
+.ref-breakdown-tab { border: 0; background: transparent; color: #666; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ref-breakdown-tab:hover { color: #111; }
+.ref-breakdown-tab.active { background: #111; color: #fff; }
+.ref-breakdown-tab:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.ref-breakdown-wrap { overflow-x: auto; }
+.ref-breakdown-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border-radius: 0; box-shadow: none; }
+.ref-breakdown-table th, .ref-breakdown-table td { padding: 9px 10px; border-bottom: 1px solid #f0f0f0; }
+.ref-breakdown-table thead th { background: #fafafa; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+.ref-breakdown-table th.num, .ref-breakdown-table td.num { text-align: right; white-space: nowrap; }
+.ref-breakdown-table tr:hover { background: #fff; }
+.ref-breakdown-note { font-size: 11px; line-height: 1.5; color: #777; margin-top: 8px; }
 .icon-btn { min-width: 30px; width: 30px; padding: 4px 6px; font-size: 14px; text-align: center; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
 .badge-paid { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
@@ -5612,6 +5628,11 @@ function pl(v) { return v || 0; }
 // ---------------------------------------------------------------------------
 let referralRows = [];
 let referralSearchTimer = null;
+let referralDetailRows = [];
+let referralDetailLabel = '';
+let referralDetailReferrerId = '';
+let referralBreakdownGrouping = 'day';
+let referralDetailRequestSeq = 0;
 
 function referralMoney(v) {
   return '₹' + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -5668,7 +5689,7 @@ function renderReferralTable(rows) {
     + '<th style="text-align:left;padding:8px 10px;">Last credit</th>'
     + '<th style="padding:8px 10px;"></th>'
     + '</tr>';
-  const body = rows.map(function (a) {
+  const body = rows.map(function (a, index) {
     const label = a.email || a.name || a.referrer_user_id;
     return '<tr style="border-top:1px solid #f0f0f0;">'
       + '<td style="padding:8px 10px;"><div style="font-weight:600;">' + esc(label) + '</div>'
@@ -5685,7 +5706,7 @@ function renderReferralTable(rows) {
       + '<td style="padding:8px 10px;text-align:right;font-weight:600;">' + referralMoney(a.total_amount) + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(a.last_credit_at) + '</td>'
       + '<td style="padding:8px 10px;text-align:right;"><button class="btn btn-secondary btn-sm" type="button" '
-      + 'onclick="openReferralDetail(' + JSON.stringify(String(a.referrer_user_id)) + ',' + JSON.stringify(String(label)) + ')">View</button></td>'
+      + 'onclick="openReferralDetailAt(' + index + ')">View</button></td>'
       + '</tr>';
   }).join('');
   wrap.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:13px;">'
@@ -5693,55 +5714,273 @@ function renderReferralTable(rows) {
     + '<tbody>' + body + '</tbody></table>';
 }
 
+function referralStartOfLocalDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function referralStartOfLocalWeek(date) {
+  const start = referralStartOfLocalDay(date);
+  const daysSinceMonday = (start.getDay() + 6) % 7;
+  return new Date(start.getFullYear(), start.getMonth(), start.getDate() - daysSinceMonday);
+}
+
+function referralPeriodBounds(date, grouping) {
+  if (grouping === 'month') {
+    const start = new Date(date.getFullYear(), date.getMonth(), 1);
+    return { start: start, end: new Date(start.getFullYear(), start.getMonth() + 1, 1) };
+  }
+  if (grouping === 'week') {
+    const start = referralStartOfLocalWeek(date);
+    return { start: start, end: new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7) };
+  }
+  const start = referralStartOfLocalDay(date);
+  return { start: start, end: new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1) };
+}
+
+function referralLocalDateKey(start) {
+  const month = String(start.getMonth() + 1).padStart(2, '0');
+  const day = String(start.getDate()).padStart(2, '0');
+  return start.getFullYear() + '-' + month + '-' + day;
+}
+
+function referralBreakdownLabel(start, end, grouping) {
+  if (grouping === 'month') {
+    return start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  }
+  if (grouping === 'week') {
+    const last = new Date(end.getTime() - 1);
+    return start.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      + ' – ' + last.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+  return start.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function referralBreakdownTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
+  } catch (_) {
+    return 'local time';
+  }
+}
+
+// Mirrors the web account card's Day/Week/Month breakdown, from the rows the
+// existing admin_affiliate_referrals RPC already returns:
+//   - friends joined: unique referred users by attributed_at (a friend with
+//     several commission rows must still count once)
+//   - total earned: every commission_amount by credited_at (commissions.created_at)
+//   - awaiting settlement: only commission_status = pending, same date basis
+// Local calendar boundaries; current period always included with honest zeros;
+// all active periods newest first; exact local dates in the labels.
+function buildReferralBreakdown(rows, grouping, now) {
+  const active = grouping === 'week' || grouping === 'month' ? grouping : 'day';
+  const current = now instanceof Date && !isNaN(now.getTime()) ? now : new Date();
+  const buckets = Object.create(null);
+
+  function ensureBucket(start, end) {
+    const key = active + ':' + referralLocalDateKey(start);
+    if (!buckets[key]) {
+      buckets[key] = {
+        key: key,
+        label: referralBreakdownLabel(start, end, active),
+        startMs: start.getTime(),
+        endMs: end.getTime(),
+        friendsJoined: 0,
+        totalEarnedPaise: 0,
+        awaitingSettlementPaise: 0,
+      };
+    }
+    return buckets[key];
+  }
+
+  function bucketForTimestamp(timestamp) {
+    if (!timestamp) return null;
+    const date = new Date(timestamp);
+    if (isNaN(date.getTime())) return null;
+    const bounds = referralPeriodBounds(date, active);
+    return ensureBucket(bounds.start, bounds.end);
+  }
+
+  const seenFriends = Object.create(null);
+  (Array.isArray(rows) ? rows : []).forEach(function (row) {
+    if (!row || typeof row !== 'object') return;
+
+    // One attribution row per referred user (the RPC may repeat it per
+    // commission row); count each friend once in their join period.
+    const refId = row.referred_user_id == null ? '' : String(row.referred_user_id).trim();
+    if (row.attributed_at && (!refId || !seenFriends[refId])) {
+      const friendBucket = bucketForTimestamp(row.attributed_at);
+      if (friendBucket) {
+        friendBucket.friendsJoined += 1;
+        if (refId) seenFriends[refId] = true;
+      }
+    }
+
+    if (row.commission_amount != null && row.credited_at) {
+      const amount = Number(row.commission_amount);
+      if (isFinite(amount)) {
+        const commissionBucket = bucketForTimestamp(row.credited_at);
+        if (commissionBucket) {
+          const paise = Math.round(amount * 100);
+          commissionBucket.totalEarnedPaise += paise;
+          if (row.commission_status === 'pending') commissionBucket.awaitingSettlementPaise += paise;
+        }
+      }
+    }
+  });
+
+  // Always show the current period, even with no activity, so its exact
+  // date/range is visible with truthful zeros (same as the web account card).
+  const currentBounds = referralPeriodBounds(current, active);
+  ensureBucket(currentBounds.start, currentBounds.end);
+
+  return Object.keys(buckets).map(function (key) {
+    const bucket = buckets[key];
+    return {
+      key: bucket.key,
+      label: bucket.label,
+      friendsJoined: bucket.friendsJoined,
+      totalEarned: bucket.totalEarnedPaise / 100,
+      awaitingSettlement: bucket.awaitingSettlementPaise / 100,
+      startMs: bucket.startMs,
+      endMs: bucket.endMs,
+    };
+  }).sort(function (a, b) { return b.startMs - a.startMs; });
+}
+
+function referralBreakdownHtml(rows, grouping) {
+  const active = grouping === 'week' || grouping === 'month' ? grouping : 'day';
+  const periodRows = buildReferralBreakdown(rows, active);
+  const periodColumn = active === 'day' ? 'Date' : active === 'week' ? 'Week' : 'Month';
+  const tabs = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(function (item) {
+    const selected = item[0] === active;
+    return '<button type="button" class="ref-breakdown-tab' + (selected ? ' active' : '') + '" '
+      + 'aria-pressed="' + (selected ? 'true' : 'false') + '" '
+      + 'onclick="setReferralBreakdownGrouping(\'' + item[0] + '\')">' + item[1] + '</button>';
+  }).join('');
+  const body = periodRows.map(function (row) {
+    return '<tr>'
+      + '<th scope="row" style="text-align:left;font-weight:500;color:#333;">' + esc(row.label) + '</th>'
+      + '<td class="num">' + row.friendsJoined + '</td>'
+      + '<td class="num">' + referralMoney(row.totalEarned) + '</td>'
+      + '<td class="num">' + referralMoney(row.awaitingSettlement) + '</td>'
+      + '</tr>';
+  }).join('');
+  return '<div class="ref-breakdown">'
+    + '<div class="ref-breakdown-head">'
+    + '<div class="ref-breakdown-title">Breakdown</div>'
+    + '<div class="ref-breakdown-tabs" role="group" aria-label="Referral breakdown period">' + tabs + '</div>'
+    + '</div>'
+    + '<div class="ref-breakdown-wrap">'
+    + '<table class="ref-breakdown-table">'
+    + '<thead><tr>'
+    + '<th scope="col">' + periodColumn + '</th>'
+    + '<th scope="col" class="num">Friends joined</th>'
+    + '<th scope="col" class="num">Total earned</th>'
+    + '<th scope="col" class="num">Awaiting settlement</th>'
+    + '</tr></thead>'
+    + '<tbody>' + body + '</tbody>'
+    + '</table>'
+    + '</div>'
+    + '<div class="ref-breakdown-note">'
+    + (active === 'week' ? 'Weeks run Monday to Sunday. ' : '')
+    + 'Dates use your local time (' + esc(referralBreakdownTimeZone()) + '). '
+    + 'Friends are counted by join date; earnings by the date each commission was recorded; '
+    + 'awaiting settlement is money still pending. Periods with activity are listed plus the current period.'
+    + '</div>'
+    + '</div>';
+}
+
+function renderReferralDetail() {
+  const wrap = document.getElementById('refDetailWrap');
+  if (!wrap) return;
+  const rows = referralDetailRows;
+  const label = referralDetailLabel || referralDetailReferrerId || '';
+  const head = '<tr>'
+    + '<th style="text-align:left;padding:8px 10px;">Friend</th>'
+    + '<th style="text-align:left;padding:8px 10px;">Order id</th>'
+    + '<th style="text-align:left;padding:8px 10px;">Product</th>'
+    + '<th style="text-align:center;padding:8px 10px;">Rail</th>'
+    + '<th style="text-align:right;padding:8px 10px;">Paid</th>'
+    + '<th style="text-align:right;padding:8px 10px;">Commission</th>'
+    + '<th style="text-align:center;padding:8px 10px;">Status</th>'
+    + '<th style="text-align:left;padding:8px 10px;">Subscribed until</th>'
+    + '</tr>';
+  const body = rows.length ? rows.map(function (r) {
+    const paid = r.commission_amount != null;
+    const badge = r.commission_status === 'pending'
+      ? '<span style="background:#fef3c7;color:#92400e;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">PENDING</span>'
+      : r.commission_status
+        ? '<span style="background:#dcfce7;color:#166534;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">' + esc(String(r.commission_status).toUpperCase()) + '</span>'
+        : '<span style="color:#999;font-size:11px;">not paid</span>';
+    return '<tr style="border-top:1px solid #f0f0f0;">'
+      + '<td style="padding:8px 10px;"><div>' + esc(r.email || r.name || r.referred_user_id) + '</div>'
+      + '<div style="font-size:11px;color:#888;">' + esc(r.referred_user_id) + ' · joined ' + referralDate(r.attributed_at) + '</div></td>'
+      + '<td style="padding:8px 10px;font-family:monospace;font-size:11px;">' + esc(r.order_id || '—') + '</td>'
+      + '<td style="padding:8px 10px;font-size:12px;">' + esc(r.product_id || '—') + '</td>'
+      + '<td style="padding:8px 10px;text-align:center;font-size:11px;">' + esc(r.rail || '—') + '</td>'
+      + '<td style="padding:8px 10px;text-align:right;">' + (r.amount != null ? referralMoney(r.amount) : '—') + '</td>'
+      + '<td style="padding:8px 10px;text-align:right;">' + (paid ? referralMoney(r.commission_amount) : '—') + '</td>'
+      + '<td style="padding:8px 10px;text-align:center;">' + badge + '</td>'
+      + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(r.subscription_end) + '</td>'
+      + '</tr>';
+  }).join('') : '<tr><td colspan="8" style="padding:16px;color:#666;">No friends recorded for this affiliate.</td></tr>';
+
+  wrap.innerHTML = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">'
+    + '<h3 style="margin:0;">' + esc(label) + ' — referred customers</h3>'
+    + '<button class="btn btn-secondary btn-sm" type="button" onclick="closeReferralDetail()">Close</button>'
+    + '</div>'
+    + referralBreakdownHtml(rows, referralBreakdownGrouping)
+    + '<div style="background:#fff;border:1px solid #eee;border-radius:8px;overflow:auto;">'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px;">'
+    + '<thead style="background:#fafafa;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#666;">' + head + '</thead>'
+    + '<tbody>' + body + '</tbody></table></div>';
+}
+
+function openReferralDetailAt(index) {
+  const row = referralRows[Number(index)];
+  if (!row) return;
+  const referrerId = String(row.referrer_user_id == null ? '' : row.referrer_user_id);
+  if (!referrerId) return;
+  const label = String(row.email || row.name || referrerId);
+  openReferralDetail(referrerId, label);
+}
+
 async function openReferralDetail(referrerId, label) {
   const wrap = document.getElementById('refDetailWrap');
   if (!wrap) return;
-  wrap.innerHTML = '<div style="padding:12px;color:#666;font-size:13px;">Loading friends of ' + esc(label) + '…</div>';
+  const seq = ++referralDetailRequestSeq;
+  const safeLabel = String(label == null ? referrerId : label);
+  wrap.innerHTML = '<div style="padding:12px;color:#666;font-size:13px;">Loading friends of ' + esc(safeLabel) + '…</div>';
   try {
     const res = await authedFetch('/api/admin/referrals/' + encodeURIComponent(referrerId), { credentials: 'same-origin' });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'request failed');
-    const rows = data.referrals || [];
-    const head = '<tr>'
-      + '<th style="text-align:left;padding:8px 10px;">Friend</th>'
-      + '<th style="text-align:left;padding:8px 10px;">Order id</th>'
-      + '<th style="text-align:left;padding:8px 10px;">Product</th>'
-      + '<th style="text-align:center;padding:8px 10px;">Rail</th>'
-      + '<th style="text-align:right;padding:8px 10px;">Paid</th>'
-      + '<th style="text-align:right;padding:8px 10px;">Commission</th>'
-      + '<th style="text-align:center;padding:8px 10px;">Status</th>'
-      + '<th style="text-align:left;padding:8px 10px;">Subscribed until</th>'
-      + '</tr>';
-    const body = rows.length ? rows.map(function (r) {
-      const paid = r.commission_amount != null;
-      const badge = r.commission_status === 'pending'
-        ? '<span style="background:#fef3c7;color:#92400e;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">PENDING</span>'
-        : r.commission_status
-          ? '<span style="background:#dcfce7;color:#166534;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">' + esc(String(r.commission_status).toUpperCase()) + '</span>'
-          : '<span style="color:#999;font-size:11px;">not paid</span>';
-      return '<tr style="border-top:1px solid #f0f0f0;">'
-        + '<td style="padding:8px 10px;"><div>' + esc(r.email || r.name || r.referred_user_id) + '</div>'
-        + '<div style="font-size:11px;color:#888;">' + esc(r.referred_user_id) + ' · joined ' + referralDate(r.attributed_at) + '</div></td>'
-        + '<td style="padding:8px 10px;font-family:monospace;font-size:11px;">' + esc(r.order_id || '—') + '</td>'
-        + '<td style="padding:8px 10px;font-size:12px;">' + esc(r.product_id || '—') + '</td>'
-        + '<td style="padding:8px 10px;text-align:center;font-size:11px;">' + esc(r.rail || '—') + '</td>'
-        + '<td style="padding:8px 10px;text-align:right;">' + (r.amount != null ? referralMoney(r.amount) : '—') + '</td>'
-        + '<td style="padding:8px 10px;text-align:right;">' + (paid ? referralMoney(r.commission_amount) : '—') + '</td>'
-        + '<td style="padding:8px 10px;text-align:center;">' + badge + '</td>'
-        + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(r.subscription_end) + '</td>'
-        + '</tr>';
-    }).join('') : '<tr><td colspan="8" style="padding:16px;color:#666;">No friends recorded for this affiliate.</td></tr>';
-    wrap.innerHTML = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">'
-      + '<h3 style="margin:0;">' + esc(label) + ' — referred customers</h3>'
-      + '<button class="btn btn-secondary btn-sm" type="button" onclick="document.getElementById(\'refDetailWrap\').innerHTML=\'\'">Close</button>'
-      + '</div>'
-      + '<div style="background:#fff;border:1px solid #eee;border-radius:8px;overflow:auto;">'
-      + '<table style="width:100%;border-collapse:collapse;font-size:13px;">'
-      + '<thead style="background:#fafafa;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#666;">' + head + '</thead>'
-      + '<tbody>' + body + '</tbody></table></div>';
+    if (seq !== referralDetailRequestSeq) return;
+    referralDetailRows = Array.isArray(data.referrals) ? data.referrals : [];
+    referralDetailLabel = safeLabel;
+    referralDetailReferrerId = String(referrerId == null ? '' : referrerId);
+    referralBreakdownGrouping = 'day';
+    renderReferralDetail();
   } catch (e) {
+    if (seq !== referralDetailRequestSeq) return;
     wrap.innerHTML = '<div style="padding:12px;color:#b91c1c;font-size:13px;">Could not load the drill-down: ' + esc(e.message) + '</div>';
   }
+}
+
+function setReferralBreakdownGrouping(grouping) {
+  if (grouping !== 'day' && grouping !== 'week' && grouping !== 'month') return;
+  referralBreakdownGrouping = grouping;
+  renderReferralDetail();
+}
+
+function closeReferralDetail() {
+  referralDetailRequestSeq += 1;
+  referralDetailRows = [];
+  referralDetailLabel = '';
+  referralDetailReferrerId = '';
+  referralBreakdownGrouping = 'day';
+  const wrap = document.getElementById('refDetailWrap');
+  if (wrap) wrap.innerHTML = '';
 }
 
 async function syncReferralEmails() {
