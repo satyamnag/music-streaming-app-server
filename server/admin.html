@@ -5890,6 +5890,25 @@ function referralBreakdownHtml(rows, grouping) {
     + '</div>';
 }
 
+// The referred customer's SUBSCRIPTION state for the affiliate detail table.
+// Mirrors the rule the Subscriptions by store view uses for its ACTIVE badge:
+//   active / authenticated      -> live now
+//   pending                     -> live while current_end + 72h is in the future
+//   cancelled / halted / paused -> live until current_end
+//   anything else               -> not active
+function referralSubscriptionState(r) {
+  const status = String((r && r.subscription_status) || '').trim().toLowerCase();
+  if (!status) return { status: null, active: false };
+  const endMs = r && r.subscription_end ? new Date(r.subscription_end).getTime() : NaN;
+  const hasEnd = Number.isFinite(endMs);
+  const now = Date.now();
+  let active = false;
+  if (status === 'active' || status === 'authenticated') active = true;
+  else if (status === 'pending') active = hasEnd && endMs + 72 * 3600 * 1000 > now;
+  else if (status === 'cancelled' || status === 'halted' || status === 'paused') active = hasEnd && endMs > now;
+  return { status, active };
+}
+
 function renderReferralDetail() {
   const wrap = document.getElementById('refDetailWrap');
   if (!wrap) return;
@@ -5901,17 +5920,26 @@ function renderReferralDetail() {
     + '<th style="text-align:left;padding:8px 10px;">Product</th>'
     + '<th style="text-align:center;padding:8px 10px;">Rail</th>'
     + '<th style="text-align:right;padding:8px 10px;">Paid</th>'
-    + '<th style="text-align:right;padding:8px 10px;">Commission</th>'
-    + '<th style="text-align:center;padding:8px 10px;">Status</th>'
+    + '<th style="text-align:right;padding:8px 10px;" title="The flat commission earned on this customer, with its settlement state: PENDING = not paid out yet, CREDITED / PAID = settled.">Commission</th>'
+    + '<th style="text-align:center;padding:8px 10px;" title="Subscription status of the referred customer. ACTIVE = entitled right now (matches the Subscriptions by store ACTIVE badge).">Status</th>'
     + '<th style="text-align:left;padding:8px 10px;">Subscribed until</th>'
     + '</tr>';
   const body = rows.length ? rows.map(function (r) {
     const paid = r.commission_amount != null;
-    const badge = r.commission_status === 'pending'
-      ? '<span style="background:#fef3c7;color:#92400e;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">PENDING</span>'
+    // Status = the customer's subscription state (ACTIVE while entitled).
+    // The PENDING / CREDITED / PAID badge is the COMMISSION's settlement state
+    // and now sits under the Commission amount, where it belongs.
+    const sub = referralSubscriptionState(r);
+    const badge = sub.status
+      ? (sub.active
+        ? '<span style="background:#dcfce7;color:#166534;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">ACTIVE</span>'
+        : '<span style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">' + esc(sub.status.toUpperCase()) + '</span>')
+      : '<span style="color:#999;font-size:11px;">not paid</span>';
+    const commissionBadge = r.commission_status === 'pending'
+      ? '<span style="background:#fef3c7;color:#92400e;border-radius:8px;padding:1px 6px;font-size:10px;font-weight:700;">PENDING</span>'
       : r.commission_status
-        ? '<span style="background:#dcfce7;color:#166534;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;">' + esc(String(r.commission_status).toUpperCase()) + '</span>'
-        : '<span style="color:#999;font-size:11px;">not paid</span>';
+        ? '<span style="background:#dcfce7;color:#166534;border-radius:8px;padding:1px 6px;font-size:10px;font-weight:700;">' + esc(String(r.commission_status).toUpperCase()) + '</span>'
+        : '';
     return '<tr style="border-top:1px solid #f0f0f0;">'
       + '<td style="padding:8px 10px;"><div>' + esc(r.email || r.name || r.referred_user_id) + '</div>'
       + '<div style="font-size:11px;color:#888;">' + esc(r.referred_user_id) + ' · joined ' + referralDate(r.attributed_at) + '</div></td>'
@@ -5919,7 +5947,8 @@ function renderReferralDetail() {
       + '<td style="padding:8px 10px;font-size:12px;">' + esc(r.product_id || '—') + '</td>'
       + '<td style="padding:8px 10px;text-align:center;font-size:11px;">' + esc(r.rail || '—') + '</td>'
       + '<td style="padding:8px 10px;text-align:right;">' + (r.amount != null ? referralMoney(r.amount) : '—') + '</td>'
-      + '<td style="padding:8px 10px;text-align:right;">' + (paid ? referralMoney(r.commission_amount) : '—') + '</td>'
+      + '<td style="padding:8px 10px;text-align:right;">' + (paid ? referralMoney(r.commission_amount) : '—')
+      + (commissionBadge ? '<div style="margin-top:2px;">' + commissionBadge + '</div>' : '') + '</td>'
       + '<td style="padding:8px 10px;text-align:center;">' + badge + '</td>'
       + '<td style="padding:8px 10px;font-size:12px;color:#666;">' + referralDate(r.subscription_end) + '</td>'
       + '</tr>';
