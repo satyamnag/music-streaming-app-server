@@ -24,14 +24,14 @@ const browserPath = BROWSERS.find((p) => fs.existsSync(p));
 if (!browserPath) { console.error('No Chromium browser found'); process.exit(2); }
 
 const iso = (s) => new Date(s).toISOString();
-const baseUser = (id, email, logins) => ({
+const baseUser = (id, email, logins, lastSignIn = iso('2027-01-02T10:00:00Z')) => ({
   user_id: id,
   email,
   name: null,
   phone: null,
   phone_country_code: null,
   signed_up_at: iso('2026-11-01T10:00:00Z'),
-  last_sign_in_at: iso('2027-01-02T10:00:00Z'),
+  last_sign_in_at: lastSignIn,
   is_test: false,
   paid: false,
   rail: null,
@@ -62,6 +62,10 @@ const USERS = [
     ],
   }),
   baseUser('user_zero_fixture', 'zero-logins@example.com', {
+    total: 0, fetched: 0, total_count: 0, truncated: false,
+    web: 0, play: 0, unknown: 0, sessions: [],
+  }, null),
+  baseUser('user_cleaned_fixture', 'cleaned-sessions@example.com', {
     total: 0, fetched: 0, total_count: 0, truncated: false,
     web: 0, play: 0, unknown: 0, sessions: [],
   }),
@@ -173,23 +177,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('loadUsers asked the server for logins (logins=1)', (await evalJs(`window.__lastUsersUrl || ''`)).includes('logins=1'));
     const headers = await evalJs(`[...document.querySelectorAll('#userTableWrap thead th')].map(th => th.textContent.trim())`);
     const signedIdx = headers.indexOf('Signed up');
-    const loginsIdx = headers.indexOf('Logins (Web / Play)');
+    const loginsIdx = headers.indexOf('Login sessions (Web / Play)');
     const lastIdx = headers.indexOf('Last sign-in');
-    check('Logins column sits between Signed up and Last sign-in', signedIdx >= 0 && loginsIdx === signedIdx + 1 && lastIdx === loginsIdx + 1, JSON.stringify(headers));
+    check('Login sessions column sits between Signed up and Last sign-in', signedIdx >= 0 && loginsIdx === signedIdx + 1 && lastIdx === loginsIdx + 1, JSON.stringify(headers));
 
     const rows = await evalJs(`[...document.querySelectorAll('#userTableWrap tbody tr')].map(tr => [...tr.children].map(td => td.innerText.trim()))`);
-    check('three fixture users rendered', rows.length === 3, 'rows=' + rows.length);
+    check('four fixture users rendered', rows.length === 4, 'rows=' + rows.length);
     const firstLoginCell = rows[0][loginsIdx];
-    check('login user shows total 3 logins and Web 2 · Play 1 split', /3\s+logins/.test(firstLoginCell) && /Web 2\s*·\s*Play 1/.test(firstLoginCell), firstLoginCell);
+    check('login user shows 3 retained sessions and Web 2 · Play 1 split', /3\s+retained sessions/.test(firstLoginCell) && /Web 2\s*·\s*Play 1/.test(firstLoginCell), firstLoginCell);
     const expectedTime = await evalJs(`new Date(${JSON.stringify(iso('2027-01-02T10:15:30Z'))}).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })`);
     const sessionLines = await evalJs(`[...document.querySelectorAll('#userTableWrap tbody tr:first-child td:nth-child(${loginsIdx + 1}) div[title]')].map(d => d.innerText.trim())`);
     check('login list shows Play and both Web session times newest-first', sessionLines.length === 3 && sessionLines[0].includes('Play') && sessionLines[1].includes('Web') && sessionLines[2].includes('Web') && sessionLines[0].includes(expectedTime), JSON.stringify(sessionLines));
     check('every login time includes exact local date + time (to the second)', firstLoginCell.includes(expectedTime), `expected ${expectedTime} in ${firstLoginCell}`);
-    check('zero-session user shows 0 logins and Web 0 · Play 0 with a clear empty list', /0\s+logins/.test(rows[1][loginsIdx]) && /Web 0\s*·\s*Play 0/.test(rows[1][loginsIdx]) && rows[1][loginsIdx].includes('No sessions recorded'), rows[1][loginsIdx]);
-    check('unavailable session history shows — (never a false zero)', rows[2][loginsIdx] === '—', rows[2][loginsIdx]);
+    check('never-signed-in user shows 0 retained sessions, Web 0 · Play 0 and no sessions on record', /0\s+retained sessions/.test(rows[1][loginsIdx]) && /Web 0\s*·\s*Play 0/.test(rows[1][loginsIdx]) && rows[1][loginsIdx].includes('No retained sessions on record'), rows[1][loginsIdx]);
+    const cleanedCell = rows[2][loginsIdx];
+    check('cleaned-up user says No retained sessions instead of claiming zero logins', cleanedCell.includes('No retained sessions') && cleanedCell.includes('Clerk cleaned up old/inactive sessions') && cleanedCell.includes('Last sign-in on record:') && !cleanedCell.includes('0 logins') && !cleanedCell.includes('Web 0'), cleanedCell);
+    check('unavailable session history shows — (never a false zero)', rows[3][loginsIdx] === '—', rows[3][loginsIdx]);
 
-    // The CSV carries the new login fields for the current rows.
-    check('CSV export header includes login_total/login_web/login_play/login_unknown/login_sessions', await evalJs(`(() => { const s = exportUsersCsv.toString(); return ['login_total','login_web','login_play','login_unknown','login_sessions'].every(k => s.includes(k)); })()`));
+    // The CSV carries the retained-login fields and the cleanup note.
+    check('CSV export header includes retained login fields and login_note', await evalJs(`(() => { const s = exportUsersCsv.toString(); return ['login_retained_total','login_retained_web','login_retained_play','login_retained_unknown','login_retained_truncated','login_retained_sessions','login_note'].every(k => s.includes(k)); })()`));
 
     console.log('\n----------------------------------------');
     console.log(`PASS ${pass}   FAIL ${fail}`);

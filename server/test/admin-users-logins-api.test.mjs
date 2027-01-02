@@ -70,12 +70,12 @@ try {
   const two = users.find((u) => u.user_id === 'user_2')
   const three = users.find((u) => u.user_id === 'user_3')
 
-  check('user_1 has all 105 sessions (paginated across 2 Clerk pages)', one && one.logins && one.logins.total === 105 && one.logins.fetched === 105 && one.logins.truncated === false, JSON.stringify(one && one.logins && { total: one.logins.total, fetched: one.logins.fetched, truncated: one.logins.truncated }))
+  check('user_1 has all 105 retained sessions (paginated across 2 Clerk pages)', one && one.logins && one.logins.retained_only === true && one.logins.total === 105 && one.logins.fetched === 105 && one.logins.truncated === false, JSON.stringify(one && one.logins && { retained_only: one.logins.retained_only, total: one.logins.total, fetched: one.logins.fetched, truncated: one.logins.truncated }))
   check('user_1 split is Web 60 / Play 45 / Unknown 0', one && one.logins && one.logins.web === 60 && one.logins.play === 45 && one.logins.unknown === 0, JSON.stringify(one && one.logins && { web: one.logins.web, play: one.logins.play, unknown: one.logins.unknown }))
   check('user_1 sessions are newest-first with ISO login time and platform evidence', one && one.logins && one.logins.sessions.length === 105 && one.logins.sessions[0].at === new Date(Date.parse('2027-01-02T10:00:00Z')).toISOString() && one.logins.sessions[0].platform === 'web' && one.logins.sessions[104].platform === 'play' && one.logins.sessions.every((s) => s.at && ['web', 'play', 'unknown'].includes(s.platform)), JSON.stringify(one && one.logins && one.logins.sessions && one.logins.sessions[0]))
   const oneSessionCalls = clerkState.calls.sessions.filter((c) => c.userId === 'user_1')
   check('user_1 sessions were fetched with limit=100 at offsets 0 and 100', oneSessionCalls.length === 2 && oneSessionCalls[0].limit === 100 && oneSessionCalls[0].offset === 0 && oneSessionCalls[1].limit === 100 && oneSessionCalls[1].offset === 100, JSON.stringify(oneSessionCalls))
-  check('user_2 has a truthful 0 (not unavailable)', two && two.logins && two.logins.total === 0 && two.logins.web === 0 && two.logins.play === 0 && two.logins.unknown === 0 && Array.isArray(two.logins.sessions), JSON.stringify(two && two.logins))
+  check('user_2 has a truthful 0 retained sessions (not unavailable)', two && two.logins && two.logins.retained_only === true && two.logins.total === 0 && two.logins.web === 0 && two.logins.play === 0 && two.logins.unknown === 0 && Array.isArray(two.logins.sessions), JSON.stringify(two && two.logins))
   check('user_3 session read failure yields null (unavailable), not zero', three && three.logins === null, JSON.stringify(three && three.logins))
   check('logins payload leaks no IP/city/country fields', users.every((u) => !u.logins || u.logins.sessions.every((s) => !('ip_address' in s) && !('city' in s) && !('country' in s))))
 

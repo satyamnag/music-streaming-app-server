@@ -6,6 +6,13 @@
 // (browserName, browserVersion, deviceType, isMobile). No extra tracking table
 // is needed and no login data is invented.
 //
+// IMPORTANT LIMITATION (official Clerk getSessionList spec): the endpoint
+// "does not return all sessions that have ever existed. Old and inactive
+// sessions are periodically cleaned up and will not be included in the
+// results." Therefore every count/time here is RETAINED sessions only; a user
+// with a Clerk lastSignInAt can legitimately have zero retained sessions. The
+// UI must label that state honestly instead of claiming zero lifetime logins.
+//
 // Platform evidence (measured and documented in server/app.js, commit
 // 9b3330e6): the Android app's native Clerk SDK signs in over OkHttp, so
 // latestActivity.browserName === "OkHttp" is Play; a browser name (Chrome,
@@ -75,6 +82,7 @@ export const summarizeClerkSessions = (sessions, options = {}) => {
   const knownTotal = Number.isFinite(suppliedTotal) && suppliedTotal >= fetched ? Math.floor(suppliedTotal) : fetched
 
   return {
+    retained_only: true,
     total: knownTotal,
     fetched,
     total_count: knownTotal,

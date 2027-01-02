@@ -1198,9 +1198,12 @@ th .sort-arrow { font-size: 10px; margin-left: 4px; color: #3b82f6; }
     record in one of the tables only the Android app writes — consent, content language, preferences,
     playlists); <b>Web</b> means there is no Play-side record at all. Hover a badge for the exact
     evidence, or download the CSV, which carries it per row as <code>store_evidence</code>.
-    <br><b>Logins</b> lists every Clerk login session for the account: its exact login time,
-    how many sessions there are, and whether each came from a browser (<b>Web</b>) or the Android
+    <br><b>Login sessions</b> lists the Clerk sessions currently retained for the account: exact login
+    time, retained session count, and whether each came from a browser (<b>Web</b>) or the Android
     app's OkHttp client (<b>Play</b>). A session with no client evidence is shown as Unknown.
+    <b>Important:</b> Clerk periodically cleans up old/inactive sessions and its session-list API does
+    not return every session that ever existed, so an account with a Last sign-in date can legitimately
+    show <b>No retained sessions</b>. The column says that instead of claiming zero lifetime logins.
   </p>
 
   <div class="toolbar" style="flex-wrap:wrap;">
@@ -6464,10 +6467,14 @@ function userLoginTime(v) {
   });
 }
 
-// Complete login breakdown for one Signed-up user row: total session count,
-// Web/Play/Unknown split and the exact time + platform of every session
-// (newest first, scrollable inside the cell). Null means Clerk's session
-// history could not be read for that user - never render a false zero.
+// Login-session evidence for one Signed-up user row. Clerk's session-list API
+// returns only RETAINED sessions: old/inactive sessions are periodically cleaned
+// up by Clerk (the official getSessionList spec says so explicitly), and no local
+// login-event history exists to reconstruct them. So an empty list must not be
+// called "0 lifetime logins" when Clerk's user record still has last_sign_in_at:
+// that state says "No retained sessions" and shows the Last sign-in date. Counts,
+// Web/Play/Unknown split and times all refer to retained sessions only. Null
+// logins means the Clerk session list could not be read (never a false zero).
 function renderUserLogins(u) {
   const logins = u && u.logins;
   if (!logins) {
@@ -6479,7 +6486,19 @@ function renderUserLogins(u) {
   const play = Number(logins.play || 0);
   const unknown = Number(logins.unknown || 0);
   const sessions = Array.isArray(logins.sessions) ? logins.sessions : [];
-  const countLine = '<b>' + esc(String(total)) + '</b> login' + (total === 1 ? '' : 's')
+  const lastSignIn = u && u.last_sign_in_at ? referralDate(u.last_sign_in_at) : '';
+  const hasLastSignIn = Boolean(lastSignIn && lastSignIn !== '—');
+
+  if (total === 0 && hasLastSignIn) {
+    return '<div style="font-size:12px;line-height:1.5;">'
+      + '<div style="font-weight:600;color:#92400e;">No retained sessions</div>'
+      + '<div style="font-size:11px;color:#92400e;">Clerk cleaned up old/inactive sessions</div>'
+      + '<div style="font-size:11px;color:#666;">At least 1 login — Last sign-in on record: ' + esc(lastSignIn) + '</div>'
+      + '<div style="font-size:10px;color:#888;">Older login times/platforms are not recoverable.</div>'
+      + '</div>';
+  }
+
+  const countLine = '<b>' + esc(String(total)) + '</b> retained session' + (total === 1 ? '' : 's')
     + (logins.truncated ? ' <span style="color:#92400e;font-size:10px;">(showing ' + esc(String(fetched)) + ')</span>' : '');
   const split = 'Web ' + web + ' · Play ' + play + (unknown ? ' · Unknown ' + unknown : '');
   const rows = sessions.length ? sessions.map(function (s) {
@@ -6493,7 +6512,7 @@ function renderUserLogins(u) {
       + '<span style="white-space:nowrap;">' + esc(userLoginTime(s.at)) + '</span>'
       + '<span style="font-weight:600;color:' + color + ';white-space:nowrap;">' + platform + '</span>'
       + '</div>';
-  }).join('') : '<div style="color:#999;">No sessions recorded</div>';
+  }).join('') : '<div style="color:#999;">No retained sessions on record</div>';
   return '<div style="font-size:12px;line-height:1.5;">'
     + '<div>' + countLine + '</div>'
     + '<div style="font-size:11px;color:#666;">' + split + '</div>'
@@ -6541,7 +6560,7 @@ function renderUsers(rows, data) {
     + '<th style="text-align:left;padding:8px 10px;">User</th>'
     + '<th style="text-align:left;padding:8px 10px;" title="Mobile number saved by the app or the website (user_phone)">Mob. No.</th>'
     + '<th style="text-align:left;padding:8px 10px;">Signed up</th>'
-    + '<th style="text-align:left;padding:8px 10px;" title="Every Clerk login session for this account: exact local login time, total count and Web (browser) vs Play (Android OkHttp) split. Times use your browser timezone.">Logins (Web / Play)</th>'
+    + '<th style="text-align:left;padding:8px 10px;" title="Clerk returns only retained sessions; old/inactive sessions are periodically cleaned up. Counts and times here are retained sessions on record. Last sign-in comes from the Clerk user record and can predate a cleaned-up session. Times use your browser timezone.">Login sessions (Web / Play)</th>'
     + '<th style="text-align:left;padding:8px 10px;">Last sign-in</th>'
     + '<th style="text-align:center;padding:8px 10px;">Plan</th>'
     + '<th style="text-align:center;padding:8px 10px;" title="Play = the account has Play-side evidence (a Play subscription, or any record only the Android app writes). Web = no Play-side record at all. The CSV carries the exact evidence per row.">Store</th>'
@@ -6604,7 +6623,8 @@ function exportUsersCsv() {
     'store', 'store_evidence',
     'product', 'subscription_status', 'subscription_end', 'store_ref',
     'referred_by_email', 'referred_by_user_id', 'referral_code', 'commission_inr', 'commission_status',
-    'login_total', 'login_web', 'login_play', 'login_unknown', 'login_truncated', 'login_sessions'];
+    'login_retained_total', 'login_retained_web', 'login_retained_play', 'login_retained_unknown',
+    'login_retained_truncated', 'login_retained_sessions', 'login_note'];
   const lines = [header.join(',')];
   userRows.forEach(function (u) {
     lines.push([
@@ -6624,6 +6644,7 @@ function exportUsersCsv() {
             return (s.at || '') + '|' + (s.platform || '') + '|' + (s.status || '') + (s.browser ? '|' + s.browser : '');
           }).join('; ')
         : '',
+      u.logins ? 'Clerk retained sessions only; old/inactive sessions may have been cleaned up' : '',
     ].map(function (v) {
       const s = String(v == null ? '' : v);
       return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;

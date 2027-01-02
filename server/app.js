@@ -7827,13 +7827,16 @@ app.get('/api/admin/subscriptions', requireAdmin, async (req, res, next) => {
  * classifies each session on that exact evidence (Unknown when no browserName,
  * never a guess).
  *
- * The Signed-up users tab needs EVERY login session per user (time, count,
- * Web vs Play), so this paginates Clerk's getSessionList (limit 100, up to 20
- * pages = 2000 sessions per user; anything beyond that is returned with
- * truncated=true instead of silently undercounting). Results are cached in
- * memory for 60 seconds so quick reloads do not re-ask Clerk for every row
- * while the login times/counts stay close to live. A failed read stays null
- * for that user (no false zero); never throws.
+ * The Signed-up users tab shows every RETAINED login session per user (time,
+ * count, Web vs Play), so this paginates Clerk's getSessionList (limit 100, up
+ * to 20 pages = 2000 sessions per user; anything beyond that is returned with
+ * truncated=true instead of silently undercounting). Clerk's official
+ * getSessionList spec warns that old/inactive sessions are periodically cleaned
+ * up and not returned, so an empty list is not proof of zero lifetime logins;
+ * the UI handles that via last_sign_in_at. Results are cached in memory for 60
+ * seconds so quick reloads do not re-ask Clerk for every row while the login
+ * times/counts stay close to live. A failed read stays null for that user (no
+ * false zero); never throws.
  */
 const CLERK_SESSION_TTL_MS = 60 * 1000
 const CLERK_SESSION_PAGE_SIZE = 100
@@ -8202,9 +8205,12 @@ app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
         name: name || dir?.name || null,
         signed_up_at: user.createdAt ? new Date(user.createdAt).toISOString() : null,
         last_sign_in_at: user.lastSignInAt ? new Date(user.lastSignInAt).toISOString() : null,
-        // Clerk login sessions (when the admin asked for logins=1): count,
-        // Web/Play/Unknown split and every login time, newest first. null means
-        // Clerk's session history could not be read for this row (never zero).
+        // Clerk retained login sessions (when the admin asked for logins=1):
+        // retained count, Web/Play/Unknown split and every retained login time,
+        // newest first. Clerk cleans up old/inactive sessions (see
+        // user_sessions.mjs), so zero retained sessions is not zero lifetime
+        // logins; the UI combines this with last_sign_in_at. null means Clerk's
+        // session list could not be read for this row (never a false zero).
         logins: withLogins ? (enrichment.logins.get(user.id) || null) : null,
         paid: Boolean(sub?.active),
         rail: sub?.rail || null,

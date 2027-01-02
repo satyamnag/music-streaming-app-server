@@ -37,6 +37,7 @@ test('summary counts every session by platform and sorts login times newest firs
     session('2027-01-03T10:00:00Z', 'Safari', 'expired'),
     session('2027-01-04T10:00:00Z', null, 'revoked'),
   ])
+  assert.equal(out.retained_only, true)
   assert.equal(out.total, 4)
   assert.equal(out.fetched, 4)
   assert.equal(out.web, 2)
@@ -83,6 +84,7 @@ test('malformed rows, invalid timestamps and non-array input are safe', () => {
   for (const value of [null, undefined, 'nope', 42, {}]) {
     const out = summarizeClerkSessions(value)
     assert.deepEqual(out, {
+      retained_only: true,
       total: 0, fetched: 0, total_count: 0, truncated: false,
       web: 0, play: 0, unknown: 0, sessions: [],
     })
